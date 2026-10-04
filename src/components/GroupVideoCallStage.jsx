@@ -22,9 +22,7 @@ export default function GroupVideoCallStage({
   const [activeSpeakerId, setActiveSpeakerId] = useState('h-priya');
   const [activeSideDrawer, setActiveSideDrawer] = useState(null); // null | 'participants' | 'chat'
   const [inCallMessage, setInCallMessage] = useState('');
-  const [inCallMessages, setInCallMessages] = useState([
-    { id: 1, sender: 'Priya Shah', text: 'Sharing the sensor payload telemetry numbers now.', time: 'Just now' }
-  ]);
+  const [inCallMessages, setInCallMessages] = useState([]);
 
   // Video element refs
   const localVideoRef = useRef(null);

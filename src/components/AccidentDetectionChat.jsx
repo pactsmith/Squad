@@ -9,7 +9,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [selectedChat, setSelectedChat] = useState('accident-detection');
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity'
+  const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
   
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
@@ -532,12 +532,20 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-surface min-w-0 relative"
         >
-          {/* TIMELINE SEPARATOR */}
-          <div className="flex items-center justify-center my-space-xs">
-            <span className="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] tracking-wide shadow-xs">
-              Today · October 24
-            </span>
-          </div>
+          {/* EMPTY MESSAGES STATE */}
+          {messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center min-h-[360px] text-center p-space-lg text-on-surface-variant space-y-space-sm">
+              <div className="w-14 h-14 rounded-2xl bg-surface-container-high text-primary flex items-center justify-center shadow-xs">
+                <span className="material-symbols-outlined text-[32px]">chat_bubble_outline</span>
+              </div>
+              <div className="max-w-md space-y-1">
+                <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">No messages in this chat</h3>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  Start the conversation with <span className="font-medium text-on-surface">{currentChat.title}</span>. Send a message, share files, or start a call using the buttons above.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* RENDER MESSAGES & CALL EVENTS */}
           {messages.map((msg) => {
@@ -895,28 +903,39 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <aside className="w-[330px] sm:w-[370px] xl:w-[380px] max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full overflow-y-auto flex flex-col border-l border-surface-container-high/60 shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 transition-all duration-300">
             {/* Drawer Header with Dual Tabs */}
             <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
-              <div className="flex items-center gap-1 bg-surface-container p-0.5 rounded-lg">
+              <div className="flex items-center gap-1 bg-surface-container p-0.5 rounded-lg overflow-x-auto no-scrollbar">
                 <button
                   onClick={() => setDrawerTab('info')}
-                  className={`px-3 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1.5 ${
+                  className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap ${
                     drawerTab === 'info'
                       ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[16px]">group</span>
+                  <span className="material-symbols-outlined text-[15px]">group</span>
                   <span>Squad Info</span>
                 </button>
                 <button
                   onClick={() => setDrawerTab('activity')}
-                  className={`px-3 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1.5 ${
+                  className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap ${
                     drawerTab === 'activity'
                       ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
                       : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[16px] text-primary">insights</span>
+                  <span className="material-symbols-outlined text-[15px] text-primary">insights</span>
                   <span>AI Activity</span>
+                </button>
+                <button
+                  onClick={() => setDrawerTab('agents')}
+                  className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap ${
+                    drawerTab === 'agents'
+                      ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[15px] text-secondary">smart_toy</span>
+                  <span>AGENTS</span>
                 </button>
               </div>
 
@@ -1307,6 +1326,131 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     <span>Zero-Retention Mode Active</span>
                   </div>
                   <p>In-memory orchestration scratchpad. End-to-end encrypted tenant transit.</p>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: AGENTS SELECTOR & DIRECTORY */}
+            {drawerTab === 'agents' && (
+              <div className="p-space-md space-y-space-md flex-1 overflow-y-auto">
+                <div className="flex items-center justify-between pb-space-xs border-b border-surface-container">
+                  <div>
+                    <h4 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
+                      AI Agent Selector
+                    </h4>
+                    <p className="font-body-sm text-[11px] text-on-surface-variant">
+                      Select an agent to prompt, configure permissions, or invite to call session.
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold flex-shrink-0">
+                    {currentChat.agents.length} Active
+                  </span>
+                </div>
+
+                {/* Squad Active Agents */}
+                <div className="space-y-space-xs">
+                  <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
+                    Squad Agents ({currentChat.agents.length})
+                  </span>
+
+                  {currentChat.agents.map((agent) => (
+                    <div
+                      key={agent.id}
+                      className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container transition-all flex flex-col gap-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0 shadow-xs">
+                            <span className="material-symbols-outlined text-[20px]">{agent.icon}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <h5 className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">
+                                {agent.name}
+                              </h5>
+                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+                            </div>
+                            <p className="font-body-sm text-[11px] text-on-surface-variant truncate">{agent.role}</p>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-surface-container-high text-primary font-code-sm text-[10px] font-medium flex-shrink-0">
+                          {agent.status}
+                        </span>
+                      </div>
+
+                      {/* Permissions Tag */}
+                      <div className="p-1.5 rounded bg-surface-container text-code-sm text-[10px] text-on-surface-variant flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[13px] text-secondary">vpn_key</span>
+                        <span className="truncate">{agent.permissions}</span>
+                      </div>
+
+                      {/* Agent Action Controls */}
+                      <div className="grid grid-cols-3 gap-1 pt-1 border-t border-surface-container/60 text-label-sm font-label-sm">
+                        <button
+                          onClick={() => {
+                            setMessageInput(`@${agent.name} `);
+                          }}
+                          className="py-1 px-2 rounded bg-surface-container-lowest hover:bg-surface-variant text-primary font-medium flex items-center justify-center gap-1 transition-colors border border-surface-container"
+                          title={`Prompt ${agent.name}`}
+                        >
+                          <span className="material-symbols-outlined text-[14px]">alternate_email</span>
+                          <span>Prompt</span>
+                        </button>
+                        <button
+                          onClick={() => setAgentConfigModal(agent)}
+                          className="py-1 px-2 rounded bg-surface-container-lowest hover:bg-surface-variant text-on-surface font-medium flex items-center justify-center gap-1 transition-colors border border-surface-container"
+                          title="Configure Agent"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">settings</span>
+                          <span>Config</span>
+                        </button>
+                        <button
+                          onClick={() => startActiveCall('voice', [agent.name])}
+                          className="py-1 px-2 rounded bg-surface-container-lowest hover:bg-surface-variant text-secondary font-medium flex items-center justify-center gap-1 transition-colors border border-surface-container"
+                          title="Invite to Call"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">call</span>
+                          <span>Call</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Available Specialist Agents Directory */}
+                <div className="space-y-space-xs pt-space-xs border-t border-surface-container">
+                  <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
+                    Available Specialists Directory
+                  </span>
+                  {[
+                    { id: 'a-infra', name: 'Infra Ops Agent', role: 'Kubernetes Cluster Coordinator', icon: 'deployed_code', status: 'Available', permissions: 'Kubernetes MCP' },
+                    { id: 'a-sentinel', name: 'Sentinel Agent', role: 'Zero-Trust Policy Enforcer', icon: 'security', status: 'Guarding', permissions: 'KMS Vault MCP' },
+                    { id: 'a-token', name: 'Design Token Bot', role: 'Figma Synchronizer', icon: 'palette', status: 'Idle', permissions: 'Figma MCP' }
+                  ].map((spec) => (
+                    <div
+                      key={spec.id}
+                      className="p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container/70 flex items-center justify-between gap-2 transition-all"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface flex items-center justify-center flex-shrink-0">
+                          <span className="material-symbols-outlined text-[18px]">{spec.icon}</span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">{spec.name}</p>
+                          <p className="font-code-sm text-[10px] text-on-surface-variant truncate">{spec.role}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setMessageInput(`@${spec.name} `);
+                        }}
+                        className="px-2.5 py-1 rounded bg-primary text-on-primary font-label-sm text-[11px] font-semibold flex items-center gap-1 shadow-xs hover:bg-primary-container transition-colors flex-shrink-0"
+                      >
+                        <span className="material-symbols-outlined text-[13px]">add</span>
+                        <span>Select</span>
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
