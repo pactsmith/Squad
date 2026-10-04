@@ -23,8 +23,8 @@ export default function SettingsWorkspace() {
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
-      {/* LEFT SETTINGS MASTER LIST (350px) */}
-      <aside className="w-[350px] flex-shrink-0 bg-surface-container-lowest border-r border-surface-container-high/60 h-full overflow-y-auto flex flex-col z-20 shadow-[0_1px_3px_rgba(43,58,74,0.03)]">
+      {/* LEFT SETTINGS MASTER LIST */}
+      <aside className="w-[260px] md:w-[280px] lg:w-[320px] xl:w-[350px] flex-shrink-0 bg-surface-container-lowest border-r border-surface-container-high/60 h-full overflow-y-auto flex flex-col z-20 shadow-[0_1px_3px_rgba(43,58,74,0.03)]">
         {/* Settings Header & Search */}
         <div className="p-space-md pb-space-xs sticky top-0 bg-surface-container-lowest z-10 space-y-space-xs border-b border-surface-container-low">
           <div className="flex items-center justify-between">
@@ -225,7 +225,7 @@ export default function SettingsWorkspace() {
       </aside>
 
       {/* RIGHT DETAIL PANE: AI & AGENTS SETTINGS */}
-      <main className="flex-1 h-full overflow-y-auto bg-surface px-space-md lg:px-gutter-lg py-space-md space-y-space-lg">
+      <main className="flex-1 h-full overflow-y-auto bg-surface px-3 sm:px-space-md lg:px-gutter-lg py-space-md space-y-space-lg min-w-0">
         <div className="max-w-4xl mx-auto space-y-space-lg pb-12">
           {/* DETAIL HEADER */}
           <div className="border-b border-surface-container-high pb-space-md space-y-space-xs">
@@ -245,11 +245,11 @@ export default function SettingsWorkspace() {
               )}
             </div>
 
-            <div className="flex items-center justify-between">
-              <h1 className="font-headline-lg text-headline-lg text-on-surface font-semibold">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h1 className="font-headline-lg text-headline-sm sm:text-headline-lg text-on-surface font-semibold">
                 AI & Agents
               </h1>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   onClick={() => {
                     setActiveMode('multi-agent');
@@ -294,7 +294,7 @@ export default function SettingsWorkspace() {
               Select how autonomously AI agents participate in team discussions and squad threads.
             </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-space-sm pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-space-sm pt-1">
               {[
                 { id: 'silent', icon: 'hearing', title: 'Silent', desc: 'AI observes context but does not respond', badge: 'Passive' },
                 { id: 'hint', icon: 'lightbulb', title: 'Hint', desc: 'Lightweight suggestions when prompted', badge: 'Opt-in' },
@@ -590,13 +590,13 @@ export default function SettingsWorkspace() {
               </div>
 
               {/* Agent 3: Data Architect (Temporary) */}
-              <div className="p-space-md rounded-xl bg-secondary-fixed/20 border border-secondary-fixed flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
+              <div className="p-space-md rounded-xl bg-secondary-fixed/20 border border-secondary-fixed flex flex-col xl:flex-row xl:items-center justify-between gap-4 shadow-xs">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-lg bg-secondary text-on-secondary flex items-center justify-center flex-shrink-0 mt-0.5">
                     <span className="material-symbols-outlined text-[22px]">schema</span>
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-headline-sm text-body-lg text-on-surface font-semibold">
                         Data Architect Agent
                       </h3>
@@ -659,7 +659,7 @@ export default function SettingsWorkspace() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-space-sm pt-2">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-sm pt-2">
               <div className="p-space-sm rounded-lg bg-surface-container-lowest border border-surface-container-high">
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-1.5 font-headline-sm text-body-sm text-on-surface font-semibold">

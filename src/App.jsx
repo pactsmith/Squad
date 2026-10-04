@@ -8,7 +8,7 @@ export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-surface text-on-surface">
+    <div className="flex h-screen w-full max-w-full overflow-hidden bg-surface text-on-surface">
       {/* 1. Global Navigation Rail (Fixed 68px) */}
       <NavigationRail activeView={activeView} setActiveView={setActiveView} />
 

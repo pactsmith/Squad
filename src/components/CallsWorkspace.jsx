@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useChatStore } from '../data/chatStore';
 
 export default function CallsWorkspace() {
+  const store = useChatStore();
+  const globalCalls = store.getAllCalls();
   const [leftTab, setLeftTab] = useState('calls'); // 'calls' | 'contacts'
   const [callFilter, setCallFilter] = useState('all');
   const [isMuted, setIsMuted] = useState(false);
@@ -26,9 +29,9 @@ export default function CallsWorkspace() {
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
-      <div className="flex flex-col lg:flex-row w-full h-full p-space-md gap-gutter-md bg-surface overflow-hidden">
+      <div className="flex flex-col xl:flex-row w-full h-full p-space-sm sm:p-space-md gap-gutter-md bg-surface overflow-y-auto xl:overflow-hidden">
         {/* LEFT PANEL: Calls & Contacts Hub (380px) */}
-        <div className="w-full lg:w-[380px] xl:w-[400px] flex-shrink-0 flex flex-col gap-space-md h-full overflow-hidden">
+        <div className="w-full xl:w-[340px] 2xl:w-[380px] flex-shrink-0 flex flex-col gap-space-md h-auto xl:h-full overflow-hidden">
           {/* Top Switcher & Action Header */}
           <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm flex-shrink-0">
             <div className="flex items-center justify-between">
@@ -202,51 +205,47 @@ export default function CallsWorkspace() {
                     Recent Calls Log
                   </span>
 
-                  {/* Log 1: Rahul Sharma */}
-                  <div className="p-space-sm rounded-lg bg-surface-container-low/70 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-headline-sm text-headline-sm font-bold">
-                        RS
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-body-md font-body-md text-on-surface font-medium">Rahul Sharma</span>
-                        <div className="flex items-center gap-1 text-label-sm font-label-sm text-secondary">
-                          <span className="material-symbols-outlined text-[15px]">call_made</span>
-                          <span>Outgoing · Active</span>
+                  {/* Dynamic Shared Calls from Conversations */}
+                  {globalCalls.map((call) => {
+                    const isMissed = call.status === 'missed';
+                    return (
+                      <div key={call.id} className="p-space-sm rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center font-headline-sm text-headline-sm font-bold ${
+                            isMissed ? 'bg-error-container text-on-error-container' : 'bg-primary-container text-on-primary'
+                          }`}>
+                            {call.contactAvatar || 'SC'}
+                          </div>
+                          <div className="flex flex-col">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-body-md font-body-md text-on-surface font-medium truncate max-w-[150px]">
+                                {call.contactName}
+                              </span>
+                              {isMissed && (
+                                <span className="px-1.5 py-0.5 rounded bg-error-container text-error text-[10px] font-label-sm font-semibold">
+                                  Missed
+                                </span>
+                              )}
+                            </div>
+                            <div className={`flex items-center gap-1 text-label-sm font-label-sm ${
+                              isMissed ? 'text-error' : 'text-on-surface-variant'
+                            }`}>
+                              <span className="material-symbols-outlined text-[15px]">
+                                {isMissed ? 'call_missed' : (call.type === 'video' ? 'videocam' : 'call_made')}
+                              </span>
+                              <span className="capitalize">{call.direction} · {call.duration || (call.participantCount ? `${call.participantCount} participants` : 'Call')}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end text-label-sm font-label-sm">
+                          <span className="text-outline">{call.time}</span>
+                          <button className="mt-1 text-primary hover:text-secondary">
+                            <span className="material-symbols-outlined text-[16px]">call</span>
+                          </button>
                         </div>
                       </div>
-                    </div>
-                    <div className="flex flex-col items-end text-label-sm font-label-sm">
-                      <span className="text-outline">10:42 AM</span>
-                      <span className="font-code-sm text-[11px] text-secondary font-medium">In Call</span>
-                    </div>
-                  </div>
-
-                  {/* Log 2: Missed Group Call */}
-                  <div className="p-space-sm rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[20px]">groups</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-body-md font-body-md text-on-surface font-medium">
-                            Accident Detection Team
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-error-container text-error text-[10px] font-label-sm font-semibold">
-                            Missed
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-label-sm font-label-sm text-error">
-                          <span className="material-symbols-outlined text-[15px]">call_missed</span>
-                          <span className="truncate max-w-[180px]">9:20 AM · 8 participants</span>
-                        </div>
-                      </div>
-                    </div>
-                    <button className="w-7 h-7 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-primary">
-                      <span className="material-symbols-outlined text-[15px]">replay</span>
-                    </button>
-                  </div>
+                    );
+                  })}
 
                   {/* Log 3: Anjali Patel */}
                   <div className="p-space-sm rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer flex items-center justify-between">
@@ -626,7 +625,7 @@ export default function CallsWorkspace() {
         </div>
 
         {/* RIGHT PANEL: Meeting Intelligence & Real-Time Action Items Drawer */}
-        <div className="w-full lg:w-[360px] xl:w-[390px] flex-shrink-0 flex flex-col gap-space-md h-full overflow-hidden">
+        <div className="w-full xl:w-[320px] 2xl:w-[360px] flex-shrink-0 flex flex-col gap-space-md h-auto xl:h-full overflow-hidden">
           {/* Header & Quick Stats */}
           <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm flex-shrink-0">
             <div className="flex items-center justify-between">
