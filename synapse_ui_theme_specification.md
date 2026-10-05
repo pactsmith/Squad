@@ -45,7 +45,7 @@ graph TD
 ## 2. Complete Color Inventory
 
 ### Category A: Material-Style Surface Containers (Cream & Warm Ivory)
-* `#FCF2FF` (`RGB(252, 242, 255)`, `HSB(286, 5%, 100%)`): `surface`, `background`, `surface-bright`
+* `#FAFEFF` (`RGB(250, 254, 255)`, `HSB(192, 2%, 100%)`): `surface`, `background`, `surface-bright`
 * `#EBFFF7` (`RGB(235, 255, 247)`, `HSB(156, 8%, 100%)`): `surface-container-low`
 * `#f4ece8` (`RGB(244, 236, 232)`): `surface-container`
 * `#eee7e3` (`RGB(238, 231, 227)`): `surface-container-high`

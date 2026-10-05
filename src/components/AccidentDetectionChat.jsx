@@ -374,13 +374,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             <span className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">Messages</span>
             <div className="flex items-center gap-1">
               <button 
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" 
+                className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" 
                 title="Filter conversations"
               >
                 <span className="material-symbols-outlined text-[19px]">tune</span>
               </button>
               <button 
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" 
+                className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" 
                 title="New conversation"
               >
                 <span className="material-symbols-outlined text-[19px]">edit_square</span>
@@ -389,7 +389,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           </div>
 
           {/* Search Bar */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-transparent focus-within:border-primary/20 focus-within:bg-surface-container-lowest transition-all">
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface-container-low border border-transparent focus-within:border-primary/20 focus-within:bg-surface-container-lowest transition-all">
             <span className="material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
             <input
               className="w-full bg-transparent border-0 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
@@ -427,7 +427,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <div
                 key={chat.id}
                 onClick={() => setSelectedChat(chat.id)}
-                className={`flex items-start gap-3 p-2.5 rounded-xl cursor-pointer transition-all ${
+                className={`flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
                   isSelected
                     ? 'bg-surface-container text-on-surface border-l-2 border-primary shadow-xs'
                     : 'hover:bg-surface-container-low text-on-surface'
@@ -497,7 +497,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 </h1>
                 <button
                   onClick={() => setShowSecurityModal(true)}
-                  className="text-on-surface-variant hover:text-primary transition-colors p-0.5 rounded"
+                  className="text-on-surface-variant hover:text-primary transition-colors p-1 rounded-full hover:bg-surface-container"
                   title="Encrypted · Click for Security details"
                 >
                   <span className="material-symbols-outlined text-[15px] text-tertiary-fixed-dim">lock</span>
@@ -519,7 +519,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         setDrawerTab('activity');
                         setIsDrawerOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded px-1"
+                      className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
                       title="Click to view AI Activity & Observability"
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${isAiWorking ? 'bg-emerald-500 animate-pulse' : 'bg-outline-variant'}`} />
@@ -536,7 +536,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1 flex-shrink-0">
             <button 
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title="Search conversation"
             >
               <span className="material-symbols-outlined text-[20px]">search</span>
@@ -545,7 +545,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Chat-Scoped Audio Call */}
             <button 
               onClick={() => handleInitiateCall('voice')}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title={currentChat.type === 'direct' ? `Voice call ${currentChat.title}` : `Group voice call (${currentChat.title})`}
             >
               <span className="material-symbols-outlined text-[20px]">call</span>
@@ -554,7 +554,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Chat-Scoped Video Call */}
             <button 
               onClick={() => handleInitiateCall('video')}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title={currentChat.type === 'direct' ? `Video call ${currentChat.title}` : `Group video call (${currentChat.title})`}
             >
               <span className="material-symbols-outlined text-[20px]">videocam</span>
@@ -571,7 +571,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     setIsDrawerOpen(true);
                   }
                 }}
-                className={`h-9 px-3 rounded-lg font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isDrawerOpen && drawerTab === 'agents'
                     ? 'bg-primary text-on-primary shadow-xs font-medium'
                     : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
@@ -594,7 +594,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     setIsDrawerOpen(true);
                   }
                 }}
-                className={`h-9 px-3 rounded-lg font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isDrawerOpen && drawerTab === 'activity'
                     ? 'bg-primary text-on-primary shadow-xs font-medium'
                     : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
@@ -616,7 +616,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   setIsDrawerOpen(true);
                 }
               }}
-              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 isDrawerOpen && drawerTab === 'info'
                   ? 'bg-primary text-on-primary'
                   : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
@@ -1035,7 +1035,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <footer className="flex-shrink-0 bg-surface-container-lowest p-3 sm:p-space-sm border-t border-surface-container-high/60 z-20 min-w-0">
           <form 
             onSubmit={handleSendMessage} 
-            className="flex items-center gap-2 bg-surface-container-low rounded-2xl px-3 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
+            className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
           >
             {/* Attachment Button */}
             <button 
@@ -1074,7 +1074,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             <button 
               type="submit" 
               disabled={!messageInput.trim()}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+              className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 messageInput.trim()
                   ? 'bg-primary text-on-primary hover:bg-primary-container shadow-xs cursor-pointer'
                   : 'bg-surface-container text-on-surface-variant/40 cursor-not-allowed'

@@ -22,7 +22,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
           title="Synapse Home"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none">
-            <rect width="32" height="32" rx="8" fill="#1C1917"/>
+            <rect width="32" height="32" rx="10" fill="#1C1917"/>
             <circle cx="11" cy="11" r="3.5" fill="#FAF9F5"/>
             <circle cx="21" cy="11" r="3" stroke="#FAF9F5" strokeWidth="1.5" strokeDasharray="2 2"/>
             <circle cx="16" cy="21" r="3.5" fill="#FAF9F5" fillOpacity="0.85"/>
@@ -32,7 +32,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
 
         {/* Squad Hub Switcher */}
         <div 
-          className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center cursor-pointer hover:bg-surface-container transition-colors text-primary" 
+          className="w-8 h-8 rounded-2xl bg-surface-container-high flex items-center justify-center cursor-pointer hover:bg-surface-container transition-colors text-primary" 
           title="Squad Intelligence Hub"
         >
           <span className="material-symbols-outlined text-[20px]">hub</span>
@@ -49,8 +49,8 @@ export default function NavigationRail({ activeView, setActiveView }) {
                 title={item.label}
                 className={`relative w-11 h-11 flex items-center justify-center transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isActive
-                    ? 'bg-primary text-on-primary rounded-xl shadow-sm'
-                    : 'rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                    ? 'bg-primary text-on-primary rounded-2xl shadow-sm'
+                    : 'rounded-2xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
                 }`}
               >
                 <span className="material-symbols-outlined text-[22px]">{item.icon}</span>
@@ -70,8 +70,8 @@ export default function NavigationRail({ activeView, setActiveView }) {
           title="System Settings"
           className={`relative w-11 h-11 flex items-center justify-center transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
             activeView === 'settings'
-              ? 'bg-primary text-on-primary rounded-xl shadow-sm'
-              : 'rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+              ? 'bg-primary text-on-primary rounded-2xl shadow-sm'
+              : 'rounded-2xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
           }`}
         >
           <span className="material-symbols-outlined text-[22px]">settings</span>
