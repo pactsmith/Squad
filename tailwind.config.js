@@ -39,7 +39,7 @@ export default {
         "surface-container-lowest": "#ffffff",
         "on-error": "#ffffff",
         "on-primary-fixed": "#0d1d2c",
-        "surface-container-low": "#F1E4F5",
+        "surface-container-low": "#EBFFF7",
         "on-secondary-fixed": "#331200",
         "primary-fixed-dim": "#b8c8dc",
         "on-tertiary-fixed": "#00210b",

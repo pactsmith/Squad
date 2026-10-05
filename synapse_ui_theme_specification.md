@@ -46,7 +46,7 @@ graph TD
 
 ### Category A: Material-Style Surface Containers (Cream & Warm Ivory)
 * `#FCF2FF` (`RGB(252, 242, 255)`, `HSB(286, 5%, 100%)`): `surface`, `background`, `surface-bright`
-* `#F1E4F5` (`RGB(241, 228, 245)`, `HSB(286, 7%, 96%)`): `surface-container-low`
+* `#EBFFF7` (`RGB(235, 255, 247)`, `HSB(156, 8%, 100%)`): `surface-container-low`
 * `#f4ece8` (`RGB(244, 236, 232)`): `surface-container`
 * `#eee7e3` (`RGB(238, 231, 227)`): `surface-container-high`
 * `#e9e1dd` (`RGB(233, 225, 221)`): `surface-container-highest`, `surface-variant`
