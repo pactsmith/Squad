@@ -16,10 +16,10 @@ const INITIAL_CHATS = {
     createdAt: 'Oct 12, 2026',
     humans: [
       { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: true, online: true, avatar: 'SV' },
+      { id: 'h-rahul', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, isAdmin: false, online: true, avatar: 'RS' },
+      { id: 'h-aman', name: 'Aman Sharma', role: 'Staff Systems Eng', isSelf: false, isAdmin: false, online: true, avatar: 'AS' },
       { id: 'h-priya', name: 'Priya Shah', role: 'Staff Product Manager', isSelf: false, isAdmin: false, online: true, avatar: 'PS' },
-      { id: 'h-elena', name: 'Elena Rostova', role: 'Principal Infrastructure', isSelf: false, isAdmin: false, online: false, avatar: 'ER' },
-      { id: 'h-marcus', name: 'Marcus Vance', role: 'Senior Embedded Eng', isSelf: false, isAdmin: false, online: true, avatar: 'MV' },
-      { id: 'h-sarah', name: 'Sarah Chen', role: 'Lead QA Architect', isSelf: false, isAdmin: false, online: false, avatar: 'SC' }
+      { id: 'h-neha', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, isAdmin: false, online: true, avatar: 'NK' }
     ],
     router: {
       id: 'workspace-router',
@@ -519,6 +519,42 @@ const INITIAL_CHATS = {
         text: 'Hey Sachin, let me know when you are ready to review the multi-agent router orchestration logic. We can test it directly on the telemetry cluster.'
       }
     ]
+  },
+  'neha-direct': {
+    id: 'neha-direct',
+    title: 'Neha Kapoor',
+    type: 'direct',
+    icon: 'account_circle',
+    online: true,
+    description: 'Direct message channel with Neha Kapoor (Staff Systems Architect).',
+    createdBy: 'Direct conversation',
+    createdAt: 'Jul 20, 2026',
+    humans: [
+      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: true, online: true, avatar: 'SV' },
+      { id: 'h-neha', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, isAdmin: false, online: true, avatar: 'NK' }
+    ],
+    router: {
+      id: 'workspace-router',
+      name: 'Workspace Router',
+      role: 'Background orchestration',
+      status: 'Active'
+    },
+    permanentAgentIds: [],
+    temporaryAgents: [],
+    connectedTools: [
+      { id: 't-code', name: 'Workspace Code MCP', desc: 'Repo diff & search', status: 'Connected', icon: 'terminal' }
+    ],
+    activities: [],
+    messages: [
+      {
+        id: 'msg-nk-1',
+        time: '10:15 AM',
+        type: 'message',
+        sender: 'Neha Kapoor',
+        role: 'Staff Systems Architect',
+        text: 'Hi Sachin, edge telemetry models are verified. Let me know if you want to hop on a call.'
+      }
+    ]
   }
 };
 
@@ -876,9 +912,10 @@ export const chatStore = {
       direction,
       title: title || (callType === 'video' ? 'Group video call' : 'Group voice call'),
       time: timeStr,
-      duration: duration || '1 min',
-      participantCount: participants ? participants.length : chat.humans.length,
-      participants: participants || chat.humans.map((h) => h.name),
+      participantCount: participants ? participants.length : (chat.type === 'direct' ? 2 : 1),
+      participants: participants || (chat.type === 'direct' 
+        ? [chat.humans.find((h) => h.isSelf)?.name || 'Sachin Varma', chat.humans.find((h) => !h.isSelf)?.name || chat.title]
+        : [chat.humans.find((h) => h.isSelf)?.name || 'Sachin Varma']),
       status
     };
 

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 
 export default function GroupVideoCallStage({
   chat,
+  callContext = 'DIRECT_CALL',
+  callParticipants = [],
   invitedParticipantIds = [],
   onEndCall,
   isMinimized,
@@ -16,10 +18,109 @@ export default function GroupVideoCallStage({
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [hasRealCamera, setHasRealCamera] = useState(false);
 
+  // Dynamic participant derivation ensuring ONLY invited participants are in the call
+  const getInitialParticipants = () => {
+    // 1. If explicit callParticipants are provided from call initiation, use them directly
+    if (callParticipants && callParticipants.length > 0) {
+      return callParticipants;
+    }
+
+    // 2. Otherwise derive dynamically from chat and invitedParticipantIds
+    const currentUser = (chat?.humans || []).find((h) => h.isSelf) || {
+      id: 'h-sachin',
+      name: 'Sachin Varma',
+      role: 'Staff Eng · Systems (You)',
+      avatar: 'SV',
+      isSelf: true,
+      hasCamera: true,
+      isMuted: false,
+      isSpeaking: false,
+      isAi: false
+    };
+
+    const selfParticipant = {
+      ...currentUser,
+      role: currentUser.role ? `${currentUser.role} (You)` : 'You',
+      avatar: currentUser.avatar || 'SV',
+      isSelf: true,
+      hasCamera: true,
+      isMuted: false,
+      isSpeaking: false,
+      isAi: false
+    };
+
+    if (callContext === 'DIRECT_CALL' || chat?.type === 'direct') {
+      const targetContact = (chat?.humans || []).find((h) => !h.isSelf) || {
+        id: 'h-remote',
+        name: chat?.title || 'Participant',
+        role: 'Member',
+        avatar: chat?.title ? chat.title.slice(0, 2).toUpperCase() : 'PT'
+      };
+
+      return [
+        selfParticipant,
+        {
+          id: targetContact.id,
+          name: targetContact.name,
+          role: targetContact.role || 'Member',
+          avatar: targetContact.avatar || targetContact.name.slice(0, 2).toUpperCase(),
+          isSelf: false,
+          hasCamera: true,
+          isMuted: false,
+          isSpeaking: false,
+          isAi: false,
+          videoGradient: 'from-blue-900/40 via-stone-800 to-indigo-950/60'
+        }
+      ];
+    }
+
+    // GROUP_CALL: Only include explicitly invited participants
+    const otherMembers = (chat?.humans || []).filter(
+      (h) => !h.isSelf && invitedParticipantIds.includes(h.id)
+    );
+
+    const gradients = [
+      'from-amber-900/40 via-stone-800 to-amber-950/60',
+      'from-cyan-900/40 via-stone-800 to-slate-900',
+      'from-indigo-950 via-slate-900 to-blue-950',
+      'from-emerald-950 via-stone-900 to-teal-950',
+      'from-rose-950 via-stone-900 to-purple-950'
+    ];
+
+    return [
+      selfParticipant,
+      ...otherMembers.map((m, idx) => ({
+        id: m.id,
+        name: m.name,
+        role: m.role || 'Member',
+        avatar: m.avatar || m.name.slice(0, 2).toUpperCase(),
+        isSelf: false,
+        hasCamera: true,
+        isMuted: false,
+        isSpeaking: false,
+        isAi: false,
+        videoGradient: gradients[idx % gradients.length]
+      }))
+    ];
+  };
+
+  const [participants, setParticipants] = useState(getInitialParticipants);
+
+  // Sync participants if callParticipants or invitedParticipantIds change
+  useEffect(() => {
+    setParticipants(getInitialParticipants());
+  }, [callParticipants, invitedParticipantIds, chat?.id, callContext]);
+
+  // Participants strictly active in this call session
+  const activeParticipants = participants;
+
   // Layout & UI
   const [layoutMode, setLayoutMode] = useState('stage'); // 'stage' | 'grid'
   const [pinnedParticipantId, setPinnedParticipantId] = useState(null);
-  const [activeSpeakerId, setActiveSpeakerId] = useState('h-priya');
+  const [activeSpeakerId, setActiveSpeakerId] = useState(() => {
+    const firstRemote = activeParticipants.find((p) => !p.isSelf);
+    return firstRemote ? firstRemote.id : null;
+  });
   const [activeSideDrawer, setActiveSideDrawer] = useState(null); // null | 'participants' | 'chat'
   const [inCallMessage, setInCallMessage] = useState('');
   const [inCallMessages, setInCallMessages] = useState([]);
@@ -30,93 +131,13 @@ export default function GroupVideoCallStage({
   const localStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
 
-  // Remote participants states (humans + AI agents from current group)
-  const initialParticipants = [
-    // Local user
-    {
-      id: 'h-sachin',
-      name: 'Sachin Varma',
-      role: 'Staff Eng · Systems (You)',
-      avatar: 'SV',
-      isSelf: true,
-      hasCamera: true,
-      isMuted: false,
-      isSpeaking: false,
-      isAi: false
-    },
-    // Priya
-    {
-      id: 'h-priya',
-      name: 'Priya Shah',
-      role: 'Staff Product Manager',
-      avatar: 'PS',
-      isSelf: false,
-      hasCamera: true,
-      isMuted: false,
-      isSpeaking: true,
-      isAi: false,
-      videoGradient: 'from-amber-900/40 via-stone-800 to-amber-950/60'
-    },
-    // Elena
-    {
-      id: 'h-elena',
-      name: 'Elena Rostova',
-      role: 'Principal Infrastructure',
-      avatar: 'ER',
-      isSelf: false,
-      hasCamera: true,
-      isMuted: true,
-      isSpeaking: false,
-      isAi: false,
-      videoGradient: 'from-cyan-900/40 via-stone-800 to-slate-900'
-    },
-    // Marcus
-    {
-      id: 'h-marcus',
-      name: 'Marcus Vance',
-      role: 'Senior Embedded Eng',
-      avatar: 'MV',
-      isSelf: false,
-      hasCamera: false, // Camera off demonstration
-      isMuted: false,
-      isSpeaking: false,
-      isAi: false
-    },
-    // Tech Lead Agent (AI participant)
-    {
-      id: 'a-techlead',
-      name: 'Tech Lead Agent',
-      role: 'Autonomous Deliberation Node',
-      avatar: 'TL',
-      icon: 'terminal',
-      isSelf: false,
-      hasCamera: true,
-      isMuted: false,
-      isSpeaking: false,
-      isAi: true,
-      videoGradient: 'from-blue-950 via-slate-900 to-indigo-950'
-    },
-    // Data Architect (AI specialist)
-    {
-      id: 'a-dataarch',
-      name: 'Data Architect',
-      role: 'Specialist · Session #402',
-      avatar: 'DA',
-      icon: 'schema',
-      isSelf: false,
-      hasCamera: false,
-      isMuted: false,
-      isSpeaking: false,
-      isAi: true
+  // Ensure activeSpeakerId matches an available remote participant
+  useEffect(() => {
+    const remotes = activeParticipants.filter((p) => !p.isSelf);
+    if (remotes.length > 0 && (!activeSpeakerId || !remotes.some((p) => p.id === activeSpeakerId))) {
+      setActiveSpeakerId(remotes[0].id);
     }
-  ];
-
-  const [participants, setParticipants] = useState(initialParticipants);
-
-  // Filter participants to those invited in this group call
-  const activeParticipants = participants.filter(
-    (p) => p.isSelf || invitedParticipantIds.length === 0 || invitedParticipantIds.includes(p.id)
-  );
+  }, [activeParticipants]);
 
   // Timer interval
   useEffect(() => {
@@ -242,7 +263,9 @@ export default function GroupVideoCallStage({
     ? { id: 'screen-share', name: 'Sachin Varma (Screen)', isScreen: true }
     : (pinnedParticipantId
         ? activeParticipants.find((p) => p.id === pinnedParticipantId)
-        : activeParticipants.find((p) => p.id === activeSpeakerId)) || activeParticipants[0];
+        : activeParticipants.find((p) => p.id === activeSpeakerId)) ||
+      activeParticipants.find((p) => !p.isSelf) ||
+      activeParticipants[0];
 
   const secondaryParticipants = activeParticipants.filter((p) => p.id !== primaryParticipant?.id);
 
@@ -281,7 +304,7 @@ export default function GroupVideoCallStage({
         <div className="p-2.5 bg-stone-950/80 flex items-center justify-between text-xs border-b border-stone-800">
           <div className="flex items-center gap-2 truncate">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
-            <span className="font-semibold truncate">{chat.title}</span>
+            <span className="font-semibold truncate">{chat?.title}</span>
             <span className="text-stone-400 font-mono text-[11px]">{formatTimer(callDuration)}</span>
           </div>
           <div className="flex items-center gap-1">
@@ -371,13 +394,17 @@ export default function GroupVideoCallStage({
       <header className="flex-shrink-0 px-4 py-3 bg-stone-900/90 backdrop-blur-md border-b border-stone-800/80 flex items-center justify-between gap-3 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">
-            <span className="material-symbols-outlined text-[20px]">e911_emergency</span>
+            <span className="material-symbols-outlined text-[20px]">
+              {chat?.icon || (chat?.type === 'direct' ? 'videocam' : 'group')}
+            </span>
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="font-semibold text-sm sm:text-base text-stone-100 truncate">
-                {chat.title} · Group Video Call
+                {chat?.type === 'direct' || callContext === 'DIRECT_CALL'
+                  ? `${chat?.title} · Direct Video Call`
+                  : `${chat?.title} · Group Video Call`}
               </h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono text-[11px] font-medium border border-emerald-500/30 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -385,7 +412,7 @@ export default function GroupVideoCallStage({
               </span>
             </div>
             <p className="text-stone-400 text-xs truncate">
-              {activeParticipants.length} Connected Participants · High-Precision WebRTC
+              {activeParticipants.length} Connected Participant{activeParticipants.length === 1 ? '' : 's'} · High-Precision WebRTC
             </p>
           </div>
         </div>
@@ -959,7 +986,7 @@ export default function GroupVideoCallStage({
         <button
           onClick={() => onEndCall(formatTimer(callDuration), activeParticipants.map((p) => p.name))}
           className="px-5 h-11 rounded-full bg-red-600 hover:bg-red-700 text-white font-semibold text-sm flex items-center gap-2 shadow-lg hover:shadow-red-600/30 transition-all ml-2"
-          title="End Group Video Call"
+          title={chat?.type === 'direct' || callContext === 'DIRECT_CALL' ? 'End Video Call' : 'End Group Video Call'}
         >
           <span className="material-symbols-outlined text-[20px]">call_end</span>
           <span>End Call</span>

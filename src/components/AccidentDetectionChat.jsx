@@ -79,10 +79,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setHasUnreadBelow(false);
   };
 
-  // Scroll to bottom when switching chats
+  // Scroll to bottom when switching chats and reset any pending call selection state
   useEffect(() => {
     scrollToBottom('auto');
     prevMessagesLength.current = messages.length;
+    setSelectedCallMembers([]);
+    setGroupCallModal(false);
   }, [selectedChat]);
 
   // Keep chat positioned at bottom when new messages arrive if near bottom, or show indicator if scrolled up
@@ -131,34 +133,170 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     }
   };
 
-  // Initiation of call scoped to current conversation
-  const handleInitiateCall = (type = 'voice') => {
-    setPendingCallType(type);
-    if (currentChat.type === 'direct') {
-      // Direct call with the single contact
-      const contact = currentChat.humans.find((h) => !h.isSelf) || currentChat.humans[0];
-      startActiveCall(type, [contact.name]);
-    } else {
-      // Group call: preselect all current humans in the group
-      setSelectedCallMembers(currentChat.humans.map((h) => h.id));
-      setGroupCallModal(true);
-    }
+  // Current logged in user in this workspace
+  const currentUser = currentChat.humans.find((h) => h.isSelf) || {
+    id: 'h-sachin',
+    name: 'Sachin Varma',
+    role: 'Staff Eng · Systems',
+    isSelf: true,
+    isAdmin: true,
+    online: true,
+    avatar: 'SV'
   };
 
-  const startActiveCall = (type, participantNames) => {
+  // DIRECT_CALL: Initiated directly with target contact (caller + target person ONLY)
+  const startDirectCall = (type = 'voice', targetUser) => {
+    if (!targetUser) return;
+
+    // DIRECT_CALL participant set: strictly [currentUser, targetUser]
+    const directParticipantObjects = [
+      {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role ? `${currentUser.role} (You)` : 'You',
+        avatar: currentUser.avatar || 'SV',
+        isSelf: true,
+        hasCamera: true,
+        isMuted: false,
+        isSpeaking: false,
+        isAi: false
+      },
+      {
+        id: targetUser.id,
+        name: targetUser.name,
+        role: targetUser.role || 'Member',
+        avatar: targetUser.avatar || targetUser.name.slice(0, 2).toUpperCase(),
+        isSelf: false,
+        hasCamera: true,
+        isMuted: false,
+        isSpeaking: false,
+        isAi: false,
+        videoGradient: 'from-blue-900/40 via-stone-800 to-indigo-950/60'
+      }
+    ];
+
+    // Validation: DIRECT_CALL must contain exactly 2 participants
+    if (directParticipantObjects.length !== 2) {
+      console.error('Participant validation failed: DIRECT_CALL must have exactly 2 participants [caller, target]');
+      return;
+    }
+
+    // Reset any previous selection state so stale participants never leak
+    setSelectedCallMembers([]);
+    setGroupCallModal(false);
     setIsCallMinimized(false);
+
     setActiveCall({
+      context: 'DIRECT_CALL',
       type,
-      title: currentChat.type === 'direct' 
-        ? `${currentChat.title} · Direct ${type === 'video' ? 'Video' : 'Voice'} Call`
-        : `${currentChat.title} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
-      participants: participantNames,
+      targetUserId: targetUser.id,
+      title: `${targetUser.name} · Direct ${type === 'video' ? 'Video' : 'Voice'} Call`,
+      participants: [currentUser.name, targetUser.name],
+      participantIds: [currentUser.id, targetUser.id],
+      participantObjects: directParticipantObjects,
       seconds: 0,
       isMuted: false,
       isVideoOff: type === 'voice',
       isScreenSharing: false
     });
+  };
+
+  // GROUP_CALL: Initiated with explicitly selected group members (caller + selected ONLY)
+  const startGroupCall = (type = 'voice', selectedMemberIds = []) => {
+    // Validation: Must have at least 1 explicitly selected participant
+    if (!selectedMemberIds || selectedMemberIds.length === 0) {
+      console.warn('Cannot start GROUP_CALL: No participants selected');
+      return;
+    }
+
+    const selectedHumans = currentChat.humans.filter(
+      (h) => !h.isSelf && selectedMemberIds.includes(h.id)
+    );
+
+    if (selectedHumans.length === 0) {
+      return;
+    }
+
+    const gradients = [
+      'from-amber-900/40 via-stone-800 to-amber-950/60',
+      'from-cyan-900/40 via-stone-800 to-slate-900',
+      'from-indigo-950 via-slate-900 to-blue-950',
+      'from-emerald-950 via-stone-900 to-teal-950',
+      'from-rose-950 via-stone-900 to-purple-950'
+    ];
+
+    const groupParticipantObjects = [
+      {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role ? `${currentUser.role} (You)` : 'You',
+        avatar: currentUser.avatar || 'SV',
+        isSelf: true,
+        hasCamera: true,
+        isMuted: false,
+        isSpeaking: false,
+        isAi: false
+      },
+      ...selectedHumans.map((h, idx) => ({
+        id: h.id,
+        name: h.name,
+        role: h.role || 'Member',
+        avatar: h.avatar || h.name.slice(0, 2).toUpperCase(),
+        isSelf: false,
+        hasCamera: true,
+        isMuted: false,
+        isSpeaking: false,
+        isAi: false,
+        videoGradient: gradients[idx % gradients.length]
+      }))
+    ];
+
     setGroupCallModal(false);
+    setIsCallMinimized(false);
+
+    setActiveCall({
+      context: 'GROUP_CALL',
+      workspaceId: currentChat.id,
+      type,
+      selectedParticipantIds: selectedMemberIds,
+      title: `${currentChat.title} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
+      participants: groupParticipantObjects.map((p) => p.name),
+      participantIds: groupParticipantObjects.map((p) => p.id),
+      participantObjects: groupParticipantObjects,
+      seconds: 0,
+      isMuted: false,
+      isVideoOff: type === 'voice',
+      isScreenSharing: false
+    });
+  };
+
+  // Initiation of call: explicitly distinguishes DIRECT_CALL vs GROUP_CALL
+  const handleInitiateCall = (type = 'voice', specificTarget = null) => {
+    // Reset participant selection state to guarantee fresh call context
+    setSelectedCallMembers([]);
+    setPendingCallType(type);
+
+    if (specificTarget) {
+      const targetIdentifier = Array.isArray(specificTarget) ? specificTarget[0] : specificTarget;
+      const targetHuman = currentChat.humans.find(
+        (h) => h.id === targetIdentifier || h.name === targetIdentifier
+      );
+      if (targetHuman && !targetHuman.isSelf) {
+        startDirectCall(type, targetHuman);
+        return;
+      }
+    }
+
+    if (currentChat.type === 'direct') {
+      // 1-to-1 conversation: target is the other person in this conversation
+      const contact = currentChat.humans.find((h) => !h.isSelf) || currentChat.humans[0];
+      startDirectCall(type, contact);
+    } else {
+      // Group conversation: DO NOT preselect members!
+      // Opens participant selection with empty list so user must explicitly choose.
+      setSelectedCallMembers([]);
+      setGroupCallModal(true);
+    }
   };
 
   const handleEndCall = () => {
@@ -176,21 +314,26 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       status: 'ended'
     });
 
+    // Reset active call and clear any participant selection state
     setActiveCall(null);
     setIsCallMinimized(false);
+    setSelectedCallMembers([]);
   };
 
   const handleEndVideoCall = (duration, participants) => {
     store.recordCallEvent(selectedChat, {
       callType: 'video',
       direction: 'outgoing',
-      title: `${currentChat.title} · Group Video Call`,
+      title: activeCall?.title || `${currentChat.title} · Video Call`,
       duration: duration || '1 min',
-      participants: participants || currentChat.humans.map((h) => h.name),
+      participants: participants || activeCall?.participants || [currentUser.name],
       status: 'ended'
     });
+
+    // Reset active call and clear any participant selection state
     setActiveCall(null);
     setIsCallMinimized(false);
+    setSelectedCallMembers([]);
   };
 
   // Member management
@@ -328,7 +471,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         {activeCall && activeCall.type === 'video' && !isCallMinimized ? (
           <GroupVideoCallStage
             chat={currentChat}
-            invitedParticipantIds={selectedCallMembers}
+            callContext={activeCall.context}
+            callParticipants={activeCall.participantObjects}
+            invitedParticipantIds={activeCall.participantIds}
             onEndCall={handleEndVideoCall}
             isMinimized={false}
             setIsMinimized={setIsCallMinimized}
@@ -945,7 +1090,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         {activeCall && activeCall.type === 'video' && isCallMinimized && (
           <GroupVideoCallStage
             chat={currentChat}
-            invitedParticipantIds={selectedCallMembers}
+            callContext={activeCall.context}
+            callParticipants={activeCall.participantObjects}
+            invitedParticipantIds={activeCall.participantIds}
             onEndCall={handleEndVideoCall}
             isMinimized={true}
             setIsMinimized={setIsCallMinimized}
@@ -1003,48 +1150,53 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               Invite members from <strong className="text-on-surface font-semibold">{currentChat.title}</strong> to this call:
             </p>
 
-            {/* Scoped Member Checkbox List */}
+            {/* Scoped Member Checkbox List (Eligible non-self group members) */}
             <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
-              {currentChat.humans.map((member) => {
-                const isSelected = selectedCallMembers.includes(member.id);
-                return (
-                  <label 
-                    key={member.id}
-                    className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                      isSelected 
-                        ? 'bg-primary-container/10 border-primary text-on-surface' 
-                        : 'bg-surface-container-low border-surface-container text-on-surface-variant'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-xs font-semibold">
-                        {member.avatar}
+              {currentChat.humans
+                .filter((member) => !member.isSelf)
+                .map((member) => {
+                  const isSelected = selectedCallMembers.includes(member.id);
+                  return (
+                    <label 
+                      key={member.id}
+                      className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
+                        isSelected 
+                          ? 'bg-primary-container/10 border-primary text-on-surface' 
+                          : 'bg-surface-container-low border-surface-container text-on-surface-variant'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-xs font-semibold">
+                          {member.avatar}
+                        </div>
+                        <div>
+                          <p className="font-headline-sm text-body-sm font-semibold">{member.name}</p>
+                          <p className="font-code-sm text-[10px] text-on-surface-variant">{member.role}</p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-headline-sm text-body-sm font-semibold">{member.name}</p>
-                        <p className="font-code-sm text-[10px] text-on-surface-variant">{member.role}</p>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setSelectedCallMembers((prev) => [...prev, member.id]);
-                        } else {
-                          setSelectedCallMembers((prev) => prev.filter((id) => id !== member.id));
-                        }
-                      }}
-                      className="w-4 h-4 rounded text-primary focus:ring-primary"
-                    />
-                  </label>
-                );
-              })}
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedCallMembers((prev) => [...prev, member.id]);
+                          } else {
+                            setSelectedCallMembers((prev) => prev.filter((id) => id !== member.id));
+                          }
+                        }}
+                        className="w-4 h-4 rounded text-primary focus:ring-primary"
+                      />
+                    </label>
+                  );
+                })}
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-surface-container">
               <button
-                onClick={() => setGroupCallModal(false)}
+                onClick={() => {
+                  setGroupCallModal(false);
+                  setSelectedCallMembers([]);
+                }}
                 className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md"
               >
                 Cancel
@@ -1052,12 +1204,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <button
                 disabled={selectedCallMembers.length === 0}
                 onClick={() => {
-                  const selectedNames = currentChat.humans
-                    .filter((h) => selectedCallMembers.includes(h.id))
-                    .map((h) => h.name);
-                  startActiveCall(pendingCallType, selectedNames);
+                  startGroupCall(pendingCallType, selectedCallMembers);
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Start Call ({selectedCallMembers.length})
               </button>
