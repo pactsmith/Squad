@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useChatStore } from '../data/chatStore';
+import { getAgentVisualIdentity } from '../data/agentRegistry';
 import GroupVideoCallStage from './GroupVideoCallStage';
+import RightContextualPanel from './RightContextualPanel';
+import ManageAgentPoolModal from './ManageAgentPoolModal';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -17,7 +20,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // Modals & Panels
   const [showSecurityModal, setShowSecurityModal] = useState(false);
-  const [showReasoningModal, setShowReasoningModal] = useState(false);
   const [arbitrateModal, setArbitrateModal] = useState(false);
   const [groupCallModal, setGroupCallModal] = useState(false);
   const [pendingCallType, setPendingCallType] = useState('video'); // 'voice' | 'video'
@@ -26,7 +28,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberRole, setNewMemberRole] = useState('Software Engineer');
   const [profileModalMember, setProfileModalMember] = useState(null);
-  const [agentConfigModal, setAgentConfigModal] = useState(null);
+  const [showManagePoolModal, setShowManagePoolModal] = useState(false);
 
   // Active in-chat call state
   const [activeCall, setActiveCall] = useState(null);
@@ -119,30 +121,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     store.addMessage(selectedChat, newMsg);
     setTimeout(() => scrollToBottom('smooth'), 40);
 
-    // AI deliberation simulation
-    const shouldTriggerAi = 
-      userText.toLowerCase().includes('@') || 
-      userText.toLowerCase().includes('agent') || 
-      userText.toLowerCase().includes('timescale') || 
-      userText.toLowerCase().includes('mongo') ||
-      userText.toLowerCase().includes('database') ||
-      userText.toLowerCase().includes('latency') ||
-      userText.toLowerCase().includes('sensor');
-
-    if (shouldTriggerAi) {
+    // Background multi-agent orchestration (Invisible orchestration, user speaks normally)
+    if (currentChat.type === 'group') {
       setIsAiWorking(true);
       setTimeout(() => {
         setIsAiWorking(false);
-        const aiResponse = {
-          type: 'message',
-          sender: 'Tech Lead Agent',
-          role: 'Autonomous Deliberation Node',
-          text: `Analysis complete for: "${userText.slice(0, 60)}${userText.length > 60 ? '...' : ''}". Ingest cluster simulations confirm TimescaleDB hypertables sustain 14,000 pkg/sec under nominal load. Dynamic JSONB fields safely accommodate unindexed vendor payload attributes.`,
-          isAgent: true,
-          agentBadge: 'AI Agent'
-        };
-        store.addMessage(selectedChat, aiResponse);
-      }, 1400);
+      }, 1500);
+      store.triggerBackgroundOrchestration(selectedChat, userText);
     }
   };
 
@@ -389,11 +374,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         setDrawerTab('activity');
                         setIsDrawerOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 text-primary hover:text-secondary font-medium transition-colors cursor-pointer group"
-                      title="Click to view AI Activity & Orchestration"
+                      className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded px-1"
+                      title="Click to view AI Activity & Observability"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="group-hover:underline">{currentChat.agents.length} AI active</span>
+                      <span className={`w-1.5 h-1.5 rounded-full ${isAiWorking ? 'bg-emerald-500 animate-pulse' : 'bg-outline-variant'}`} />
+                      <span className="group-hover:underline text-[12px]">
+                        {isAiWorking ? 'AI Running...' : 'Router Standby'}
+                      </span>
                     </button>
                   </>
                 )}
@@ -404,7 +391,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1 flex-shrink-0">
             <button 
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title="Search conversation"
             >
               <span className="material-symbols-outlined text-[20px]">search</span>
@@ -413,7 +400,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Chat-Scoped Audio Call */}
             <button 
               onClick={() => handleInitiateCall('voice')}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title={currentChat.type === 'direct' ? `Voice call ${currentChat.title}` : `Group voice call (${currentChat.title})`}
             >
               <span className="material-symbols-outlined text-[20px]">call</span>
@@ -422,12 +409,35 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Chat-Scoped Video Call */}
             <button 
               onClick={() => handleInitiateCall('video')}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title={currentChat.type === 'direct' ? `Video call ${currentChat.title}` : `Group video call (${currentChat.title})`}
             >
               <span className="material-symbols-outlined text-[20px]">videocam</span>
             </button>
             
+            {/* AI Team Button (Group only) */}
+            {currentChat.type === 'group' && (
+              <button
+                onClick={() => {
+                  if (isDrawerOpen && drawerTab === 'agents') {
+                    setIsDrawerOpen(false);
+                  } else {
+                    setDrawerTab('agents');
+                    setIsDrawerOpen(true);
+                  }
+                }}
+                className={`h-9 px-3 rounded-lg font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                  isDrawerOpen && drawerTab === 'agents'
+                    ? 'bg-primary text-on-primary shadow-xs font-medium'
+                    : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
+                }`}
+                title="View AI Team & Workforce"
+              >
+                <span className="material-symbols-outlined text-[18px] text-secondary">smart_toy</span>
+                <span className="hidden md:inline">AI Team</span>
+              </button>
+            )}
+
             {/* AI Activity Button (if agents exist) */}
             {currentChat.agents.length > 0 && (
               <button
@@ -439,7 +449,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     setIsDrawerOpen(true);
                   }
                 }}
-                className={`h-9 px-3 rounded-lg font-label-md text-label-md flex items-center gap-1.5 transition-all ${
+                className={`h-9 px-3 rounded-lg font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isDrawerOpen && drawerTab === 'activity'
                     ? 'bg-primary text-on-primary shadow-xs font-medium'
                     : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
@@ -461,7 +471,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   setIsDrawerOpen(true);
                 }
               }}
-              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+              className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 isDrawerOpen && drawerTab === 'info'
                   ? 'bg-primary text-on-primary'
                   : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
@@ -715,17 +725,114 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               );
             }
 
-            // STANDARD HUMAN OR AGENT MESSAGE
+            // INLINE SYSTEM / ORCHESTRATION EVENT
+            if (msg.type === 'inline-event') {
+              return (
+                <div key={msg.id} className="flex justify-center my-2.5">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-low border border-surface-container text-body-sm text-on-surface-variant text-[11px] shadow-xs">
+                    <span 
+                      className="font-bold text-[14px]"
+                      style={{ color: msg.eventColor || '#4338ca' }}
+                    >
+                      {msg.icon || '✦'}
+                    </span>
+                    <span className="font-semibold text-on-surface">{msg.text}</span>
+                    {msg.badge && (
+                      <>
+                        <span className="text-outline-variant">·</span>
+                        <span className="font-code-sm text-[10px] text-on-surface-variant">{msg.badge}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
+            if (msg.isAgent) {
+              const agentId = msg.agentId || (msg.sender === 'Backend Engineer' ? 'backend-eng' : msg.sender === 'QA Agent' ? 'qa-agent' : msg.sender === 'Product Manager' ? 'product-mgr' : msg.sender === 'Security Agent' ? 'security-agent' : msg.sender === 'Database Architect' ? 'database-arch' : msg.sender === 'Workspace Router' ? 'workspace-router' : 'backend-eng');
+              const identity = getAgentVisualIdentity(
+                agentId,
+                msg.agentType || (msg.isSpecialist ? 'temporary' : 'permanent')
+              );
+
+              return (
+                <article key={msg.id} className="flex justify-start my-2">
+                  <div 
+                    className="max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl rounded-tl-xs p-space-md shadow-xs border border-surface-container-high/70 relative group transition-all"
+                    style={{
+                      borderLeftWidth: '3px',
+                      borderLeftColor: identity.accentColor
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <div 
+                          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
+                          style={{
+                            backgroundColor: identity.avatarBg,
+                            color: identity.avatarText
+                          }}
+                        >
+                          <span className="material-symbols-outlined text-[17px]">
+                            {identity.icon}
+                          </span>
+                        </div>
+                        <span 
+                          className="font-headline-sm text-label-md font-semibold truncate"
+                          style={{ color: identity.nameColor }}
+                        >
+                          {msg.sender || identity.name}
+                        </span>
+                        {msg.role && (
+                          <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline truncate">
+                            ({msg.role})
+                          </span>
+                        )}
+                        <span 
+                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 flex-shrink-0"
+                          style={{
+                            backgroundColor: identity.badgeBg,
+                            color: identity.badgeText,
+                            border: `1px solid ${identity.badgeBorder}`
+                          }}
+                        >
+                          <span 
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: identity.dotColor }}
+                          />
+                          {identity.label}
+                        </span>
+                      </div>
+                      <span className="font-code-sm text-code-sm text-on-surface-variant flex-shrink-0">
+                        {msg.time}
+                      </span>
+                    </div>
+
+                    <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">
+                      {msg.text}
+                    </p>
+
+                    {/* Subtle tool attribution if used */}
+                    {msg.toolUsed && (
+                      <div className="pt-2 mt-2 border-t border-surface-container/60 flex items-center justify-between text-body-sm">
+                        <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container">
+                          <span className="material-symbols-outlined text-[12px] text-primary">extension</span>
+                          <span>Used {msg.toolUsed}</span>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            }
+
+            // STANDARD HUMAN MESSAGE (Self or Team member)
             return (
-              <article key={msg.id} className={`flex ${msg.isSelf ? 'justify-end' : 'justify-start'}`}>
+              <article key={msg.id} className={`flex ${msg.isSelf ? 'justify-end' : 'justify-start'} my-2`}>
                 <div className={`max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border border-surface-container-high/60 relative group`}>
                   <div className="flex items-center justify-between gap-3 mb-1">
                     <div className="flex items-center gap-2">
-                      {msg.isAgent && (
-                        <div className="w-6 h-6 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0">
-                          <span className="material-symbols-outlined text-[15px]">terminal</span>
-                        </div>
-                      )}
                       <span className="font-headline-sm text-label-md text-primary font-semibold">
                         {msg.sender}
                       </span>
@@ -734,39 +841,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           ({msg.role})
                         </span>
                       )}
-                      {msg.agentBadge && (
-                        <span className="px-1.5 py-0.2 rounded bg-surface-container font-code-sm text-[10px] text-primary uppercase font-medium">
-                          {msg.agentBadge}
-                        </span>
-                      )}
                     </div>
                     <span className="font-code-sm text-code-sm text-on-surface-variant/70">{msg.time}</span>
                   </div>
 
                   <p className="font-body-md text-body-md text-on-surface leading-relaxed">{msg.text}</p>
-
-                  {/* Agent progressive disclosure actions */}
-                  {msg.isAgent && (
-                    <div className="flex items-center justify-between pt-2 mt-2 border-t border-surface-container/60 text-body-sm">
-                      <button
-                        onClick={() => {
-                          setDrawerTab('activity');
-                          setIsDrawerOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary font-label-sm text-label-sm transition-colors group"
-                      >
-                        <span className="material-symbols-outlined text-[15px] text-primary group-hover:scale-110 transition-transform">insights</span>
-                        <span>View activity & evaluation</span>
-                      </button>
-                      <button
-                        onClick={() => alert('Task added to Jira backlog.')}
-                        className="inline-flex items-center gap-1 text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-[15px]">add_task</span>
-                        <span>Create task</span>
-                      </button>
-                    </div>
-                  )}
 
                   {msg.isSelf && (
                     <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
@@ -780,17 +859,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             );
           })}
 
-          {/* AI WORKING INDICATOR */}
+          {/* AI WORKING INDICATOR (Router background orchestration) */}
           {isAiWorking && (
             <div className="flex justify-start items-center gap-2 py-1">
               <div className="bg-surface-container-lowest rounded-full px-3.5 py-1.5 shadow-xs border border-surface-container-high/60 flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
-                <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                <span>AI agents are working...</span>
-                <span className="flex items-center gap-0.5">
-                  <span className="w-1 h-1 rounded-full bg-on-surface-variant/60 animate-bounce" style={{ animationDelay: '0ms' }} />
-                  <span className="w-1 h-1 rounded-full bg-on-surface-variant/60 animate-bounce" style={{ animationDelay: '150ms' }} />
-                  <span className="w-1 h-1 rounded-full bg-on-surface-variant/60 animate-bounce" style={{ animationDelay: '300ms' }} />
-                </span>
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="font-medium text-on-surface text-[12px]">Workspace Router</span>
+                <span className="text-[11px] text-on-surface-variant">evaluating requirement & delegating in background...</span>
               </div>
             </div>
           )}
@@ -799,7 +874,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <div ref={messagesEndRef} className="h-1" />
         </div>
 
-        {/* FLOATING "NEW MESSAGES ↓" PILL (Shown when user has intentionally scrolled up) */}
+        {/* FLOATING "NEW MESSAGES ↓" PILL */}
         {hasUnreadBelow && (
           <button
             onClick={() => scrollToBottom('smooth')}
@@ -811,29 +886,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           </button>
         )}
 
-        {/* ULTRA-CLEAN MESSAGE COMPOSER */}
+        {/* ULTRA-CLEAN MESSAGE COMPOSER (Normal Chat Composer, Background Orchestration) */}
         <footer className="flex-shrink-0 bg-surface-container-lowest p-3 sm:p-space-sm border-t border-surface-container-high/60 z-20 min-w-0">
           <form 
             onSubmit={handleSendMessage} 
-            className="flex items-center gap-2 bg-surface-container-low rounded-2xl px-3 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/20 border border-surface-container transition-all"
+            className="flex items-center gap-2 bg-surface-container-low rounded-2xl px-3 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
           >
             {/* Attachment Button */}
             <button 
               type="button" 
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0" 
+              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
               title="Add attachment"
             >
               <span className="material-symbols-outlined text-[20px]">add</span>
-            </button>
-
-            {/* Mention Button */}
-            <button 
-              type="button" 
-              onClick={() => setMessageInput((prev) => prev + (currentChat.agents[0] ? `@${currentChat.agents[0].name} ` : '@'))}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0" 
-              title="Mention member or agent"
-            >
-              <span className="material-symbols-outlined text-[19px]">alternate_email</span>
             </button>
 
             {/* Text Input */}
@@ -846,7 +911,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   handleSendMessage();
                 }
               }}
-              className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/60 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
+              className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
               placeholder={`Message ${currentChat.title}...`}
               rows={1}
             />
@@ -854,7 +919,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Voice Input */}
             <button 
               type="button" 
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title="Voice note"
             >
               <span className="material-symbols-outlined text-[20px]">mic</span>
@@ -864,7 +929,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             <button 
               type="submit" 
               disabled={!messageInput.trim()}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 messageInput.trim()
                   ? 'bg-primary text-on-primary hover:bg-primary-container shadow-xs cursor-pointer'
                   : 'bg-surface-container text-on-surface-variant/40 cursor-not-allowed'
@@ -891,571 +956,26 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   </section>
 
       {/* 3. CONVERSATION-SCOPED DETAILS & ACTIVITY PANEL (RIGHT DRAWER) */}
-      {isDrawerOpen && (
-        <>
-          {/* Backdrop on smaller screens */}
-          <div
-            onClick={() => setIsDrawerOpen(false)}
-            className="fixed inset-0 bg-black/20 z-30 xl:hidden pl-[68px]"
-            aria-hidden="true"
-          />
+      <RightContextualPanel
+        chat={currentChat}
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        activeTab={drawerTab}
+        setActiveTab={setDrawerTab}
+        onOpenManagePool={() => setShowManagePoolModal(true)}
+        onAddHumanMember={() => setAddMemberModal(true)}
+        onStartCall={handleInitiateCall}
+      />
 
-          <aside className="w-[330px] sm:w-[370px] xl:w-[380px] max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full overflow-y-auto flex flex-col border-l border-surface-container-high/60 shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 transition-all duration-300">
-            {/* Drawer Header with Dual Tabs */}
-            <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
-              <div className="flex items-center gap-1 bg-surface-container p-0.5 rounded-lg overflow-x-auto no-scrollbar">
-                <button
-                  onClick={() => setDrawerTab('info')}
-                  className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap ${
-                    drawerTab === 'info'
-                      ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
-                      : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[15px]">group</span>
-                  <span>Squad Info</span>
-                </button>
-                <button
-                  onClick={() => setDrawerTab('activity')}
-                  className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap ${
-                    drawerTab === 'activity'
-                      ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
-                      : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[15px] text-primary">insights</span>
-                  <span>AI Activity</span>
-                </button>
-                <button
-                  onClick={() => setDrawerTab('agents')}
-                  className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap ${
-                    drawerTab === 'agents'
-                      ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
-                      : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[15px] text-secondary">smart_toy</span>
-                  <span>AGENTS</span>
-                </button>
-              </div>
-
-              <button 
-                onClick={() => setIsDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
-                title="Close panel"
-              >
-                <span className="material-symbols-outlined text-[19px]">close</span>
-              </button>
-            </div>
-
-            {/* TAB 1: SQUAD INFO & DYNAMIC MEMBERS */}
-            {drawerTab === 'info' && (
-              <div className="p-space-md space-y-space-lg flex-1">
-                {/* Squad Overview */}
-                <div className="flex flex-col items-center text-center pb-space-sm border-b border-surface-container">
-                  <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-on-primary shadow-xs mb-2">
-                    <span className="material-symbols-outlined text-[30px]">{currentChat.icon}</span>
-                  </div>
-                  <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">{currentChat.title}</h3>
-                  <p className="font-code-sm text-[11px] text-on-surface-variant mt-0.5">
-                    {currentChat.type === 'group' ? `Created by ${currentChat.createdBy} · ${currentChat.createdAt}` : 'Direct Conversation'}
-                  </p>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 max-w-xs">
-                    {currentChat.description}
-                  </p>
-
-                  {/* Dynamic Member Count Summary */}
-                  {currentChat.type === 'group' && (
-                    <div className="grid grid-cols-3 gap-2 w-full mt-3 pt-3 border-t border-surface-container">
-                      <div className="bg-surface-container-low p-2 rounded-lg text-center">
-                        <span className="font-code-md text-label-md text-primary font-bold">
-                          {currentChat.humans.length + currentChat.agents.length}
-                        </span>
-                        <p className="font-code-sm text-[10px] text-on-surface-variant">Total Members</p>
-                      </div>
-                      <div className="bg-surface-container-low p-2 rounded-lg text-center">
-                        <span className="font-code-md text-label-md text-secondary font-bold">
-                          {currentChat.humans.length}
-                        </span>
-                        <p className="font-code-sm text-[10px] text-on-surface-variant">Humans</p>
-                      </div>
-                      <div className="bg-surface-container-low p-2 rounded-lg text-center">
-                        <span className="font-code-md text-label-md text-tertiary font-bold">
-                          {currentChat.agents.length}
-                        </span>
-                        <p className="font-code-sm text-[10px] text-on-surface-variant">AI Agents</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* HUMAN MEMBERS SECTION */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                      Human Members ({currentChat.humans.length})
-                    </h4>
-                    {currentChat.type === 'group' && (
-                      <button
-                        onClick={() => setAddMemberModal(true)}
-                        className="text-primary hover:underline font-label-sm text-label-sm font-medium flex items-center gap-1"
-                      >
-                        <span className="material-symbols-outlined text-[15px]">person_add</span>
-                        <span>Add Member</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    {currentChat.humans.map((member) => (
-                      <div 
-                        key={member.id}
-                        className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="relative flex-shrink-0">
-                            <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline-sm text-xs font-semibold">
-                              {member.avatar}
-                            </div>
-                            {member.online && (
-                              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">
-                                {member.name}
-                              </span>
-                              {member.isSelf && (
-                                <span className="font-body-sm text-[10px] text-on-surface-variant/80 font-normal">
-                                  (You)
-                                </span>
-                              )}
-                              {member.isAdmin && (
-                                <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-primary font-code-sm text-[9px] font-semibold">
-                                  Admin
-                                </span>
-                              )}
-                            </div>
-                            <p className="font-body-sm text-[11px] text-on-surface-variant truncate">{member.role}</p>
-                          </div>
-                        </div>
-
-                        {/* Member Action Controls */}
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <button
-                            onClick={() => startActiveCall('voice', [member.name])}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
-                            title={`Call ${member.name}`}
-                          >
-                            <span className="material-symbols-outlined text-[16px]">call</span>
-                          </button>
-                          <button
-                            onClick={() => startActiveCall('video', [member.name])}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
-                            title={`Video call ${member.name}`}
-                          >
-                            <span className="material-symbols-outlined text-[16px]">videocam</span>
-                          </button>
-                          <button
-                            onClick={() => {
-                              setMessageInput(`@${member.name} `);
-                            }}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
-                            title={`Message ${member.name}`}
-                          >
-                            <span className="material-symbols-outlined text-[16px]">chat</span>
-                          </button>
-                          
-                          {/* Admin management actions */}
-                          {!member.isSelf && (
-                            <button
-                              onClick={() => {
-                                if (window.confirm(`Remove ${member.name} from group?`)) {
-                                  store.removeHumanMember(selectedChat, member.id);
-                                }
-                              }}
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-error-container hover:text-error transition-colors"
-                              title={`Remove ${member.name}`}
-                            >
-                              <span className="material-symbols-outlined text-[16px]">person_remove</span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* AI SQUAD MEMBERS SECTION (Clearly distinguished) */}
-                {currentChat.agents.length > 0 && (
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                        AI Squad Members ({currentChat.agents.length})
-                      </h4>
-                      <span className="px-2 py-0.5 rounded bg-surface-container text-primary font-code-sm text-[10px] font-medium">
-                        Autonomous
-                      </span>
-                    </div>
-
-                    <div className="space-y-2">
-                      {currentChat.agents.map((agent) => (
-                        <div 
-                          key={agent.id}
-                          className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0">
-                              <span className="material-symbols-outlined text-[18px]">{agent.icon}</span>
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-headline-sm text-label-md text-on-surface font-semibold truncate">
-                                  {agent.name}
-                                </span>
-                                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                              </div>
-                              <p className="font-body-sm text-[11px] text-on-surface-variant truncate">{agent.role}</p>
-                              <span className="font-code-sm text-[9px] text-secondary font-medium block truncate">
-                                {agent.permissions}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Agent-specific actions */}
-                          <div className="flex items-center gap-1 flex-shrink-0">
-                            <button
-                              onClick={() => {
-                                setDrawerTab('activity');
-                              }}
-                              className="px-2 py-1 rounded bg-surface-container-high hover:bg-surface-container text-primary font-label-sm text-[11px] transition-colors"
-                              title="Inspect Agent Activity & Telemetry"
-                            >
-                              Activity
-                            </button>
-                            <button
-                              onClick={() => setAgentConfigModal(agent)}
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
-                              title="Agent Permissions"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">settings</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* CONNECTED MCP TOOLS SECTION */}
-                {currentChat.tools?.length > 0 && (
-                  <div>
-                    <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold mb-2">
-                      Connected Tools ({currentChat.tools.length})
-                    </h4>
-                    <div className="space-y-2">
-                      {currentChat.tools.map((tool) => (
-                        <div 
-                          key={tool.id}
-                          className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/70 flex items-center justify-between"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-7 h-7 rounded bg-surface-container-lowest flex items-center justify-center text-primary shadow-xs">
-                              <span className="material-symbols-outlined text-[16px]">{tool.icon}</span>
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-medium text-body-sm text-on-surface truncate">{tool.name}</p>
-                              <p className="font-code-sm text-[10px] text-on-surface-variant truncate">{tool.desc}</p>
-                            </div>
-                          </div>
-                          <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold">
-                            {tool.status}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB 2: AI ACTIVITY & TELEMETRY */}
-            {drawerTab === 'activity' && (
-              <div className="p-space-md space-y-space-md flex-1">
-                {/* Active Orchestration Status */}
-                <div className="p-space-sm rounded-xl bg-surface-container-low border border-surface-container">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      Active Orchestration Session
-                    </span>
-                    <span className="font-code-sm text-[10px] text-primary bg-surface-container px-2 py-0.5 rounded">
-                      #sess-402
-                    </span>
-                  </div>
-                  <div className="font-body-sm text-body-sm text-on-surface-variant space-y-1">
-                    <p><strong className="text-on-surface">Topic:</strong> Database Architecture & Ingest</p>
-                    <p><strong className="text-on-surface">Intent:</strong> Technical Consensus</p>
-                    <p><strong className="text-on-surface">Tone:</strong> High-Precision Analytical</p>
-                    <p><strong className="text-on-surface">Intervention:</strong> Autonomous Deliberation Active</p>
-                  </div>
-                </div>
-
-                {/* Routing Flow Trace */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
-                      Flow Trace & Routing
-                    </h4>
-                    <button
-                      onClick={() => setShowReasoningModal(true)}
-                      className="text-primary hover:underline font-label-sm text-label-sm flex items-center gap-0.5"
-                    >
-                      <span>Full Trace</span>
-                      <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 relative before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-0.5 before:bg-surface-container">
-                    <div className="flex items-start gap-2.5 relative">
-                      <div className="w-7 h-7 rounded-full bg-surface-container-high text-primary flex items-center justify-center flex-shrink-0 z-10">
-                        <span className="material-symbols-outlined text-[14px]">person</span>
-                      </div>
-                      <div className="min-w-0 flex-1 bg-surface-container-low p-2 rounded-lg border border-surface-container text-body-sm">
-                        <p className="font-semibold text-on-surface">Human Query Trigger</p>
-                        <p className="text-on-surface-variant text-[11px]">Sachin Varma initiated ingest architecture discussion.</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5 relative">
-                      <div className="w-7 h-7 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0 z-10">
-                        <span className="material-symbols-outlined text-[14px]">bolt</span>
-                      </div>
-                      <div className="min-w-0 flex-1 bg-surface-container-low p-2 rounded-lg border border-surface-container text-body-sm">
-                        <p className="font-semibold text-on-surface">Conversation Intelligence Routing</p>
-                        <p className="text-on-surface-variant text-[11px]">Routed to Tech Lead Agent (Permanent Squad Member).</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5 relative">
-                      <div className="w-7 h-7 rounded-full bg-secondary text-on-secondary flex items-center justify-center flex-shrink-0 z-10">
-                        <span className="material-symbols-outlined text-[14px]">call_split</span>
-                      </div>
-                      <div className="min-w-0 flex-1 bg-surface-container-low p-2 rounded-lg border border-surface-container text-body-sm">
-                        <p className="font-semibold text-on-surface">Specialist Activated</p>
-                        <p className="text-on-surface-variant text-[11px]">Data Architect requested for schema variability (Session #402).</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2.5 relative">
-                      <div className="w-7 h-7 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center flex-shrink-0 z-10">
-                        <span className="material-symbols-outlined text-[14px]">extension</span>
-                      </div>
-                      <div className="min-w-0 flex-1 bg-surface-container-low p-2 rounded-lg border border-surface-container text-body-sm">
-                        <p className="font-semibold text-on-surface">MCP Action Proposal</p>
-                        <p className="text-on-surface-variant text-[11px]">GitHub Issue #841 drafted for benchmark validation.</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* MCP Tool Execution Logs */}
-                <div>
-                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider mb-2">
-                    MCP Tool Executions
-                  </h4>
-                  <div className="space-y-2">
-                    <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-primary text-[18px]">database</span>
-                        <div>
-                          <p className="font-medium text-on-surface text-[12px]">PostgreSQL MCP</p>
-                          <p className="text-on-surface-variant text-[10px]">hypertable_compression_explain</p>
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold">
-                        200 OK · 18ms
-                      </span>
-                    </div>
-
-                    <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm">
-                      <div className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-primary text-[18px]">code_blocks</span>
-                        <div>
-                          <p className="font-medium text-on-surface text-[12px]">GitHub MCP Server</p>
-                          <p className="text-on-surface-variant text-[10px]">create_issue (#GH-841)</p>
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold">
-                        Ready
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Telemetry & Metrics */}
-                <div>
-                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider mb-2">
-                    System Telemetry & Evaluation
-                  </h4>
-                  <div className="grid grid-cols-2 gap-2 text-center">
-                    <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container">
-                      <span className="font-code-md text-label-md text-primary font-bold">14k/s</span>
-                      <p className="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Ingest Evaluation</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container">
-                      <span className="font-code-md text-label-md text-secondary font-bold">&lt;22ms</span>
-                      <p className="font-code-sm text-[10px] text-on-surface-variant mt-0.5">P99 Query Latency</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container">
-                      <span className="font-code-md text-label-md text-tertiary font-bold">42%</span>
-                      <p className="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Consensus Delta</p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-surface-container-low border border-surface-container">
-                      <span className="font-code-md text-label-md text-primary font-bold">342ms</span>
-                      <p className="font-code-sm text-[10px] text-on-surface-variant mt-0.5">Deliberation Time</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Security Spec */}
-                <div className="p-space-sm rounded-lg bg-surface-container text-body-sm font-code-sm text-[11px] text-on-surface-variant space-y-1">
-                  <div className="flex items-center gap-1.5 text-primary font-semibold">
-                    <span className="material-symbols-outlined text-[14px]">lock</span>
-                    <span>Zero-Retention Mode Active</span>
-                  </div>
-                  <p>In-memory orchestration scratchpad. End-to-end encrypted tenant transit.</p>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 3: AGENTS SELECTOR & DIRECTORY */}
-            {drawerTab === 'agents' && (
-              <div className="p-space-md space-y-space-md flex-1 overflow-y-auto">
-                <div className="flex items-center justify-between pb-space-xs border-b border-surface-container">
-                  <div>
-                    <h4 className="font-headline-sm text-headline-sm font-semibold text-on-surface">
-                      AI Agent Selector
-                    </h4>
-                    <p className="font-body-sm text-[11px] text-on-surface-variant">
-                      Select an agent to prompt, configure permissions, or invite to call session.
-                    </p>
-                  </div>
-                  <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold flex-shrink-0">
-                    {currentChat.agents.length} Active
-                  </span>
-                </div>
-
-                {/* Squad Active Agents */}
-                <div className="space-y-space-xs">
-                  <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
-                    Squad Agents ({currentChat.agents.length})
-                  </span>
-
-                  {currentChat.agents.map((agent) => (
-                    <div
-                      key={agent.id}
-                      className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container transition-all flex flex-col gap-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center flex-shrink-0 shadow-xs">
-                            <span className="material-symbols-outlined text-[20px]">{agent.icon}</span>
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <h5 className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">
-                                {agent.name}
-                              </h5>
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
-                            </div>
-                            <p className="font-body-sm text-[11px] text-on-surface-variant truncate">{agent.role}</p>
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded bg-surface-container-high text-primary font-code-sm text-[10px] font-medium flex-shrink-0">
-                          {agent.status}
-                        </span>
-                      </div>
-
-                      {/* Permissions Tag */}
-                      <div className="p-1.5 rounded bg-surface-container text-code-sm text-[10px] text-on-surface-variant flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[13px] text-secondary">vpn_key</span>
-                        <span className="truncate">{agent.permissions}</span>
-                      </div>
-
-                      {/* Agent Action Controls */}
-                      <div className="grid grid-cols-3 gap-1 pt-1 border-t border-surface-container/60 text-label-sm font-label-sm">
-                        <button
-                          onClick={() => {
-                            setMessageInput(`@${agent.name} `);
-                          }}
-                          className="py-1 px-2 rounded bg-surface-container-lowest hover:bg-surface-variant text-primary font-medium flex items-center justify-center gap-1 transition-colors border border-surface-container"
-                          title={`Prompt ${agent.name}`}
-                        >
-                          <span className="material-symbols-outlined text-[14px]">alternate_email</span>
-                          <span>Prompt</span>
-                        </button>
-                        <button
-                          onClick={() => setAgentConfigModal(agent)}
-                          className="py-1 px-2 rounded bg-surface-container-lowest hover:bg-surface-variant text-on-surface font-medium flex items-center justify-center gap-1 transition-colors border border-surface-container"
-                          title="Configure Agent"
-                        >
-                          <span className="material-symbols-outlined text-[14px]">settings</span>
-                          <span>Config</span>
-                        </button>
-                        <button
-                          onClick={() => startActiveCall('voice', [agent.name])}
-                          className="py-1 px-2 rounded bg-surface-container-lowest hover:bg-surface-variant text-secondary font-medium flex items-center justify-center gap-1 transition-colors border border-surface-container"
-                          title="Invite to Call"
-                        >
-                          <span className="material-symbols-outlined text-[14px]">call</span>
-                          <span>Call</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Available Specialist Agents Directory */}
-                <div className="space-y-space-xs pt-space-xs border-t border-surface-container">
-                  <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
-                    Available Specialists Directory
-                  </span>
-                  {[
-                    { id: 'a-infra', name: 'Infra Ops Agent', role: 'Kubernetes Cluster Coordinator', icon: 'deployed_code', status: 'Available', permissions: 'Kubernetes MCP' },
-                    { id: 'a-sentinel', name: 'Sentinel Agent', role: 'Zero-Trust Policy Enforcer', icon: 'security', status: 'Guarding', permissions: 'KMS Vault MCP' },
-                    { id: 'a-token', name: 'Design Token Bot', role: 'Figma Synchronizer', icon: 'palette', status: 'Idle', permissions: 'Figma MCP' }
-                  ].map((spec) => (
-                    <div
-                      key={spec.id}
-                      className="p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container/70 flex items-center justify-between gap-2 transition-all"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-surface-container-high text-on-surface flex items-center justify-center flex-shrink-0">
-                          <span className="material-symbols-outlined text-[18px]">{spec.icon}</span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">{spec.name}</p>
-                          <p className="font-code-sm text-[10px] text-on-surface-variant truncate">{spec.role}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => {
-                          setMessageInput(`@${spec.name} `);
-                        }}
-                        className="px-2.5 py-1 rounded bg-primary text-on-primary font-label-sm text-[11px] font-semibold flex items-center gap-1 shadow-xs hover:bg-primary-container transition-colors flex-shrink-0"
-                      >
-                        <span className="material-symbols-outlined text-[13px]">add</span>
-                        <span>Select</span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </aside>
-        </>
+      {/* MODAL: MANAGE AGENT POOL */}
+      {showManagePoolModal && (
+        <ManageAgentPoolModal
+          chat={currentChat}
+          onClose={() => setShowManagePoolModal(false)}
+          onSave={(newAgentIds) => {
+            store.updatePermanentPool(selectedChat, newAgentIds);
+          }}
+        />
       )}
 
       {/* MODAL: GROUP CALL PARTICIPANT SELECTION (Strictly scoped to current group) */}
@@ -1618,43 +1138,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: REASONING TRACE */}
-      {showReasoningModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
-            <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[22px]">account_tree</span>
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Deliberation Flow Trace
-                </h3>
-              </div>
-              <button 
-                onClick={() => setShowReasoningModal(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
-              >
-                <span className="material-symbols-outlined text-[19px]">close</span>
-              </button>
-            </div>
-            <div className="space-y-2 text-body-sm text-on-surface font-code-sm bg-surface-container-low p-space-md rounded-xl max-h-64 overflow-y-auto">
-              <p className="text-primary font-semibold">1. Telemetry Ingest Analysis:</p>
-              <p className="text-on-surface-variant">14,000 packets/sec = ~28 MB/sec burst bandwidth across edge CAN bus.</p>
-              <p className="text-primary font-semibold pt-1">2. Transactional Consistency Verification:</p>
-              <p className="text-on-surface-variant">PostgreSQL TimescaleDB hypertable chunking handles 15k/sec with zero loss and 90-day retention policies.</p>
-              <p className="text-primary font-semibold pt-1">3. Schema Resilience Recommendation:</p>
-              <p className="text-on-surface-variant">Wrap variable sensor fields in typed JSONB columns; strict columns for timestamp, vehicle_id, acceleration_vector.</p>
-            </div>
-            <div className="flex justify-end pt-2">
-              <button 
-                onClick={() => setShowReasoningModal(false)}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors"
-              >
-                Close Trace
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+
 
       {/* MODAL: ARBITRATE ARCHITECTURE */}
       {arbitrateModal && (
@@ -1760,51 +1244,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: CONFIGURE AGENT */}
-      {agentConfigModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
-            <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[22px]">{agentConfigModal.icon}</span>
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  {agentConfigModal.name}
-                </h3>
-              </div>
-              <button 
-                onClick={() => setAgentConfigModal(null)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
-              >
-                <span className="material-symbols-outlined text-[19px]">close</span>
-              </button>
-            </div>
-            <div className="space-y-3 text-body-sm text-on-surface">
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-on-surface">Autonomous Capabilities</p>
-                <p className="text-on-surface-variant text-[12px]">{agentConfigModal.role}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-on-surface">Assigned MCP Toolsets</p>
-                <p className="text-secondary font-code-sm text-[12px]">{agentConfigModal.permissions}</p>
-              </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-on-surface">Current Status</p>
-                <span className="px-2 py-0.5 rounded bg-surface-container font-code-sm text-xs text-primary font-medium">
-                  {agentConfigModal.status}
-                </span>
-              </div>
-            </div>
-            <div className="flex justify-end pt-1">
-              <button 
-                onClick={() => setAgentConfigModal(null)}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

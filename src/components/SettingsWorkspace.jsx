@@ -7,7 +7,7 @@ export default function SettingsWorkspace() {
     requireApproval: true,
     askSpecialist: true,
     quietNotifications: false,
-    showReasoning: true,
+    showActivityLog: true,
   });
   const [specialistExpiresIn, setSpecialistExpiresIn] = useState('1h 48m');
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -258,18 +258,18 @@ export default function SettingsWorkspace() {
                       requireApproval: true,
                       askSpecialist: true,
                       quietNotifications: false,
-                      showReasoning: true,
+                      showActivityLog: true,
                     });
                     alert('Settings reset to system defaults.');
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors"
+                  className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
                   type="button"
                 >
                   Reset Defaults
                 </button>
                 <button
                   onClick={handleSave}
-                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md shadow-sm transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
                   type="button"
                 >
                   Save Changes
@@ -464,21 +464,21 @@ export default function SettingsWorkspace() {
               <div className="p-space-md flex items-center justify-between gap-4">
                 <div>
                   <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">
-                    Show Agent Reasoning Summary
+                    Log AI Activity Events (Observability)
                   </h3>
                   <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                    Display concise verification summaries above recommendations without exposing unformatted internal chain of thought.
+                    Record operational events (invocations, tool usage, duration) in the AI Activity drawer without exposing private reasoning traces.
                   </p>
                 </div>
                 <div 
-                  onClick={() => toggleSwitch('showReasoning')}
+                  onClick={() => toggleSwitch('showActivityLog')}
                   className={`w-11 h-6 rounded-full transition-colors cursor-pointer relative flex items-center p-0.5 ${
-                    toggles.showReasoning ? 'bg-primary' : 'bg-surface-container-highest'
+                    toggles.showActivityLog ? 'bg-primary' : 'bg-surface-container-highest'
                   }`}
                 >
                   <span
                     className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${
-                      toggles.showReasoning ? 'translate-x-5' : 'translate-x-0'
+                      toggles.showActivityLog ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
                 </div>

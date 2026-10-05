@@ -6,10 +6,24 @@
   html, body {
     margin: 0;
     padding: 0;
-    background-color: #fff8f5;
+    background-color: #FAF9F5;
   }
   body {
     overscroll-behavior: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgba(21, 36, 52, 0.45);
+    outline-offset: 2px;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid rgba(21, 36, 52, 0.45);
+    outline-offset: 2px;
   }
 }
 
@@ -22,11 +36,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #e0d8d5;
+  background: #DCD9CE;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #c4c6cc;
+  background: #C4C1B6;
 }
 
 .no-scrollbar::-webkit-scrollbar {

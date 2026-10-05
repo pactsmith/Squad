@@ -47,7 +47,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
                 key={item.id}
                 onClick={() => setActiveView(item.id)}
                 title={item.label}
-                className={`relative w-11 h-11 flex items-center justify-center transition-all ${
+                className={`relative w-11 h-11 flex items-center justify-center transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isActive
                     ? 'bg-primary text-on-primary rounded-xl shadow-sm'
                     : 'rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
@@ -68,7 +68,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
         <button
           onClick={() => setActiveView('settings')}
           title="System Settings"
-          className={`relative w-11 h-11 flex items-center justify-center transition-all ${
+          className={`relative w-11 h-11 flex items-center justify-center transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
             activeView === 'settings'
               ? 'bg-primary text-on-primary rounded-xl shadow-sm'
               : 'rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
