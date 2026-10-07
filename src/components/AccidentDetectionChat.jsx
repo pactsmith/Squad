@@ -467,7 +467,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       </aside>
 
       {/* 2. MAIN CONVERSATION / VIDEO STAGE COLUMN */}
-      <section className="flex flex-col flex-1 h-full min-w-0 bg-surface relative">
+      <section className="flex flex-col flex-1 h-full min-w-0 bg-surface relative overflow-hidden">
+        {/* Fixed WhatsApp/Telegram Vector Doodle Background Pattern Layer */}
+        <div className="chat-doodle-bg" aria-hidden="true" />
         {activeCall && activeCall.type === 'video' && !isCallMinimized ? (
           <GroupVideoCallStage
             chat={currentChat}
@@ -685,7 +687,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <div 
           ref={messagesContainerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-surface min-w-0 relative"
+          className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
         >
           {/* EMPTY MESSAGES STATE */}
           {messages.length === 0 && (

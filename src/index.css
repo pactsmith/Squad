@@ -60,3 +60,15 @@
 .material-symbols-fill {
   font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
+
+/* WhatsApp & Telegram Style Fixed Vector Doodle Background Pattern Overlay */
+.chat-doodle-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='none' stroke='%23152434' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3C!-- Speech Bubble --%3E%3Cpath d='M25 40 h50 a15 15 0 0 1 15 15 v20 a15 15 0 0 1 -15 15 h-30 l-12 10 v-10 h-8 a15 15 0 0 1 -15 -15 v-20 a15 15 0 0 1 15 -15 z'/%3E%3C!-- Code Brackets --%3E%3Cpath d='M140 35 l-10 12 l10 12 M160 35 l10 12 l-10 12'/%3E%3C!-- Terminal --%3E%3Cpath d='M230 30 h40 a8 8 0 0 1 8 8 v28 a8 8 0 0 1 -8 8 h-40 a8 8 0 0 1 -8 -8 v-28 a8 8 0 0 1 8 -8 z'/%3E%3Cpath d='M238 45 l6 6 l-6 6 M252 57 h12'/%3E%3C!-- Coffee Cup --%3E%3Cpath d='M310 40 h25 v20 a12 12 0 0 1 -12 12 h-1 a12 12 0 0 1 -12 -12 z M335 46 h8 a5 5 0 0 1 0 10 h-8'/%3E%3Cpath d='M316 30 c0 -4 4 -4 4 -8 M324 30 c0 -4 4 -4 4 -8'/%3E%3C!-- Heart --%3E%3Cpath d='M45 150 c-6 -10 -20 -10 -26 0 c-6 10 0 20 13 30 l13 10 l13 -10 c13 -10 19 -20 13 -30 c-6 -10 -20 -10 -26 0 z'/%3E%3C!-- Soundwave --%3E%3Cpath d='M120 150 v20 M126 142 v36 M132 148 v24 M138 138 v44 M144 154 v12'/%3E%3C!-- Gear --%3E%3Ccircle cx='230' cy='155' r='10'/%3E%3Cpath d='M230 137 v6 M230 167 v6 M212 155 h6 M242 155 h6 M217 142 l4 4 M239 164 l4 4 M217 168 l4 -4 M239 146 l4 -4'/%3E%3C!-- Star --%3E%3Cpath d='M315 135 l3 8 l9 1 l-6 6 l2 9 l-8 -4 l-8 4 l2 -9 l-6 -6 l9 -1 z'/%3E%3C!-- Shield --%3E%3Cpath d='M40 260 v20 c0 15 20 25 20 25 c0 0 20 -10 20 -25 v-20 l-20 -8 z'/%3E%3C!-- Camera --%3E%3Cpath d='M130 265 h40 a6 6 0 0 1 6 6 v22 a6 6 0 0 1 -6 6 h-40 a6 6 0 0 1 -6 -6 v-22 a6 6 0 0 1 6 -6 z M142 265 l3 -6 h10 l3 6'/%3E%3Ccircle cx='150' cy='281' r='7'/%3E%3C!-- Sparkles / Dots --%3E%3Ccircle cx='90' cy='65' r='2' fill='%23152434'/%3E%3Ccircle cx='200' cy='85' r='2' fill='%23152434'/%3E%3Ccircle cx='290' cy='95' r='2.5' fill='%23152434'/%3E%3Ccircle cx='85' cy='185' r='2' fill='%23152434'/%3E%3Ccircle cx='180' cy='175' r='2.5' fill='%23152434'/%3E%3Ccircle cx='275' cy='190' r='2' fill='%23152434'/%3E%3Ccircle cx='95' cy='280' r='2.5' fill='%23152434'/%3E%3Ccircle cx='205' cy='270' r='2' fill='%23152434'/%3E%3C!-- Compass --%3E%3Ccircle cx='240' cy='275' r='15'/%3E%3Cpath d='M235 280 l10 -10 M240 275 l-5 5 M240 275 l5 -5'/%3E%3C!-- Paperplane --%3E%3Cpath d='M310 260 l35 15 l-35 15 l5 -15 z M315 275 h15'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 360px 360px;
+}
