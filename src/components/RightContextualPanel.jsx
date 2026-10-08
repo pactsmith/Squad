@@ -11,6 +11,29 @@ export default function RightContextualPanel({
   onAddHumanMember,
   onStartCall
 }) {
+  const [rightDrawerWidth, setRightDrawerWidth] = React.useState(380);
+  const [isDraggingRight, setIsDraggingRight] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isDraggingRight) return;
+
+    const handleMouseMove = (e) => {
+      const newWidth = Math.min(Math.max(window.innerWidth - e.clientX, 280), 600);
+      setRightDrawerWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsDraggingRight(false);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDraggingRight]);
+
   if (!isOpen) return null;
 
   const permanentAgents = (chat.permanentAgentIds || []).map((id) => {
@@ -30,7 +53,21 @@ export default function RightContextualPanel({
         aria-hidden="true"
       />
 
-      <aside className="w-[330px] sm:w-[370px] xl:w-[380px] max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full overflow-y-auto flex flex-col border-l border-surface-container-high/60 shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 transition-all duration-300">
+      <aside
+        style={{ width: `${rightDrawerWidth}px` }}
+        className="relative max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full overflow-y-auto flex flex-col border-l border-surface-container-high/60 shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 select-none"
+      >
+        {/* Resize Handle (Left Border) */}
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsDraggingRight(true);
+          }}
+          className="absolute top-0 -left-1 w-2.5 h-full cursor-col-resize hover:bg-primary/20 active:bg-primary/40 transition-colors z-50 group flex items-center justify-center"
+          title="Drag to resize panel"
+        >
+          <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingRight ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
+        </div>
         {/* Drawer Header with 3 Core Tabs */}
         <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
           <div className="flex items-center gap-1 bg-surface-container p-0.5 rounded-lg overflow-x-auto no-scrollbar">

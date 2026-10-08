@@ -30,6 +30,32 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [profileModalMember, setProfileModalMember] = useState(null);
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
 
+  // Resizable left sidebar state
+  const [leftSidebarWidth, setLeftSidebarWidth] = useState(300);
+  const [isDraggingLeft, setIsDraggingLeft] = useState(false);
+
+  // Drag event listeners for resizing left sidebar
+  useEffect(() => {
+    if (!isDraggingLeft) return;
+
+    const handleMouseMove = (e) => {
+      // 68px offset for NavigationRail
+      const newWidth = Math.min(Math.max(e.clientX - 68, 220), 520);
+      setLeftSidebarWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsDraggingLeft(false);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDraggingLeft]);
+
   // Active in-chat call state
   const [activeCall, setActiveCall] = useState(null);
   const [isCallMinimized, setIsCallMinimized] = useState(false);
@@ -366,8 +392,22 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
-      {/* 1. CHATS SIDEBAR */}
-      <aside className="w-[260px] md:w-[280px] lg:w-[300px] xl:w-[320px] flex-shrink-0 bg-surface-container-lowest h-full border-r border-surface-container-high/60 flex flex-col z-30 shadow-[0_1px_6px_rgba(0,0,0,0.02)]">
+      {/* 1. CHATS SIDEBAR (RESIZABLE) */}
+      <aside
+        style={{ width: `${leftSidebarWidth}px` }}
+        className="relative flex-shrink-0 bg-surface-container-lowest h-full border-r border-surface-container-high/60 flex flex-col z-30 shadow-[0_1px_6px_rgba(0,0,0,0.02)] select-none"
+      >
+        {/* Resize Handle (Right Border) */}
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsDraggingLeft(true);
+          }}
+          className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize hover:bg-primary/20 active:bg-primary/40 transition-colors z-40 group flex items-center justify-center"
+          title="Drag to resize chat list"
+        >
+          <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingLeft ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
+        </div>
         {/* Chats Header & Search */}
         <div className="p-space-md flex flex-col gap-space-sm bg-surface-container-lowest border-b border-surface-container-low">
           <div className="flex items-center justify-between">
