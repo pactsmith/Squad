@@ -7,6 +7,31 @@ export default function SettingsWorkspace() {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
+  // Resizable Sidebar State
+  const [sidebarWidth, setSidebarWidth] = useState(320);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handleMouseMove = (e) => {
+      // 68px offset for NavigationRail on the left
+      const newWidth = Math.min(Math.max(e.clientX - 68, 240), 540);
+      setSidebarWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging]);
+
   // AI & Guardrails State
   const [activeMode, setActiveMode] = useState('multi-agent');
   const [specialistExpiresIn, setSpecialistExpiresIn] = useState('1h 48m');
@@ -126,8 +151,22 @@ export default function SettingsWorkspace() {
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
-      {/* LEFT SETTINGS MASTER LIST */}
-      <aside className="w-[280px] md:w-[300px] lg:w-[330px] xl:w-[360px] flex-shrink-0 bg-surface-container-lowest border-r border-surface-container-high/60 h-full overflow-y-auto flex flex-col z-20 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+      {/* LEFT SETTINGS MASTER LIST (RESIZABLE) */}
+      <aside
+        style={{ width: `${sidebarWidth}px` }}
+        className="relative flex-shrink-0 bg-surface-container-lowest border-r border-surface-container-high/60 h-full overflow-y-auto flex flex-col z-20 shadow-[0_1px_3px_rgba(0,0,0,0.03)] select-none"
+      >
+        {/* Resize Handle (Right Border) */}
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize hover:bg-primary/20 active:bg-primary/40 transition-colors z-40 group flex items-center justify-center"
+          title="Drag to resize settings sidebar"
+        >
+          <div className={`w-0.5 h-10 rounded-full transition-colors ${isDragging ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
+        </div>
         {/* Header & Search */}
         <div className="p-space-md pb-space-xs sticky top-0 bg-surface-container-lowest z-10 space-y-space-xs border-b border-surface-container-low">
           <div className="flex items-center justify-between">
