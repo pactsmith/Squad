@@ -3,6 +3,9 @@ import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
 import CallsWorkspace from './components/CallsWorkspace';
 import SettingsWorkspace from './components/SettingsWorkspace';
+import TasksWorkspace from './components/TasksWorkspace';
+import StatusObservabilityWorkspace from './components/StatusObservabilityWorkspace';
+import FilesWorkspace from './components/FilesWorkspace';
 
 export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
@@ -25,8 +28,20 @@ export default function App() {
         <SettingsWorkspace />
       )}
 
-      {/* Additional Placeholder / Fallback Views with cohesive Stitch Styling */}
-      {['status', 'workspaces', 'tasks', 'files', 'integrations'].includes(activeView) && (
+      {activeView === 'tasks' && (
+        <TasksWorkspace />
+      )}
+
+      {activeView === 'status' && (
+        <StatusObservabilityWorkspace />
+      )}
+
+      {activeView === 'files' && (
+        <FilesWorkspace />
+      )}
+
+      {/* Additional Fallback Views */}
+      {['workspaces', 'integrations'].includes(activeView) && (
         <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
           <div className="p-space-lg max-w-md w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-sm space-y-space-md">
             <div className="w-14 h-14 rounded-2xl bg-primary-container text-on-primary-container flex items-center justify-center mx-auto shadow-sm">
