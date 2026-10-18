@@ -44,7 +44,7 @@ export default function App() {
       {['workspaces', 'integrations'].includes(activeView) && (
         <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
           <div className="p-space-lg max-w-md w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-sm space-y-space-md">
-            <div className="w-14 h-14 rounded-2xl glass-icon-btn-active text-white flex items-center justify-center mx-auto shadow-md">
+            <div className="w-14 h-14 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
               <span className="material-symbols-outlined text-[32px]">
                 {activeView === 'status' && 'track_changes'}
                 {activeView === 'workspaces' && 'folder_supervised'}

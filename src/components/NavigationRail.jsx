@@ -12,7 +12,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
   ];
 
   return (
-    <aside className="fixed left-0 top-0 h-full w-[68px] bg-surface-container-low/75 backdrop-blur-xl z-50 flex flex-col items-center justify-between py-space-sm shadow-[0_4px_24px_rgba(0,0,0,0.06)] border-r border-white/60">
+    <aside className="fixed left-0 top-0 h-full w-[68px] bg-surface-container-low/90 backdrop-blur-xl z-50 flex flex-col items-center justify-between py-space-sm shadow-[0_4px_20px_rgba(21,36,52,0.06)] border-r border-surface-container-high/80">
       {/* Top logo & navigation */}
       <div className="flex flex-col items-center gap-space-sm w-full">
         {/* Synapse Logo with Glassmorphism Effect */}

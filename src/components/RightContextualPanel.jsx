@@ -415,7 +415,7 @@ export default function RightContextualPanel({
 
               {/* Workspace Router Card */}
               <div className="flex items-start gap-3 pt-1">
-                <div className="w-10 h-10 rounded-xl glass-icon-btn-active text-white flex items-center justify-center flex-shrink-0 shadow-md">
+                <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center flex-shrink-0 shadow-xs">
                   <span className="material-symbols-outlined text-[22px]">hub</span>
                 </div>
                 <div className="min-w-0">

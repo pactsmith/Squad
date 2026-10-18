@@ -620,7 +620,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 }`}
                 title="View AI Team & Workforce"
               >
-                <span className="material-symbols-outlined text-[18px] text-secondary">smart_toy</span>
+                <span className={`material-symbols-outlined text-[18px] ${isDrawerOpen && drawerTab === 'agents' ? 'text-secondary-fixed' : 'text-secondary'}`}>smart_toy</span>
                 <span className="hidden md:inline">AI Team</span>
               </button>
             )}

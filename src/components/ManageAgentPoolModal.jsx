@@ -30,7 +30,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-surface-container pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl glass-icon-btn-active text-white flex items-center justify-center shadow-xs">
+            <div className="w-9 h-9 rounded-xl glass-icon-badge text-primary flex items-center justify-center shadow-xs">
               <span className="material-symbols-outlined text-[20px]">manage_accounts</span>
             </div>
             <div>

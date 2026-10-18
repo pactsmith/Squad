@@ -448,7 +448,7 @@ export default function CallsWorkspace() {
                     <button
                       onClick={() => setIsScreenSharing(!isScreenSharing)}
                       className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
-                        isScreenSharing ? 'glass-dark-icon-btn-active' : 'glass-dark-icon-btn'
+                        isScreenSharing ? 'glass-icon-btn-secondary' : 'glass-dark-icon-btn'
                       }`}
                       title="Share Screen"
                     >
@@ -479,7 +479,7 @@ export default function CallsWorkspace() {
           ) : (
             /* Clean Empty Call Stage */
             <div className="flex-1 bg-surface-container-lowest rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col items-center justify-center p-space-xl text-center min-h-[460px]">
-              <div className="w-16 h-16 rounded-2xl glass-icon-btn-active text-white flex items-center justify-center shadow-md mb-space-md">
+              <div className="w-16 h-16 rounded-2xl glass-icon-badge text-primary flex items-center justify-center shadow-md mb-space-md">
                 <span className="material-symbols-outlined text-[36px]">call</span>
               </div>
               <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">No Active Call</h2>

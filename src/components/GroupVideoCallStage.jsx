@@ -932,7 +932,7 @@ export default function GroupVideoCallStage({
           onClick={handleToggleScreenShare}
           className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
             isScreenSharing 
-              ? 'glass-dark-icon-btn-active' 
+              ? 'glass-dark-icon-btn-success' 
               : 'glass-dark-icon-btn'
           }`}
           title={isScreenSharing ? 'Stop screen share' : 'Share screen'}
