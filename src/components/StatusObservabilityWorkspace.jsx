@@ -125,8 +125,8 @@ export default function StatusObservabilityWorkspace() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setIsStreaming(!isStreaming)}
-            className={`px-3 py-1.5 rounded-xl font-label-md text-label-md flex items-center gap-1.5 transition-colors ${
-              isStreaming ? 'bg-primary text-on-primary shadow-xs' : 'bg-surface-container text-on-surface'
+            className={`px-3.5 py-1.5 rounded-xl font-label-md text-label-md flex items-center gap-1.5 transition-all ${
+              isStreaming ? 'glass-icon-btn-active text-white shadow-xs' : 'glass-icon-btn text-on-surface'
             }`}
           >
             <span className="material-symbols-outlined text-[17px]">{isStreaming ? 'pause' : 'play_arrow'}</span>
@@ -180,7 +180,7 @@ export default function StatusObservabilityWorkspace() {
               <div key={agent.id} className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 shadow-xs space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shadow-2xs">
+                    <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center shadow-2xs">
                       <span className="material-symbols-outlined text-[22px]">{agent.icon}</span>
                     </div>
                     <div>
@@ -252,7 +252,7 @@ export default function StatusObservabilityWorkspace() {
               </select>
               <button
                 onClick={() => setTraces([])}
-                className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container"
+                className="w-8 h-8 rounded-lg glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
                 title="Clear stream"
               >
                 <span className="material-symbols-outlined text-[17px]">delete_sweep</span>
@@ -284,7 +284,9 @@ export default function StatusObservabilityWorkspace() {
 
             {filteredTraces.length === 0 && (
               <div className="h-40 flex flex-col items-center justify-center text-center text-on-surface-variant">
-                <span className="material-symbols-outlined text-[24px]">terminal</span>
+                <div className="w-12 h-12 rounded-xl glass-icon-badge flex items-center justify-center text-on-surface-variant mb-2">
+                  <span className="material-symbols-outlined text-[24px]">terminal</span>
+                </div>
                 <p className="font-body-sm text-xs mt-1">No trace events recorded yet</p>
               </div>
             )}

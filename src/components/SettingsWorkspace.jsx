@@ -102,14 +102,16 @@ export default function SettingsWorkspace() {
       <div
         key={id}
         onClick={() => setActiveSection(id)}
-        className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-all ${
+        className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-all ${
           isSelected
-            ? 'bg-surface-container text-primary font-medium border-l-2 border-primary shadow-xs'
+            ? 'glass-card text-primary font-medium border-l-2 border-primary shadow-xs'
             : 'text-on-surface hover:bg-surface-container-low'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className={`material-symbols-outlined text-[20px] ${isSelected ? 'text-primary' : 'text-on-surface-variant'}`}>{icon}</span>
+          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'glass-icon-btn-active text-white' : 'glass-icon-btn text-on-surface-variant'}`}>
+            <span className="material-symbols-outlined text-[18px]">{icon}</span>
+          </div>
           <div className="min-w-0 text-left">
             <p className={`font-label-md text-label-md truncate ${isSelected ? 'font-semibold text-on-surface' : 'text-on-surface'}`}>{label}</p>
             {subtext && <p className="font-body-sm text-[11px] text-on-surface-variant truncate">{subtext}</p>}
@@ -175,7 +177,7 @@ export default function SettingsWorkspace() {
               v1.0.0
             </span>
           </div>
-          <div className="flex items-center gap-space-xs px-space-sm py-1.5 rounded-xl bg-surface-container-low border border-transparent focus-within:border-primary/20 transition-all">
+          <div className="flex items-center gap-space-xs px-space-sm py-1.5 rounded-xl glass-icon-btn focus-within:border-primary/40 transition-all">
             <span className="material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
             <input
               value={searchQuery}
@@ -196,7 +198,7 @@ export default function SettingsWorkspace() {
         <div className="p-space-md border-b border-surface-container-low bg-surface-container-low/40">
           <div className="flex items-center gap-3">
             <div className="relative flex-shrink-0">
-              <div className="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
+              <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
                 SV
               </div>
               <span
@@ -333,7 +335,9 @@ export default function SettingsWorkspace() {
                       >
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <span className={`material-symbols-outlined text-[20px] ${isSelected ? 'text-secondary' : 'text-on-surface-variant'}`}>{mode.icon}</span>
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isSelected ? 'glass-icon-btn-active text-white' : 'glass-icon-badge text-on-surface-variant'}`}>
+                              <span className="material-symbols-outlined text-[18px]">{mode.icon}</span>
+                            </div>
                             {isSelected ? (
                               <span className="w-4 h-4 rounded-full bg-primary flex items-center justify-center">
                                 <span className="material-symbols-outlined text-on-primary text-[12px]">check</span>
@@ -386,7 +390,7 @@ export default function SettingsWorkspace() {
                 <div className="space-y-2">
                   <div className="p-space-md rounded-xl bg-secondary-fixed/20 border border-secondary-fixed flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-secondary text-on-secondary flex items-center justify-center flex-shrink-0">
+                      <div className="w-10 h-10 rounded-xl glass-icon-badge text-secondary flex items-center justify-center flex-shrink-0">
                         <span className="material-symbols-outlined text-[22px]">schema</span>
                       </div>
                       <div>
@@ -416,8 +420,9 @@ export default function SettingsWorkspace() {
                   <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Connected MCP Server Gateways</h2>
                   <p className="font-body-sm text-body-sm text-on-surface-variant">Manage model context protocol tool endpoints available to squad agents.</p>
                 </div>
-                <button onClick={() => setShowAddMcpModal(true)} className="px-3 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1 shadow-xs hover:bg-primary-container">
-                  <span className="material-symbols-outlined text-[18px]">add</span> Add MCP Server
+                <button onClick={() => setShowAddMcpModal(true)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md flex items-center gap-1.5 shadow-xs">
+                  <span className="material-symbols-outlined text-[18px]">add</span>
+                  <span>Add MCP Server</span>
                 </button>
               </div>
 
@@ -426,7 +431,7 @@ export default function SettingsWorkspace() {
                   <div key={server.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-xs shadow-xs">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
+                        <div className="w-9 h-9 rounded-xl glass-icon-badge text-primary flex items-center justify-center">
                           <span className="material-symbols-outlined text-[20px]">{server.icon}</span>
                         </div>
                         <div>
@@ -725,8 +730,9 @@ export default function SettingsWorkspace() {
             <div className="space-y-space-md">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Sessions & Linked Devices</h2>
-                <button onClick={() => setShowQrModal(true)} className="px-3 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1 shadow-xs hover:bg-primary-container">
-                  <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span> Link New Device
+                <button onClick={() => setShowQrModal(true)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md flex items-center gap-1.5 shadow-xs">
+                  <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+                  <span>Link New Device</span>
                 </button>
               </div>
 
@@ -734,7 +740,7 @@ export default function SettingsWorkspace() {
                 {activeSessions.map((session) => (
                   <div key={session.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high flex items-center justify-between gap-4 shadow-xs">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-surface-container text-primary flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center">
                         <span className="material-symbols-outlined text-[22px]">{session.icon}</span>
                       </div>
                       <div>
@@ -777,7 +783,9 @@ export default function SettingsWorkspace() {
                           theme === item.id ? 'border-2 border-primary bg-surface-container-low shadow-xs' : 'border-surface-container-high hover:bg-surface-container-low'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-[20px] text-primary mb-1">{item.icon}</span>
+                        <div className="w-8 h-8 rounded-lg glass-icon-badge flex items-center justify-center text-primary mb-1">
+                          <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+                        </div>
                         <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">{item.name}</h3>
                         <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">{item.desc}</p>
                       </div>
@@ -855,7 +863,7 @@ export default function SettingsWorkspace() {
           <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-md space-y-space-md shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Add Custom MCP Server</h3>
-              <button onClick={() => setShowAddMcpModal(false)} className="text-on-surface-variant hover:text-on-surface">
+              <button onClick={() => setShowAddMcpModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -889,7 +897,7 @@ export default function SettingsWorkspace() {
           <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-sm text-center space-y-space-md shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Link New Device</h3>
-              <button onClick={() => setShowQrModal(false)} className="text-on-surface-variant hover:text-on-surface">
+              <button onClick={() => setShowQrModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>

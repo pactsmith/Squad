@@ -167,7 +167,7 @@ export default function TasksWorkspace() {
           )}
           <button
             onClick={() => setShowNewTaskModal(true)}
-            className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md shadow-xs flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs flex items-center gap-1.5 transition-all"
           >
             <span className="material-symbols-outlined text-[18px]">add_task</span>
             <span>New Task</span>
@@ -190,19 +190,19 @@ export default function TasksWorkspace() {
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap transition-all flex items-center gap-1.5 ${
                 activeTab === tab.id
-                  ? 'bg-primary text-on-primary font-medium shadow-xs'
-                  : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                  ? 'glass-icon-btn-active font-medium shadow-xs'
+                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
             >
               <span>{tab.label}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-code-sm ${activeTab === tab.id ? 'bg-on-primary/20 text-on-primary' : 'bg-surface-container-highest text-on-surface-variant'}`}>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-code-sm ${activeTab === tab.id ? 'bg-white/20 text-white' : 'bg-surface-container-highest text-on-surface-variant'}`}>
                 {tab.count}
               </span>
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-1 rounded-xl bg-surface-container-low border border-surface-container-high/60 focus-within:border-primary/40 transition-all w-full md:w-72">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-icon-btn focus-within:border-primary/40 transition-all w-full md:w-72">
           <span className="material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
           <input
             value={searchQuery}
@@ -224,7 +224,9 @@ export default function TasksWorkspace() {
                 {/* Column Header */}
                 <div className={`p-space-sm border-b border-surface-container-low flex items-center justify-between ${col.color}`}>
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[19px] text-on-surface">{col.icon}</span>
+                    <div className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center text-on-surface">
+                      <span className="material-symbols-outlined text-[19px]">{col.icon}</span>
+                    </div>
                     <div>
                       <h3 className="font-headline-sm text-body-sm text-on-surface font-semibold">{col.title}</h3>
                       <p className="font-code-sm text-[10px] text-on-surface-variant">{col.subtitle}</p>
@@ -263,7 +265,9 @@ export default function TasksWorkspace() {
 
                       <div className="flex items-center justify-between pt-1 border-t border-surface-container/60">
                         <div className="flex items-center gap-1.5 text-on-surface font-code-sm text-[11px]">
-                          <span className="material-symbols-outlined text-[15px] text-primary">{task.agentIcon}</span>
+                          <div className="w-6 h-6 rounded-lg glass-icon-badge flex items-center justify-center text-primary">
+                            <span className="material-symbols-outlined text-[15px]">{task.agentIcon}</span>
+                          </div>
                           <span className="truncate max-w-[130px]">{task.agent}</span>
                         </div>
                         <span className="px-1.5 py-0.2 rounded bg-surface-container-highest font-code-sm text-[10px] text-on-surface-variant">
@@ -276,13 +280,13 @@ export default function TasksWorkspace() {
                         <div className="flex items-center gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
                           <button
                             onClick={() => handleReject(task.id)}
-                            className="flex-1 py-1 px-2 rounded-lg text-on-surface-variant hover:bg-surface-container-highest font-label-sm text-[11px] transition-colors"
+                            className="flex-1 py-1 px-2 rounded-lg glass-icon-btn text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] transition-all"
                           >
                             Reject
                           </button>
                           <button
                             onClick={() => handleApprove(task.id)}
-                            className="flex-1 py-1 px-2 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-sm text-[11px] shadow-xs flex items-center justify-center gap-1 transition-colors"
+                            className="flex-1 py-1 px-2 rounded-lg glass-icon-btn-active text-white font-label-sm text-[11px] shadow-xs flex items-center justify-center gap-1 transition-all"
                           >
                             <span className="material-symbols-outlined text-[14px]">check</span>
                             <span>Approve</span>
@@ -327,7 +331,7 @@ export default function TasksWorkspace() {
                 <span className="font-code-sm text-[11px] text-primary font-bold uppercase">{selectedTask.id} · {selectedTask.actionType}</span>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold mt-0.5">{selectedTask.title}</h3>
               </div>
-              <button onClick={() => setSelectedTask(null)} className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container">
+              <button onClick={() => setSelectedTask(null)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -346,7 +350,9 @@ export default function TasksWorkspace() {
 
             <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-primary">{selectedTask.agentIcon}</span>
+                <div className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-[20px]">{selectedTask.agentIcon}</span>
+                </div>
                 <div>
                   <p className="font-headline-sm text-label-md text-on-surface font-semibold">{selectedTask.agent}</p>
                   <p className="font-code-sm text-[10px] text-on-surface-variant">Autonomous Specialist Node</p>
@@ -360,15 +366,15 @@ export default function TasksWorkspace() {
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container-low">
               {selectedTask.status === 'pending' ? (
                 <>
-                  <button onClick={() => handleReject(selectedTask.id)} className="px-3.5 py-1.5 rounded-xl text-on-surface font-label-md text-label-md hover:bg-surface-container">
+                  <button onClick={() => handleReject(selectedTask.id)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
                     Reject Action
                   </button>
-                  <button onClick={() => handleApprove(selectedTask.id)} className="px-4 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container">
+                  <button onClick={() => handleApprove(selectedTask.id)} className="px-4 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs">
                     Approve & Execute on GitHub
                   </button>
                 </>
               ) : (
-                <button onClick={() => setSelectedTask(null)} className="px-4 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">
+                <button onClick={() => setSelectedTask(null)} className="px-4 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
                   Close
                 </button>
               )}
@@ -383,7 +389,7 @@ export default function TasksWorkspace() {
           <form onSubmit={handleCreateTask} className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-md space-y-space-md shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Dispatch New Task</h3>
-              <button type="button" onClick={() => setShowNewTaskModal(false)} className="text-on-surface-variant hover:text-on-surface">
+              <button type="button" onClick={() => setShowNewTaskModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -414,10 +420,10 @@ export default function TasksWorkspace() {
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container-low">
-              <button type="button" onClick={() => setShowNewTaskModal(false)} className="px-3 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">
+              <button type="button" onClick={() => setShowNewTaskModal(false)} className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs">
+              <button type="submit" className="px-4 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs">
                 Dispatch Task
               </button>
             </div>

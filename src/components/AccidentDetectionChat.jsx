@@ -477,8 +477,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center ${
                       chat.isWarning
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface-container-high text-primary'
+                        ? 'glass-icon-btn-active text-on-primary'
+                        : 'glass-icon-btn text-primary'
                     }`}
                   >
                     <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
@@ -526,10 +526,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <header className="flex-shrink-0 bg-surface-container-lowest px-4 sm:px-space-md py-space-sm border-b border-surface-container-high/60 shadow-[0_1px_3px_rgba(0,0,0,0.02)] z-20 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative flex-shrink-0">
-              <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center shadow-xs text-on-primary">
+              <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
                 <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
               </div>
-              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" title="Active conversation" />
+              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Active conversation" />
             </div>
 
             <div className="min-w-0 flex-1">
@@ -539,7 +539,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 </h1>
                 <button
                   onClick={() => setShowSecurityModal(true)}
-                  className="text-on-surface-variant hover:text-primary transition-colors p-1 rounded-full hover:bg-surface-container"
+                  className="text-on-surface-variant hover:text-primary transition-colors p-1.5 rounded-full glass-icon-btn"
                   title="Encrypted · Click for Security details"
                 >
                   <span className="material-symbols-outlined text-[15px] text-tertiary-fixed-dim">lock</span>
@@ -689,8 +689,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setActiveCall((prev) => ({ ...prev, isMuted: !prev.isMuted }))}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                  activeCall.isMuted ? 'bg-error text-on-error' : 'bg-white/20 hover:bg-white/30 text-white'
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+                  activeCall.isMuted ? 'glass-dark-icon-btn-danger' : 'glass-dark-icon-btn'
                 }`}
                 title={activeCall.isMuted ? 'Unmute' : 'Mute'}
               >
@@ -701,8 +701,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
               <button
                 onClick={() => setActiveCall((prev) => ({ ...prev, isVideoOff: !prev.isVideoOff }))}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                  activeCall.isVideoOff ? 'bg-error text-on-error' : 'bg-white/20 hover:bg-white/30 text-white'
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
+                  activeCall.isVideoOff ? 'glass-dark-icon-btn' : 'glass-dark-icon-btn-active'
                 }`}
                 title={activeCall.isVideoOff ? 'Start Video' : 'Stop Video'}
               >
@@ -713,7 +713,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
               <button
                 onClick={handleEndCall}
-                className="px-3 py-1.5 rounded-lg bg-error hover:bg-red-700 text-on-error font-label-md text-label-sm font-semibold flex items-center gap-1 shadow-sm transition-colors"
+                className="px-3 py-1.5 rounded-xl glass-dark-icon-btn-danger font-label-md text-label-sm font-semibold flex items-center gap-1 shadow-sm transition-all"
                 title="End Call"
               >
                 <span className="material-symbols-outlined text-[16px]">call_end</span>
@@ -1065,7 +1065,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         {hasUnreadBelow && (
           <button
             onClick={() => scrollToBottom('smooth')}
-            className="absolute bottom-20 right-6 sm:right-10 z-30 bg-primary text-on-primary px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 font-label-md text-label-sm hover:bg-primary-container transition-all animate-bounce"
+            className="absolute bottom-20 right-6 sm:right-10 z-30 glass-icon-btn-active text-white px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 font-label-md text-label-sm transition-all animate-bounce"
             title="Jump to latest message"
           >
             <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
@@ -1082,10 +1082,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Attachment Button */}
             <button 
               type="button" 
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+              className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
               title="Add attachment"
             >
-              <span className="material-symbols-outlined text-[20px]">add</span>
+              <span className="material-symbols-outlined text-[19px]">add</span>
             </button>
 
             {/* Text Input */}
@@ -1106,10 +1106,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Voice Input */}
             <button 
               type="button" 
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title="Voice note"
             >
-              <span className="material-symbols-outlined text-[20px]">mic</span>
+              <span className="material-symbols-outlined text-[19px]">mic</span>
             </button>
 
             {/* Send Button */}
@@ -1118,8 +1118,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               disabled={!messageInput.trim()}
               className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 messageInput.trim()
-                  ? 'bg-primary text-on-primary hover:bg-primary-container shadow-xs cursor-pointer'
-                  : 'bg-surface-container text-on-surface-variant/40 cursor-not-allowed'
+                  ? 'glass-icon-btn-active cursor-pointer'
+                  : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
               }`}
               title="Send message (Enter)"
             >
@@ -1173,16 +1173,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[22px]">
-                  {pendingCallType === 'video' ? 'videocam' : 'call'}
-                </span>
+                <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-[20px]">
+                    {pendingCallType === 'video' ? 'videocam' : 'call'}
+                  </span>
+                </div>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
                   Start Group {pendingCallType === 'video' ? 'Video' : 'Voice'} Call
                 </h3>
               </div>
               <button 
                 onClick={() => setGroupCallModal(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
@@ -1266,7 +1268,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           >
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[22px]">person_add</span>
+                <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-[20px]">person_add</span>
+                </div>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
                   Add Member to Group
                 </h3>
@@ -1274,7 +1278,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <button 
                 type="button"
                 onClick={() => setAddMemberModal(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
@@ -1337,14 +1341,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <div className="bg-surface-container-lowest rounded-2xl max-w-xl w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-[22px]">gavel</span>
+                <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-secondary">
+                  <span className="material-symbols-outlined text-[20px]">gavel</span>
+                </div>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
                   Consensus Matrix: TimescaleDB vs MongoDB
                 </h3>
               </div>
               <button 
                 onClick={() => setArbitrateModal(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
@@ -1397,14 +1403,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-[22px]">verified_user</span>
+                <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-[20px]">verified_user</span>
+                </div>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
                   Security & Data Privacy
                 </h3>
               </div>
               <button 
                 onClick={() => setShowSecurityModal(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>

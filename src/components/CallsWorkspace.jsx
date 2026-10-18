@@ -35,13 +35,13 @@ export default function CallsWorkspace() {
           {/* Top Switcher & Action Header */}
           <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm flex-shrink-0">
             <div className="flex items-center justify-between">
-              <div className="inline-flex p-1 bg-surface-container rounded-lg">
+              <div className="inline-flex p-1 bg-surface-container rounded-xl gap-1">
                 <button
                   onClick={() => setLeftTab('calls')}
-                  className={`px-space-md py-1.5 rounded text-label-md font-label-md transition-all flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-label-md font-label-md transition-all flex items-center gap-1.5 ${
                     leftTab === 'calls'
-                      ? 'bg-surface-container-lowest text-primary font-semibold shadow-sm'
-                      : 'text-on-surface-variant hover:text-on-surface'
+                      ? 'glass-icon-btn-active font-semibold shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   <span className="material-symbols-outlined text-[17px]">call</span>
@@ -50,10 +50,10 @@ export default function CallsWorkspace() {
                 </button>
                 <button
                   onClick={() => setLeftTab('contacts')}
-                  className={`px-space-md py-1.5 rounded text-label-md font-label-md transition-all flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-label-md font-label-md transition-all flex items-center gap-1.5 ${
                     leftTab === 'contacts'
-                      ? 'bg-surface-container-lowest text-primary font-semibold shadow-sm'
-                      : 'text-on-surface-variant hover:text-on-surface'
+                      ? 'glass-icon-btn-active font-semibold shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   <span className="material-symbols-outlined text-[17px]">contacts</span>
@@ -61,15 +61,15 @@ export default function CallsWorkspace() {
                 </button>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <button
-                  className="w-8 h-8 rounded-lg bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-primary transition-colors"
+                  className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary"
                   title="New Group Call"
                 >
                   <span className="material-symbols-outlined text-[19px]">group_add</span>
                 </button>
                 <button
-                  className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center hover:bg-primary-container transition-colors shadow-sm"
+                  className="w-8 h-8 rounded-xl glass-icon-btn-active flex items-center justify-center shadow-xs"
                   title="Dial Pad / New Call"
                 >
                   <span className="material-symbols-outlined text-[19px]">add_call</span>
@@ -81,14 +81,14 @@ export default function CallsWorkspace() {
             <div className="grid grid-cols-2 gap-space-xs pt-space-xs">
               <button 
                 onClick={() => alert('Call invitation link copied to clipboard.')}
-                className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant text-label-sm font-label-sm transition-colors"
+                className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded-xl glass-icon-btn text-on-surface-variant text-label-sm font-label-sm"
               >
                 <span className="material-symbols-outlined text-[16px] text-secondary">link</span>
                 <span>Create Link</span>
               </button>
               <button 
                 onClick={() => alert('Opening new contact modal.')}
-                className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded bg-surface-container-low hover:bg-surface-container text-on-surface-variant text-label-sm font-label-sm transition-colors"
+                className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded-xl glass-icon-btn text-on-surface-variant text-label-sm font-label-sm"
               >
                 <span className="material-symbols-outlined text-[16px] text-primary">person_add</span>
                 <span>New Contact</span>
@@ -116,14 +116,14 @@ export default function CallsWorkspace() {
                 <button
                   key={f}
                   onClick={() => setCallFilter(f)}
-                  className={`px-2.5 py-1 rounded-full whitespace-nowrap capitalize transition-colors flex items-center gap-1 ${
+                  className={`px-3 py-1 rounded-full whitespace-nowrap capitalize transition-all flex items-center gap-1.5 ${
                     callFilter === f
-                      ? 'bg-primary text-on-primary font-medium shadow-xs'
-                      : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant'
+                      ? 'glass-icon-btn-active font-medium shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   {f === 'ai-squad' && (
-                    <span className="material-symbols-outlined text-[13px] text-secondary">smart_toy</span>
+                    <span className="material-symbols-outlined text-[14px]">smart_toy</span>
                   )}
                   <span>{f === 'ai-squad' ? 'AI Squad' : f}</span>
                   {f === 'missed' && <span className="w-1.5 h-1.5 rounded-full bg-error" />}
@@ -162,10 +162,10 @@ export default function CallsWorkspace() {
                     globalCalls.map((call) => {
                       const isMissed = call.status === 'missed';
                       return (
-                        <div key={call.id} className="p-space-sm rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer flex items-center justify-between">
+                        <div key={call.id} className="p-space-sm rounded-xl hover:bg-surface-container-low transition-colors cursor-pointer flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-headline-sm text-headline-sm font-bold ${
-                              isMissed ? 'bg-error-container text-on-error-container' : 'bg-primary-container text-on-primary'
+                            <div className={`w-10 h-10 rounded-full glass-icon-avatar flex items-center justify-center font-headline-sm text-headline-sm font-bold ${
+                              isMissed ? 'bg-error-container text-on-error-container' : 'glass-icon-btn-active text-white'
                             }`}>
                               {call.contactAvatar || 'SC'}
                             </div>
@@ -192,7 +192,7 @@ export default function CallsWorkspace() {
                           </div>
                           <div className="flex flex-col items-end text-label-sm font-label-sm">
                             <span className="text-outline">{call.time}</span>
-                            <button className="mt-1 text-primary hover:text-secondary">
+                            <button className="mt-1 w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-secondary">
                               <span className="material-symbols-outlined text-[16px]">call</span>
                             </button>
                           </div>
@@ -226,9 +226,9 @@ export default function CallsWorkspace() {
                   </div>
 
                   {/* Tech Lead Agent */}
-                  <div className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
+                  <div className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
                         <span className="material-symbols-outlined text-[20px]">architecture</span>
                       </div>
                       <div className="flex flex-col">
@@ -241,15 +241,15 @@ export default function CallsWorkspace() {
                         </span>
                       </div>
                     </div>
-                    <button className="w-8 h-8 rounded bg-surface-container-lowest hover:bg-surface-variant flex items-center justify-center text-primary" title="Invite to Call">
+                    <button className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary" title="Invite to Call">
                       <span className="material-symbols-outlined text-[18px]">add_call</span>
                     </button>
                   </div>
 
                   {/* QA Agent */}
-                  <div className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
+                  <div className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-lg bg-secondary text-on-secondary flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-secondary">
                         <span className="material-symbols-outlined text-[20px]">verified</span>
                       </div>
                       <div className="flex flex-col">
@@ -262,15 +262,15 @@ export default function CallsWorkspace() {
                         </span>
                       </div>
                     </div>
-                    <button className="w-8 h-8 rounded bg-surface-container-lowest hover:bg-surface-variant flex items-center justify-center text-primary" title="Invite to Call">
+                    <button className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary" title="Invite to Call">
                       <span className="material-symbols-outlined text-[18px]">add_call</span>
                     </button>
                   </div>
 
                   {/* Data Architect Agent */}
-                  <div className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
+                  <div className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-lg bg-surface-container-highest text-on-surface flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-on-surface">
                         <span className="material-symbols-outlined text-[20px]">database</span>
                       </div>
                       <div className="flex flex-col">
@@ -283,7 +283,7 @@ export default function CallsWorkspace() {
                         </span>
                       </div>
                     </div>
-                    <button className="w-8 h-8 rounded bg-surface-container-lowest hover:bg-surface-variant flex items-center justify-center text-primary" title="Invite to Call">
+                    <button className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary" title="Invite to Call">
                       <span className="material-symbols-outlined text-[18px]">add_call</span>
                     </button>
                   </div>
@@ -300,9 +300,9 @@ export default function CallsWorkspace() {
                     { name: 'Biplab Roy', initials: 'BR', status: 'Available', color: 'bg-surface-container-high text-on-surface' },
                     { name: 'Rahul Sharma', initials: 'RS', status: 'In Call', inCall: true, color: 'bg-primary text-on-primary' }
                   ].map((p) => (
-                    <div key={p.name} className="p-space-sm rounded-lg hover:bg-surface-container-low flex items-center justify-between transition-colors">
+                    <div key={p.name} className="p-space-sm rounded-xl hover:bg-surface-container-low flex items-center justify-between transition-colors">
                       <div className="flex items-center gap-2.5">
-                        <div className={`w-8 h-8 rounded-full ${p.color} flex items-center justify-center font-label-md font-semibold`}>
+                        <div className={`w-8 h-8 rounded-full glass-icon-avatar ${p.color} flex items-center justify-center font-label-md font-semibold`}>
                           {p.initials}
                         </div>
                         <div className="flex flex-col">
@@ -313,10 +313,10 @@ export default function CallsWorkspace() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
-                        <button className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-on-surface-variant">
+                        <button className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary">
                           <span className="material-symbols-outlined text-[16px]">call</span>
                         </button>
-                        <button className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-on-surface-variant">
+                        <button className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-secondary">
                           <span className="material-symbols-outlined text-[16px]">videocam</span>
                         </button>
                       </div>
@@ -424,11 +424,11 @@ export default function CallsWorkspace() {
 
                 {/* Floating Bottom Call Controls Bar */}
                 <div className="relative z-20 mt-space-md flex flex-col items-center gap-space-xs">
-                  <div className="bg-inverse-surface/95 backdrop-blur-xl px-space-md py-space-sm rounded-2xl shadow-2xl flex items-center gap-space-sm border border-outline-variant/20">
+                  <div className="bg-inverse-surface/90 backdrop-blur-xl px-space-md py-space-sm rounded-2xl shadow-2xl flex items-center gap-space-sm border border-white/10">
                     <button
                       onClick={() => setIsMuted(!isMuted)}
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
-                        isMuted ? 'bg-error text-on-error' : 'bg-surface-container-highest/20 hover:bg-surface-container-highest/40 text-on-primary'
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
+                        isMuted ? 'glass-dark-icon-btn-danger' : 'glass-dark-icon-btn'
                       }`}
                       title={isMuted ? 'Unmute' : 'Mute Microphone'}
                     >
@@ -437,8 +437,8 @@ export default function CallsWorkspace() {
 
                     <button
                       onClick={() => setIsVideoOff(!isVideoOff)}
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
-                        !isVideoOff ? 'bg-primary-container text-on-primary' : 'bg-surface-container-highest/20 hover:bg-surface-container-highest/40 text-on-primary'
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
+                        !isVideoOff ? 'glass-dark-icon-btn-active' : 'glass-dark-icon-btn'
                       }`}
                       title={isVideoOff ? 'Turn on Camera' : 'Turn off Camera'}
                     >
@@ -447,8 +447,8 @@ export default function CallsWorkspace() {
 
                     <button
                       onClick={() => setIsScreenSharing(!isScreenSharing)}
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
-                        isScreenSharing ? 'bg-secondary text-on-secondary' : 'bg-surface-container-highest/20 hover:bg-surface-container-highest/40 text-on-primary'
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
+                        isScreenSharing ? 'glass-dark-icon-btn-active' : 'glass-dark-icon-btn'
                       }`}
                       title="Share Screen"
                     >
@@ -457,7 +457,7 @@ export default function CallsWorkspace() {
 
                     <button
                       onClick={() => setInCall(false)}
-                      className="h-11 px-5 rounded-xl bg-error hover:bg-error/90 text-on-error flex items-center justify-center gap-1.5 transition-colors shadow-sm font-label-md font-semibold"
+                      className="h-11 px-5 rounded-xl glass-dark-icon-btn-danger flex items-center justify-center gap-1.5 transition-all shadow-sm font-label-md font-semibold"
                     >
                       <span className="material-symbols-outlined text-[20px]">call_end</span>
                       <span>Leave Call</span>
@@ -479,7 +479,7 @@ export default function CallsWorkspace() {
           ) : (
             /* Clean Empty Call Stage */
             <div className="flex-1 bg-surface-container-lowest rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col items-center justify-center p-space-xl text-center min-h-[460px]">
-              <div className="w-16 h-16 rounded-2xl bg-surface-container-high text-primary flex items-center justify-center shadow-xs mb-space-md">
+              <div className="w-16 h-16 rounded-2xl glass-icon-btn-active text-white flex items-center justify-center shadow-md mb-space-md">
                 <span className="material-symbols-outlined text-[36px]">call</span>
               </div>
               <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">No Active Call</h2>
@@ -489,7 +489,7 @@ export default function CallsWorkspace() {
               <div className="flex items-center gap-3 mt-space-lg">
                 <button
                   onClick={() => setInCall(true)}
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary font-label-md font-semibold flex items-center gap-2 hover:bg-primary-container shadow-sm transition-all"
+                  className="px-5 py-2.5 rounded-xl glass-icon-btn-active text-white font-label-md font-semibold flex items-center gap-2 shadow-sm transition-all"
                 >
                   <span className="material-symbols-outlined text-[18px]">add_call</span>
                   <span>Start New Call</span>
@@ -585,14 +585,14 @@ export default function CallsWorkspace() {
               <div className="grid grid-cols-2 gap-space-xs pt-1">
                 <button 
                   onClick={() => alert('Transcript and summary exported to Squad.')}
-                  className="py-2 px-2.5 rounded bg-surface-container-low hover:bg-surface-container text-on-surface text-label-sm font-label-sm flex items-center justify-center gap-1.5 transition-colors border border-surface-container"
+                  className="py-2 px-2.5 rounded-xl glass-icon-btn text-on-surface text-label-sm font-label-sm flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span className="material-symbols-outlined text-[15px]">send</span>
                   <span>Send to Squad</span>
                 </button>
                 <button 
                   onClick={() => alert('Markdown summary artifact generated.')}
-                  className="py-2 px-2.5 rounded bg-surface-container-low hover:bg-surface-container text-on-surface text-label-sm font-label-sm flex items-center justify-center gap-1.5 transition-colors border border-surface-container"
+                  className="py-2 px-2.5 rounded-xl glass-icon-btn text-on-surface text-label-sm font-label-sm flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span className="material-symbols-outlined text-[15px]">description</span>
                   <span>Export MD</span>

@@ -174,7 +174,7 @@ index 4080eed..3850909 100644
           </select>
 
           {/* Search files */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-container-low border border-transparent focus-within:border-primary/20">
+          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl glass-icon-btn focus-within:border-primary/30">
             <span className="material-symbols-outlined text-on-surface-variant text-[16px]">search</span>
             <input
               value={searchFilter}
@@ -193,8 +193,10 @@ index 4080eed..3850909 100644
 
             return (
               <div key={group.folder} className="space-y-1">
-                <div className="px-2 py-1 flex items-center gap-1 text-on-surface-variant text-[11px] font-semibold uppercase tracking-wider">
-                  <span className="material-symbols-outlined text-[14px]">folder_open</span>
+                <div className="px-2 py-1 flex items-center gap-1.5 text-on-surface-variant text-[11px] font-semibold uppercase tracking-wider">
+                  <div className="w-5 h-5 rounded-md glass-icon-badge flex items-center justify-center text-primary">
+                    <span className="material-symbols-outlined text-[13px]">folder_open</span>
+                  </div>
                   <span className="truncate">{group.folder}</span>
                 </div>
 
@@ -212,7 +214,9 @@ index 4080eed..3850909 100644
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="material-symbols-outlined text-[16px] text-on-surface-variant">{file.icon}</span>
+                          <div className="w-5 h-5 rounded-md glass-icon-badge flex items-center justify-center text-on-surface-variant">
+                            <span className="material-symbols-outlined text-[13px]">{file.icon}</span>
+                          </div>
                           <span className="truncate text-xs">{file.name}</span>
                         </div>
                         <span className="font-code-sm text-[10px] text-on-surface-variant/70">{file.size}</span>
@@ -230,8 +234,10 @@ index 4080eed..3850909 100644
       <main className="flex-1 h-full flex flex-col bg-surface overflow-hidden min-w-0">
         {/* Top File Bar & Mode Switcher */}
         <div className="flex-shrink-0 bg-surface-container-lowest px-4 sm:px-space-md py-space-xs border-b border-surface-container-high/60 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-primary text-[20px]">description</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center text-primary shadow-xs">
+              <span className="material-symbols-outlined text-[20px]">description</span>
+            </div>
             <div>
               <span className="font-code-sm text-xs text-on-surface font-semibold truncate block">{activeFile}</span>
               <span className="font-code-sm text-[10px] text-on-surface-variant">Last modified by AI Autonomous Fleet</span>
@@ -246,11 +252,11 @@ index 4080eed..3850909 100644
             )}
 
             {/* Mode Switcher */}
-            <div className="inline-flex p-0.5 bg-surface-container rounded-lg">
+            <div className="inline-flex p-1 bg-surface-container rounded-xl gap-1">
               <button
                 onClick={() => setActiveMode('code')}
-                className={`px-3 py-1 rounded text-label-sm font-label-sm transition-all flex items-center gap-1 ${
-                  activeMode === 'code' ? 'bg-surface-container-lowest text-primary font-semibold shadow-2xs' : 'text-on-surface-variant hover:text-on-surface'
+                className={`px-3 py-1 rounded-lg text-label-sm font-label-sm transition-all flex items-center gap-1.5 ${
+                  activeMode === 'code' ? 'glass-icon-btn-active font-semibold shadow-xs' : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
                 }`}
               >
                 <span className="material-symbols-outlined text-[15px]">code</span>
@@ -258,8 +264,8 @@ index 4080eed..3850909 100644
               </button>
               <button
                 onClick={() => setActiveMode('diff')}
-                className={`px-3 py-1 rounded text-label-sm font-label-sm transition-all flex items-center gap-1 ${
-                  activeMode === 'diff' ? 'bg-surface-container-lowest text-secondary font-semibold shadow-2xs' : 'text-on-surface-variant hover:text-on-surface'
+                className={`px-3 py-1 rounded-lg text-label-sm font-label-sm transition-all flex items-center gap-1.5 ${
+                  activeMode === 'diff' ? 'glass-icon-btn-active font-semibold shadow-xs' : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
                 }`}
               >
                 <span className="material-symbols-outlined text-[15px]">difference</span>
@@ -269,7 +275,7 @@ index 4080eed..3850909 100644
 
             <button
               onClick={copyToClipboard}
-              className="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors"
+              className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-all"
               title="Copy code"
             >
               <span className="material-symbols-outlined text-[18px]">content_copy</span>

@@ -70,48 +70,48 @@ export default function RightContextualPanel({
         </div>
         {/* Drawer Header with 3 Core Tabs */}
         <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
-          <div className="flex items-center gap-1 bg-surface-container p-0.5 rounded-lg overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 p-0.5 overflow-x-auto no-scrollbar">
             <button
               onClick={() => setActiveTab('info')}
-              className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 activeTab === 'info'
-                  ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
-                  : 'text-on-surface-variant hover:text-on-surface'
+                  ? 'glass-icon-btn-active font-semibold shadow-xs'
+                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <span className="material-symbols-outlined text-[15px]">group</span>
+              <span className="material-symbols-outlined text-[16px]">group</span>
               <span>Squad Info</span>
             </button>
             <button
               onClick={() => setActiveTab('activity')}
-              className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 activeTab === 'activity'
-                  ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
-                  : 'text-on-surface-variant hover:text-on-surface'
+                  ? 'glass-icon-btn-active font-semibold shadow-xs'
+                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <span className="material-symbols-outlined text-[15px] text-primary">insights</span>
+              <span className="material-symbols-outlined text-[16px]">insights</span>
               <span>AI Activity</span>
             </button>
             <button
               onClick={() => setActiveTab('agents')}
-              className={`px-2.5 py-1 rounded-md font-label-md text-label-md transition-all flex items-center gap-1 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 activeTab === 'agents'
-                  ? 'bg-surface-container-lowest text-on-surface font-semibold shadow-xs'
-                  : 'text-on-surface-variant hover:text-on-surface'
+                  ? 'glass-icon-btn-active font-semibold shadow-xs'
+                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <span className="material-symbols-outlined text-[15px] text-secondary">smart_toy</span>
+              <span className="material-symbols-outlined text-[16px]">smart_toy</span>
               <span>Agents</span>
             </button>
           </div>
 
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+            className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
             title="Close panel"
           >
-            <span className="material-symbols-outlined text-[19px]">close</span>
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
@@ -120,7 +120,7 @@ export default function RightContextualPanel({
           <div className="p-space-md space-y-space-lg flex-1">
             {/* Squad Overview */}
             <div className="flex flex-col items-center text-center pb-space-sm border-b border-surface-container">
-              <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-on-primary shadow-xs mb-2">
+              <div className="w-16 h-16 rounded-full glass-icon-btn-active flex items-center justify-center text-on-primary shadow-md mb-2">
                 <span className="material-symbols-outlined text-[30px]">{chat.icon}</span>
               </div>
               <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
@@ -168,7 +168,7 @@ export default function RightContextualPanel({
                 {chat.type === 'group' && onAddHumanMember && (
                   <button
                     onClick={onAddHumanMember}
-                    className="text-primary hover:underline font-label-sm text-label-sm font-medium flex items-center gap-1"
+                    className="glass-icon-btn px-2.5 py-1 rounded-xl text-primary font-label-sm text-label-sm font-medium flex items-center gap-1.5"
                   >
                     <span className="material-symbols-outlined text-[15px]">person_add</span>
                     <span>Add Member</span>
@@ -216,14 +216,14 @@ export default function RightContextualPanel({
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button
                         onClick={() => onStartCall('voice', [member.name])}
-                        className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+                        className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors"
                         title={`Call ${member.name}`}
                       >
                         <span className="material-symbols-outlined text-[16px]">call</span>
                       </button>
                       <button
                         onClick={() => onStartCall('video', [member.name])}
-                        className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
+                        className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors"
                         title={`Video call ${member.name}`}
                       >
                         <span className="material-symbols-outlined text-[16px]">videocam</span>
@@ -251,7 +251,7 @@ export default function RightContextualPanel({
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-7 h-7 rounded bg-surface-container-lowest flex items-center justify-center text-primary shadow-xs">
+                          <div className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center text-primary shadow-xs">
                             <span className="material-symbols-outlined text-[16px]">{tool.icon}</span>
                           </div>
                           <p className="font-medium text-body-sm text-on-surface truncate">
@@ -415,7 +415,7 @@ export default function RightContextualPanel({
 
               {/* Workspace Router Card */}
               <div className="flex items-start gap-3 pt-1">
-                <div className="w-10 h-10 rounded-xl bg-surface-container-high text-on-surface flex items-center justify-center flex-shrink-0 shadow-xs border border-surface-container">
+                <div className="w-10 h-10 rounded-xl glass-icon-btn-active text-white flex items-center justify-center flex-shrink-0 shadow-md">
                   <span className="material-symbols-outlined text-[22px]">hub</span>
                 </div>
                 <div className="min-w-0">
@@ -463,7 +463,7 @@ export default function RightContextualPanel({
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
+                          className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0 shadow-xs"
                           style={{
                             backgroundColor: identity.avatarBg,
                             color: identity.avatarText
@@ -515,7 +515,7 @@ export default function RightContextualPanel({
               {/* Administrative action: Manage Agent Pool */}
               <button
                 onClick={onOpenManagePool}
-                className="w-full mt-2 py-2 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-colors border border-surface-container-high focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+                className="w-full mt-2 py-2 px-3 rounded-xl glass-icon-btn text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               >
                 <span className="material-symbols-outlined text-[17px]">settings</span>
                 <span>Manage Agent Pool →</span>
@@ -561,7 +561,7 @@ export default function RightContextualPanel({
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
-                              className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
+                              className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0 shadow-xs"
                               style={{
                                 backgroundColor: identity.avatarBg,
                                 color: identity.avatarText
