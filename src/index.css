@@ -72,3 +72,75 @@
   background-repeat: repeat;
   background-size: 360px 360px;
 }
+
+/* Glassmorphism Icon Styling */
+.glass-icon-btn {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 
+    0 4px 14px 0 rgba(103, 80, 164, 0.06),
+    0 1px 3px 0 rgba(0, 0, 0, 0.03),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.9);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 
+    0 8px 22px 0 rgba(103, 80, 164, 0.15),
+    0 2px 6px 0 rgba(0, 0, 0, 0.05),
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 1);
+  transform: translateY(-1.5px) scale(1.05);
+}
+
+.glass-icon-btn:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 
+    0 2px 6px 0 rgba(103, 80, 164, 0.08),
+    inset 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.glass-icon-btn-active {
+  background: linear-gradient(135deg, rgba(103, 80, 164, 0.92) 0%, rgba(79, 55, 139, 0.95) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 
+    0 8px 24px -2px rgba(103, 80, 164, 0.45),
+    0 3px 8px 0 rgba(0, 0, 0, 0.1),
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.65);
+  color: #ffffff;
+  transform: scale(1.06);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-icon-btn-active:hover {
+  background: linear-gradient(135deg, rgba(115, 90, 180, 0.96) 0%, rgba(88, 62, 155, 0.98) 100%);
+  box-shadow: 
+    0 10px 28px -2px rgba(103, 80, 164, 0.55),
+    0 4px 10px 0 rgba(0, 0, 0, 0.12),
+    inset 0 1px 2px 0 rgba(255, 255, 255, 0.8);
+  transform: translateY(-1.5px) scale(1.08);
+}
+
+.glass-icon-avatar {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 
+    0 4px 14px 0 rgba(103, 80, 164, 0.1),
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.8);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-icon-avatar:hover {
+  box-shadow: 
+    0 8px 22px 0 rgba(103, 80, 164, 0.2),
+    inset 0 1px 1.5px 0 rgba(255, 255, 255, 1);
+  transform: scale(1.06);
+}
+

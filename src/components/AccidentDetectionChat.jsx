@@ -412,18 +412,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <div className="p-space-md flex flex-col gap-space-sm bg-surface-container-lowest border-b border-surface-container-low">
           <div className="flex items-center justify-between">
             <span className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">Messages</span>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button 
-                className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" 
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
                 title="Filter conversations"
               >
-                <span className="material-symbols-outlined text-[19px]">tune</span>
+                <span className="material-symbols-outlined text-[18px]">tune</span>
               </button>
               <button 
-                className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" 
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
                 title="New conversation"
               >
-                <span className="material-symbols-outlined text-[19px]">edit_square</span>
+                <span className="material-symbols-outlined text-[18px]">edit_square</span>
               </button>
             </div>
           </div>
@@ -576,9 +576,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           </div>
 
           {/* Action buttons: strictly scoped to CURRENT conversation */}
-          <div className="flex items-center gap-1 flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0">
             <button 
-              className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title="Search conversation"
             >
               <span className="material-symbols-outlined text-[20px]">search</span>
@@ -587,7 +587,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Chat-Scoped Audio Call */}
             <button 
               onClick={() => handleInitiateCall('voice')}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title={currentChat.type === 'direct' ? `Voice call ${currentChat.title}` : `Group voice call (${currentChat.title})`}
             >
               <span className="material-symbols-outlined text-[20px]">call</span>
@@ -596,7 +596,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             {/* Chat-Scoped Video Call */}
             <button 
               onClick={() => handleInitiateCall('video')}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title={currentChat.type === 'direct' ? `Video call ${currentChat.title}` : `Group video call (${currentChat.title})`}
             >
               <span className="material-symbols-outlined text-[20px]">videocam</span>
@@ -615,8 +615,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 }}
                 className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isDrawerOpen && drawerTab === 'agents'
-                    ? 'bg-primary text-on-primary shadow-xs font-medium'
-                    : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
+                    ? 'glass-icon-btn-active font-medium'
+                    : 'glass-icon-btn text-on-surface'
                 }`}
                 title="View AI Team & Workforce"
               >
@@ -638,8 +638,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 }}
                 className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                   isDrawerOpen && drawerTab === 'activity'
-                    ? 'bg-primary text-on-primary shadow-xs font-medium'
-                    : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
+                    ? 'glass-icon-btn-active font-medium'
+                    : 'glass-icon-btn text-on-surface'
                 }`}
                 title="View AI Activity & Telemetry"
               >
@@ -658,10 +658,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   setIsDrawerOpen(true);
                 }
               }}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
                 isDrawerOpen && drawerTab === 'info'
-                  ? 'bg-primary text-on-primary'
-                  : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                  ? 'glass-icon-btn-active'
+                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
               title="Group & Member Details"
             >
