@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useChatStore } from '../data/chatStore';
 import { getAgentVisualIdentity } from '../data/agentRegistry';
 import GroupVideoCallStage from './GroupVideoCallStage';

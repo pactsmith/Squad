@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
 import CallsWorkspace from './components/CallsWorkspace';

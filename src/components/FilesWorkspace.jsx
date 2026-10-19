@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function FilesWorkspace() {
   const [selectedRepo, setSelectedRepo] = useState('squad-workspace');
@@ -17,7 +17,7 @@ export default function FilesWorkspace() {
   };
 
   // Drag handler for resizable file tree sidebar
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isDragging) return;
     const handleMouseMove = (e) => {
       const newWidth = Math.min(Math.max(e.clientX - 68, 220), 450);

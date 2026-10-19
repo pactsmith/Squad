@@ -1,4 +1,4 @@
-import React from 'react';
+import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
 
 export default function RightContextualPanel({
@@ -11,10 +11,10 @@ export default function RightContextualPanel({
   onAddHumanMember,
   onStartCall
 }) {
-  const [rightDrawerWidth, setRightDrawerWidth] = React.useState(380);
-  const [isDraggingRight, setIsDraggingRight] = React.useState(false);
+  const [rightDrawerWidth, setRightDrawerWidth] = useState(380);
+  const [isDraggingRight, setIsDraggingRight] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isDraggingRight) return;
 
     const handleMouseMove = (e) => {
