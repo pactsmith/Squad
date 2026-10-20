@@ -678,6 +678,115 @@ export const chatStore = {
     emitChange();
   },
 
+  // Toggle pin chat to top of the list
+  togglePinChat(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isPinned: !storeChats[chatId].isPinned
+    };
+    emitChange();
+    return storeChats[chatId].isPinned;
+  },
+
+  // Mute notifications (duration: '8 hours' | '1 week' | 'Always' | false)
+  muteChat(chatId, duration) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isMuted: duration
+    };
+    emitChange();
+    return duration;
+  },
+
+  // Toggle marked as unread
+  toggleUnreadChat(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isUnread: !storeChats[chatId].isUnread
+    };
+    emitChange();
+    return storeChats[chatId].isUnread;
+  },
+
+  // Toggle favourite
+  toggleFavouriteChat(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isFavourite: !storeChats[chatId].isFavourite
+    };
+    emitChange();
+    return storeChats[chatId].isFavourite;
+  },
+
+  // Archive / Unarchive chat
+  toggleArchiveChat(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isArchived: !storeChats[chatId].isArchived
+    };
+    emitChange();
+    return storeChats[chatId].isArchived;
+  },
+
+  // Add/remove list label tag
+  toggleChatListTag(chatId, tag) {
+    if (!storeChats[chatId]) return;
+    const currentTags = storeChats[chatId].listTags || [];
+    const nextTags = currentTags.includes(tag)
+      ? currentTags.filter((t) => t !== tag)
+      : [...currentTags, tag];
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      listTags: nextTags
+    };
+    emitChange();
+    return nextTags;
+  },
+
+  // Clear messages from chat
+  clearChat(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: []
+    };
+    emitChange();
+  },
+
+  // Toggle block (direct chat)
+  toggleBlockChat(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isBlocked: !storeChats[chatId].isBlocked
+    };
+    emitChange();
+    return storeChats[chatId].isBlocked;
+  },
+
+  // Delete chat
+  deleteChat(chatId) {
+    if (!storeChats[chatId]) return;
+    delete storeChats[chatId];
+    emitChange();
+  },
+
+  // Exit group
+  exitGroup(chatId) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isExited: true,
+      humans: (storeChats[chatId].humans || []).filter((h) => !h.isSelf)
+    };
+    emitChange();
+  },
+
   // Add an orchestration activity event to the AI Activity log
   addActivity(chatId, activity) {
     if (!storeChats[chatId]) return;

@@ -5,6 +5,7 @@ import GroupVideoCallStage from './GroupVideoCallStage';
 import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
 import SquadGovernanceModal from './SquadGovernanceModal';
+import ChatContextMenu from './ChatContextMenu';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -14,6 +15,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
+
+  // WhatsApp-style Chat Context Menu & Toast State
+  const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
+  const [toastMessage, setToastMessage] = useState('');
+  const [showToast, setShowToast] = useState(false);
+
+  const showToastFeedback = (msg) => {
+    setToastMessage(msg);
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 2800);
+  };
   
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
@@ -397,13 +409,125 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setAddMemberModal(false);
   };
 
+  // WhatsApp-style context menu triggers and handlers
+  const handleOpenChatMenu = (chat, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setContextMenuState({
+      chat,
+      position: { x: rect.right - 10, y: rect.bottom + 4 }
+    });
+  };
+
+  const handleOpenChatContextMenu = (chat, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenuState({
+      chat,
+      position: { x: e.clientX, y: e.clientY }
+    });
+  };
+
+  const handleChatMenuAction = (action, payload) => {
+    const targetChat = payload?.chat || payload;
+    if (!targetChat) return;
+
+    switch (action) {
+      case 'archive': {
+        const isArchived = store.toggleArchiveChat(targetChat.id);
+        showToastFeedback(isArchived ? `Archived "${targetChat.title}"` : `Unarchived "${targetChat.title}"`);
+        break;
+      }
+      case 'mute': {
+        const duration = payload.duration || '8 hours';
+        store.muteChat(targetChat.id, duration);
+        showToastFeedback(`Muted notifications (${duration}) for "${targetChat.title}"`);
+        break;
+      }
+      case 'unmute': {
+        store.muteChat(targetChat.id, false);
+        showToastFeedback(`Unmuted notifications for "${targetChat.title}"`);
+        break;
+      }
+      case 'pin': {
+        const isPinned = store.togglePinChat(targetChat.id);
+        showToastFeedback(isPinned ? `Pinned "${targetChat.title}" to top` : `Unpinned "${targetChat.title}"`);
+        break;
+      }
+      case 'unread': {
+        const isUnread = store.toggleUnreadChat(targetChat.id);
+        showToastFeedback(isUnread ? `Marked "${targetChat.title}" as unread` : `Marked "${targetChat.title}" as read`);
+        break;
+      }
+      case 'favourite': {
+        const isFav = store.toggleFavouriteChat(targetChat.id);
+        showToastFeedback(isFav ? `Added "${targetChat.title}" to favourites` : `Removed "${targetChat.title}" from favourites`);
+        break;
+      }
+      case 'close': {
+        showToastFeedback(`Closed chat "${targetChat.title}"`);
+        break;
+      }
+      case 'listTag': {
+        const tag = payload.tag;
+        store.toggleChatListTag(targetChat.id, tag);
+        showToastFeedback(`Updated label "${tag}" on "${targetChat.title}"`);
+        break;
+      }
+      case 'clear': {
+        const confirmClear = window.confirm(`Clear all messages in "${targetChat.title}"?`);
+        if (confirmClear) {
+          store.clearChat(targetChat.id);
+          showToastFeedback(`Cleared conversation history`);
+        }
+        break;
+      }
+      case 'block': {
+        const isBlocked = store.toggleBlockChat(targetChat.id);
+        showToastFeedback(isBlocked ? `Blocked "${targetChat.title}"` : `Unblocked "${targetChat.title}"`);
+        break;
+      }
+      case 'delete': {
+        const confirmDelete = window.confirm(`Permanently delete chat with "${targetChat.title}"?`);
+        if (confirmDelete) {
+          store.deleteChat(targetChat.id);
+          showToastFeedback(`Deleted "${targetChat.title}"`);
+          const remaining = Object.keys(chatsMap).filter((id) => id !== targetChat.id);
+          if (remaining.length > 0) {
+            setSelectedChat(remaining[0]);
+          }
+        }
+        break;
+      }
+      case 'exitGroup': {
+        const confirmExit = window.confirm(`Are you sure you want to exit squad "${targetChat.title}"?`);
+        if (confirmExit) {
+          store.exitGroup(targetChat.id);
+          showToastFeedback(`Left squad "${targetChat.title}"`);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  };
+
   const chatsList = Object.values(chatsMap);
-  const filteredChats = chatsList.filter((c) => {
-    if (activeTab === 'unread') return c.isWarning || c.id === 'accident-detection';
-    if (activeTab === 'groups') return c.type === 'group';
-    if (activeTab === 'direct') return c.type === 'direct';
-    return true;
-  });
+  const filteredChats = chatsList
+    .filter((c) => {
+      if (c.isArchived && activeTab !== 'archived') return false;
+      if (activeTab === 'unread') return c.isUnread || c.isWarning || c.id === 'accident-detection';
+      if (activeTab === 'favourites') return c.isFavourite;
+      if (activeTab === 'groups') return c.type === 'group';
+      if (activeTab === 'direct') return c.type === 'direct';
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return 0;
+    });
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
@@ -453,9 +577,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             />
           </div>
 
-          {/* Category Tabs */}
+          {/* Category Tabs (All, Unread, Favourites, Groups, Direct) */}
           <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar">
-            {['all', 'unread', 'groups', 'direct'].map((tab) => (
+            {['all', 'unread', 'favourites', 'groups', 'direct'].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -481,8 +605,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             return (
               <div
                 key={chat.id}
-                onClick={() => setSelectedChat(chat.id)}
-                className={`flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
+                onClick={() => {
+                  setSelectedChat(chat.id);
+                  if (chat.isUnread) {
+                    store.toggleUnreadChat(chat.id);
+                  }
+                }}
+                onContextMenu={(e) => handleOpenChatContextMenu(chat, e)}
+                className={`group relative flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
                   isSelected
                     ? 'bg-surface-container text-on-surface border-l-2 border-primary shadow-xs'
                     : 'hover:bg-surface-container-low text-on-surface'
@@ -511,9 +641,41 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     <span className="font-headline-sm text-label-md text-on-surface truncate font-medium">
                       {chat.title}
                     </span>
-                    <span className="font-code-sm text-code-sm text-on-surface-variant/70">{lastMsg?.time || 'Today'}</span>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <span className="font-code-sm text-code-sm text-on-surface-variant/70">{lastMsg?.time || 'Today'}</span>
+                      {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
+                      <button
+                        onClick={(e) => handleOpenChatMenu(chat, e)}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface"
+                        title="Chat options"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
+                      </button>
+                    </div>
                   </div>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {chat.isMuted && (
+                        <span className="material-symbols-outlined text-[14px] text-on-surface-variant/70" title={`Muted (${chat.isMuted})`}>
+                          notifications_off
+                        </span>
+                      )}
+                      {chat.isPinned && (
+                        <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned chat">
+                          push_pin
+                        </span>
+                      )}
+                      {chat.isFavourite && (
+                        <span className="material-symbols-outlined text-[14px] text-amber-500" title="Favourite chat">
+                          favorite
+                        </span>
+                      )}
+                      {chat.isUnread && (
+                        <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             );
@@ -1561,6 +1723,24 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           chat={currentChat}
           onClose={() => setShowGovernanceModal(false)}
         />
+      )}
+
+      {/* WHATSAPP-STYLE CHAT CONTEXT / DROPDOWN MENU */}
+      {contextMenuState && (
+        <ChatContextMenu
+          chat={contextMenuState.chat}
+          position={contextMenuState.position}
+          onClose={() => setContextMenuState(null)}
+          onAction={handleChatMenuAction}
+        />
+      )}
+
+      {/* TOAST NOTIFICATION FEEDBACK */}
+      {showToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181b] text-zinc-100 px-4 py-2.5 rounded-2xl shadow-2xl border border-zinc-700/80 text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <span className="material-symbols-outlined text-[17px] text-primary">check_circle</span>
+          <span>{toastMessage}</span>
+        </div>
       )}
 
     </div>
