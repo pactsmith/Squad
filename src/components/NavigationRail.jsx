@@ -1,5 +1,10 @@
 
+import { useChatStore } from '../data/chatStore';
+
 export default function NavigationRail({ activeView, setActiveView }) {
+  const store = useChatStore();
+  const activeUser = store.getActiveUser ? store.getActiveUser() : { name: 'Sachin Varma', role: 'Staff Eng · Systems', avatar: 'SV' };
+
   const navItems = [
     { id: 'chat', label: 'Chats', icon: 'chat', badge: true },
     { id: 'calls', label: 'Calls', icon: 'call' },
@@ -76,15 +81,15 @@ export default function NavigationRail({ activeView, setActiveView }) {
           <span className="material-symbols-outlined text-[22px] drop-shadow-xs">settings</span>
         </button>
 
-        {/* Sachin Varma Profile Avatar with Glass Ring */}
+        {/* Active Persona Profile Avatar with Glass Ring */}
         <div 
           onClick={() => setActiveView('settings')}
           className="relative flex items-center justify-center cursor-pointer group"
-          title="Sachin Varma (Staff Eng · Systems) - Online"
+          title={`${activeUser.name} (${activeUser.role}) - Online`}
         >
           <div className="w-10 h-10 rounded-full glass-icon-avatar p-0.5 flex items-center justify-center">
             <div className="w-full h-full rounded-full bg-primary flex items-center justify-center shadow-md text-on-primary font-headline-sm text-xs font-semibold">
-              SV
+              {activeUser.avatar || 'SV'}
             </div>
           </div>
           <span 

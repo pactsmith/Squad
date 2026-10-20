@@ -1,6 +1,17 @@
 import { useState } from 'react';
+import { useChatStore } from '../data/chatStore';
 
 export default function TasksWorkspace() {
+  const store = useChatStore();
+  const chatsMap = store.getChats();
+  const currentChat = chatsMap['accident-detection'] || Object.values(chatsMap)[0];
+  const activeUser = store.getActiveUser();
+  const userRole = store.getUserRole(currentChat?.id || 'accident-detection', activeUser.id);
+  const isOwner = userRole === 'owner';
+  const isAdmin = userRole === 'admin';
+  const isAdminOrOwner = isOwner || isAdmin;
+  const requireAdminApproval = currentChat?.governance?.requireAdminApprovalForTasks ?? true;
+
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [toastMessage, setToastMessage] = useState('');
@@ -87,12 +98,20 @@ export default function TasksWorkspace() {
   ]);
 
   const handleApprove = (taskId) => {
+    if (requireAdminApproval && !isAdminOrOwner) {
+      triggerToast('Restricted: Only Squad Admins or Owner can approve & execute tasks.');
+      return;
+    }
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'completed', completedAt: 'Just now' } : t));
     triggerToast(`Task ${taskId} approved & executed on GitHub!`);
     if (selectedTask?.id === taskId) setSelectedTask(null);
   };
 
   const handleReject = (taskId) => {
+    if (requireAdminApproval && !isAdminOrOwner) {
+      triggerToast('Restricted: Only Squad Admins or Owner can reject tasks.');
+      return;
+    }
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'rejected' } : t));
     triggerToast(`Task ${taskId} rejected by engineer.`);
     if (selectedTask?.id === taskId) setSelectedTask(null);
@@ -159,6 +178,34 @@ export default function TasksWorkspace() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Quick Persona Switcher for Live RBAC Simulation */}
+          <div className="hidden md:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
+            <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
+              Role:
+            </span>
+            {[
+              { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
+              { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
+              { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
+            ].map((p) => {
+              const isActive = activeUser.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => store.setActiveUserId(p.id)}
+                  className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
+                    isActive
+                      ? 'bg-primary text-on-primary shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
+                  }`}
+                  title={`Switch persona to ${p.label} (${p.badge})`}
+                >
+                  <span>{p.badge}</span>
+                </button>
+              );
+            })}
+          </div>
+
           {showToast && (
             <span className="px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[11px] font-bold flex items-center gap-1 animate-pulse">
               <span className="material-symbols-outlined text-[14px]">check</span>
@@ -278,19 +325,28 @@ export default function TasksWorkspace() {
                       {/* Interactive Sign-Off Action Buttons for Pending */}
                       {task.status === 'pending' && (
                         <div className="flex items-center gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => handleReject(task.id)}
-                            className="flex-1 py-1 px-2 rounded-lg glass-icon-btn text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] transition-all"
-                          >
-                            Reject
-                          </button>
-                          <button
-                            onClick={() => handleApprove(task.id)}
-                            className="flex-1 py-1 px-2 rounded-lg glass-icon-btn-active text-white font-label-sm text-[11px] shadow-xs flex items-center justify-center gap-1 transition-all"
-                          >
-                            <span className="material-symbols-outlined text-[14px]">check</span>
-                            <span>Approve</span>
-                          </button>
+                          {!isAdminOrOwner && requireAdminApproval ? (
+                            <div className="w-full text-center py-1 px-2 rounded-lg bg-surface-container font-code-sm text-[10px] text-on-surface-variant flex items-center justify-center gap-1">
+                              <span className="material-symbols-outlined text-[13px] text-amber-500">lock</span>
+                              <span>Pending Admin Review</span>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => handleReject(task.id)}
+                                className="flex-1 py-1 px-2 rounded-lg glass-icon-btn text-on-surface-variant hover:text-on-surface font-label-sm text-[11px] transition-all"
+                              >
+                                Reject
+                              </button>
+                              <button
+                                onClick={() => handleApprove(task.id)}
+                                className="flex-1 py-1 px-2 rounded-lg glass-icon-btn-active text-white font-label-sm text-[11px] shadow-xs flex items-center justify-center gap-1 transition-all"
+                              >
+                                <span className="material-symbols-outlined text-[14px]">check</span>
+                                <span>Approve</span>
+                              </button>
+                            </>
+                          )}
                         </div>
                       )}
 
@@ -365,14 +421,26 @@ export default function TasksWorkspace() {
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container-low">
               {selectedTask.status === 'pending' ? (
-                <>
-                  <button onClick={() => handleReject(selectedTask.id)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
-                    Reject Action
-                  </button>
-                  <button onClick={() => handleApprove(selectedTask.id)} className="px-4 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs">
-                    Approve & Execute on GitHub
-                  </button>
-                </>
+                !isAdminOrOwner && requireAdminApproval ? (
+                  <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-2">
+                    <div className="flex items-center gap-1.5 text-xs text-amber-600 bg-amber-500/10 px-3 py-1.5 rounded-xl border border-amber-500/20">
+                      <span className="material-symbols-outlined text-[16px]">lock</span>
+                      <span>Requires Squad Admin or Owner Authorization</span>
+                    </div>
+                    <button onClick={() => setSelectedTask(null)} className="px-4 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
+                      Close
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <button onClick={() => handleReject(selectedTask.id)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
+                      Reject Action
+                    </button>
+                    <button onClick={() => handleApprove(selectedTask.id)} className="px-4 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs">
+                      Approve & Execute on GitHub
+                    </button>
+                  </>
+                )
               ) : (
                 <button onClick={() => setSelectedTask(null)} className="px-4 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-md">
                   Close

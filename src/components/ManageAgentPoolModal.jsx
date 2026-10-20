@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
+import { useChatStore } from '../data/chatStore';
 
 export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
+  const store = useChatStore();
+  const userRole = store.getUserRole(chat.id);
+  const isOwner = userRole === 'owner';
+  const isAdmin = userRole === 'admin';
+  const isAdminOrOwner = isOwner || isAdmin;
+
   const currentPermanentIds = chat.permanentAgentIds || [];
   const [selectedIds, setSelectedIds] = useState([...currentPermanentIds]);
 
   const toggleAgent = (agentId) => {
+    if (!isAdminOrOwner) return;
     setSelectedIds((prev) =>
       prev.includes(agentId) ? prev.filter((id) => id !== agentId) : [...prev, agentId]
     );
@@ -20,13 +28,14 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
   const availableList = allCandidateAgents.filter((agent) => !selectedIds.includes(agent.id));
 
   const handleSave = () => {
+    if (!isAdminOrOwner) return;
     onSave(selectedIds);
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-space-lg shadow-2xl border border-surface-container-high space-y- space-y-4">
+      <div className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-space-lg shadow-2xl border border-surface-container-high space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-surface-container pb-3">
           <div className="flex items-center gap-2.5">
@@ -51,12 +60,21 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
         </div>
 
         {/* Informative Guidance */}
-        <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start gap-2.5 text-body-sm">
-          <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">info</span>
-          <p className="text-on-surface-variant text-[12px] leading-relaxed">
-            Selected workspace agents receive priority when the Workspace Router needs their capability. Selected agents remain Available in the workspace pool until a task is dispatched; selection does not imply continuous background execution.
-          </p>
-        </div>
+        {!isAdminOrOwner ? (
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <span className="material-symbols-outlined text-[18px] text-amber-600 flex-shrink-0">shield</span>
+            <p>
+              <strong>Read-Only Mode:</strong> Autonomous agent workforce routing is restricted to Squad Admins and the Squad Owner.
+            </p>
+          </div>
+        ) : (
+          <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start gap-2.5 text-body-sm">
+            <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">info</span>
+            <p className="text-on-surface-variant text-[12px] leading-relaxed">
+              Selected workspace agents receive priority when the Workspace Router needs their capability. Selected agents remain Available in the workspace pool until a task is dispatched; selection does not imply continuous background execution.
+            </p>
+          </div>
+        )}
 
         {/* Content lists */}
         <div className="max-h-[380px] overflow-y-auto space-y-4 pr-1">
@@ -181,14 +199,16 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
               onClick={onClose}
               className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
             >
-              Cancel
+              {isAdminOrOwner ? 'Cancel' : 'Close'}
             </button>
-            <button
-              onClick={handleSave}
-              className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-            >
-              Save Changes
-            </button>
+            {isAdminOrOwner && (
+              <button
+                onClick={handleSave}
+                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              >
+                Save Changes
+              </button>
+            )}
           </div>
         </div>
       </div>

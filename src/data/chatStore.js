@@ -14,12 +14,20 @@ const INITIAL_CHATS = {
     description: 'Real-time edge ML telemetry processing & collision verdict architecture for commercial connected fleets.',
     createdBy: 'Sachin Varma',
     createdAt: 'Oct 12, 2026',
+    ownerId: 'h-sachin',
+    governance: {
+      membersCanInvite: true,
+      adminOnlyMessaging: false,
+      requireAdminApprovalForTasks: true,
+      aiRecordingConsentRequired: true,
+      allowMemberAgentInvoking: true
+    },
     humans: [
-      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: true, online: true, avatar: 'SV' },
-      { id: 'h-rahul', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, isAdmin: false, online: true, avatar: 'RS' },
-      { id: 'h-aman', name: 'Aman Sharma', role: 'Staff Systems Eng', isSelf: false, isAdmin: false, online: true, avatar: 'AS' },
-      { id: 'h-priya', name: 'Priya Shah', role: 'Staff Product Manager', isSelf: false, isAdmin: false, online: true, avatar: 'PS' },
-      { id: 'h-neha', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, isAdmin: false, online: true, avatar: 'NK' }
+      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isOwner: true, isAdmin: true, online: true, avatar: 'SV' },
+      { id: 'h-aman', name: 'Aman Sharma', role: 'Staff Systems Eng', isSelf: false, isOwner: false, isAdmin: true, online: true, avatar: 'AS' },
+      { id: 'h-rahul', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, isOwner: false, isAdmin: false, online: true, avatar: 'RS' },
+      { id: 'h-priya', name: 'Priya Shah', role: 'Staff Product Manager', isSelf: false, isOwner: false, isAdmin: false, online: true, avatar: 'PS' },
+      { id: 'h-neha', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, isOwner: false, isAdmin: false, online: true, avatar: 'NK' }
     ],
     router: {
       id: 'workspace-router',
@@ -572,12 +580,26 @@ function hydrateChat(chat) {
     const base = ALL_AGENTS[t.id] || { id: t.id, name: t.name || t.id, role: t.role || 'Specialist', icon: 'schema', status: 'Working' };
     return { ...base, ...t, isSpecialist: true, isTemporary: true };
   });
+  const governance = chat.governance || {
+    membersCanInvite: true,
+    adminOnlyMessaging: false,
+    requireAdminApprovalForTasks: true,
+    aiRecordingConsentRequired: true,
+    allowMemberAgentInvoking: true
+  };
+  const humans = (chat.humans || []).map((h) => ({
+    ...h,
+    isSelf: h.id === activeUserId
+  }));
   return {
     ...chat,
+    governance,
+    humans,
     agents: [...permanentAgents, ...tempAgents]
   };
 }
 
+let activeUserId = 'h-sachin';
 let storeChats = { ...INITIAL_CHATS };
 let listeners = new Set();
 
@@ -937,6 +959,129 @@ export const chatStore = {
     emitChange();
   },
 
+  // Active User Persona Switcher (For testing Owner vs Admin vs Member permissions)
+  getActiveUserId() {
+    return activeUserId;
+  },
+
+  setActiveUserId(userId) {
+    activeUserId = userId;
+    emitChange();
+  },
+
+  getActiveUser() {
+    if (activeUserId === 'h-aman') {
+      return {
+        id: 'h-aman',
+        name: 'Aman Sharma',
+        role: 'Staff Systems Eng',
+        avatar: 'AS',
+        isAdmin: true,
+        isOwner: false
+      };
+    }
+    if (activeUserId === 'h-rahul') {
+      return {
+        id: 'h-rahul',
+        name: 'Rahul Sharma',
+        role: 'Staff AI Researcher',
+        avatar: 'RS',
+        isAdmin: false,
+        isOwner: false
+      };
+    }
+    return {
+      id: 'h-sachin',
+      name: 'Sachin Varma',
+      role: 'Staff Eng · Systems',
+      avatar: 'SV',
+      isAdmin: true,
+      isOwner: true
+    };
+  },
+
+  // Get current user's role in a specific squad: 'owner' | 'admin' | 'member'
+  getUserRole(chatId, userId = activeUserId) {
+    const chat = storeChats[chatId];
+    if (!chat || !chat.humans) return 'member';
+    if (chat.ownerId === userId) return 'owner';
+    const member = chat.humans.find((h) => h.id === userId);
+    if (member?.isOwner || chat.createdBy === member?.name) return 'owner';
+    if (member?.isAdmin) return 'admin';
+    return 'member';
+  },
+
+  // Update squad governance configuration
+  updateSquadGovernance(chatId, newGov) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      governance: {
+        ...(storeChats[chatId].governance || {
+          membersCanInvite: true,
+          adminOnlyMessaging: false,
+          requireAdminApprovalForTasks: true,
+          aiRecordingConsentRequired: true,
+          allowMemberAgentInvoking: true
+        }),
+        ...newGov
+      }
+    };
+    emitChange();
+  },
+
+  // Update squad details (title, description, icon)
+  updateSquadDetails(chatId, { title, description, icon }) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      ...(title !== undefined && { title }),
+      ...(description !== undefined && { description }),
+      ...(icon !== undefined && { icon })
+    };
+    emitChange();
+  },
+
+  // Transfer squad ownership to another member
+  transferOwnership(chatId, newOwnerId) {
+    if (!storeChats[chatId]) return;
+    const chat = storeChats[chatId];
+    const previousOwnerId = chat.ownerId;
+    chat.ownerId = newOwnerId;
+    if (chat.humans) {
+      chat.humans = chat.humans.map((h) => {
+        if (h.id === newOwnerId) {
+          return { ...h, isOwner: true, isAdmin: true };
+        }
+        if (h.id === previousOwnerId) {
+          return { ...h, isOwner: false, isAdmin: true }; // Previous owner remains an Admin
+        }
+        return h;
+      });
+      const newOwner = chat.humans.find((h) => h.id === newOwnerId);
+      if (newOwner) {
+        chat.createdBy = newOwner.name;
+      }
+    }
+    emitChange();
+  },
+
+  // Promote or demote admin role
+  setMemberAdmin(chatId, memberId, isAdmin) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      humans: storeChats[chatId].humans.map((h) => {
+        if (h.id === memberId) {
+          if (storeChats[chatId].ownerId === memberId) return h; // Cannot demote Owner
+          return { ...h, isAdmin };
+        }
+        return h;
+      })
+    };
+    emitChange();
+  },
+
   // Add human member to group
   addHumanMember(chatId, member) {
     if (!storeChats[chatId]) return;
@@ -962,7 +1107,13 @@ export const chatStore = {
     if (!storeChats[chatId]) return;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      humans: storeChats[chatId].humans.map((h) => (h.id === memberId ? { ...h, isAdmin: !h.isAdmin } : h))
+      humans: storeChats[chatId].humans.map((h) => {
+        if (h.id === memberId) {
+          if (storeChats[chatId].ownerId === memberId) return h;
+          return { ...h, isAdmin: !h.isAdmin };
+        }
+        return h;
+      })
     };
     emitChange();
   },
