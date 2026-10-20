@@ -503,8 +503,8 @@ const INITIAL_CHATS = {
     createdBy: 'Direct conversation',
     createdAt: 'Jul 15, 2026',
     humans: [
-      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: true, online: true, avatar: 'SV' },
-      { id: 'h-rahul', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, isAdmin: true, online: true, avatar: 'RS' }
+      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, online: true, avatar: 'SV' },
+      { id: 'h-rahul', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, online: true, avatar: 'RS' }
     ],
     router: {
       id: 'workspace-router',
@@ -539,8 +539,8 @@ const INITIAL_CHATS = {
     createdBy: 'Direct conversation',
     createdAt: 'Jul 20, 2026',
     humans: [
-      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: true, online: true, avatar: 'SV' },
-      { id: 'h-neha', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, isAdmin: false, online: true, avatar: 'NK' }
+      { id: 'h-sachin', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, online: true, avatar: 'SV' },
+      { id: 'h-neha', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, online: true, avatar: 'NK' }
     ],
     router: {
       id: 'workspace-router',
@@ -581,13 +581,13 @@ function hydrateChat(chat) {
     const base = ALL_AGENTS[t.id] || { id: t.id, name: t.name || t.id, role: t.role || 'Specialist', icon: 'schema', status: 'Working' };
     return { ...base, ...t, isSpecialist: true, isTemporary: true };
   });
-  const governance = chat.governance || {
+  const governance = chat.type === 'direct' ? null : (chat.governance || {
     membersCanInvite: true,
     adminOnlyMessaging: false,
     requireAdminApprovalForTasks: true,
     aiRecordingConsentRequired: true,
     allowMemberAgentInvoking: true
-  };
+  });
   const humans = (chat.humans || []).map((h) => ({
     ...h,
     isSelf: h.id === activeUserId
@@ -1026,10 +1026,10 @@ export const chatStore = {
     };
   },
 
-  // Get current user's role in a specific squad: 'owner' | 'admin' | 'member'
+  // Get current user's role in a specific squad: 'owner' | 'admin' | 'member' | null (null for direct 1-on-1 chats)
   getUserRole(chatId, userId = activeUserId) {
     const chat = storeChats[chatId];
-    if (!chat || !chat.humans) return 'member';
+    if (!chat || chat.type === 'direct' || !chat.humans) return null;
     if (chat.ownerId === userId) return 'owner';
     const member = chat.humans.find((h) => h.id === userId);
     if (member?.isOwner || chat.createdBy === member?.name) return 'owner';
@@ -1037,9 +1037,9 @@ export const chatStore = {
     return 'member';
   },
 
-  // Update squad governance configuration
+  // Update squad governance configuration (Squad groups only)
   updateSquadGovernance(chatId, newGov) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       governance: {
@@ -1056,9 +1056,9 @@ export const chatStore = {
     emitChange();
   },
 
-  // Update squad details (title, description, icon, tags)
+  // Update squad details (title, description, icon, tags) (Squad groups only)
   updateSquadDetails(chatId, { title, description, icon, tags }) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       ...(title !== undefined && { title }),
@@ -1069,9 +1069,9 @@ export const chatStore = {
     emitChange();
   },
 
-  // Transfer squad ownership to another member
+  // Transfer squad ownership to another member (Squad groups only)
   transferOwnership(chatId, newOwnerId) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     const chat = storeChats[chatId];
     const previousOwnerId = chat.ownerId;
     chat.ownerId = newOwnerId;
@@ -1093,9 +1093,9 @@ export const chatStore = {
     emitChange();
   },
 
-  // Promote or demote admin role
+  // Promote or demote admin role (Squad groups only)
   setMemberAdmin(chatId, memberId, isAdmin) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       humans: storeChats[chatId].humans.map((h) => {
@@ -1109,9 +1109,9 @@ export const chatStore = {
     emitChange();
   },
 
-  // Add human member to group
+  // Add human member to group (Squad groups only)
   addHumanMember(chatId, member) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       humans: [...storeChats[chatId].humans, member]
@@ -1119,9 +1119,9 @@ export const chatStore = {
     emitChange();
   },
 
-  // Remove member from group
+  // Remove member from group (Squad groups only)
   removeHumanMember(chatId, memberId) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       humans: storeChats[chatId].humans.filter((h) => h.id !== memberId)
@@ -1129,9 +1129,9 @@ export const chatStore = {
     emitChange();
   },
 
-  // Toggle admin role
+  // Toggle admin role (Squad groups only)
   toggleAdminRole(chatId, memberId) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       humans: storeChats[chatId].humans.map((h) => {

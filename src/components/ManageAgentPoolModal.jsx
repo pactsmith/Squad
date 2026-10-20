@@ -3,6 +3,7 @@ import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
 import { useChatStore } from '../data/chatStore';
 
 export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
+  if (!chat || chat.type === 'direct') return null;
   const store = useChatStore();
   const userRole = store.getUserRole(chat.id);
   const isOwner = userRole === 'owner';

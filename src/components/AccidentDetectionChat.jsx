@@ -143,10 +143,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     avatar: 'SV'
   };
 
-  const activeUserRole = store.getUserRole ? store.getUserRole(selectedChat, currentUser.id) : (currentUser.isAdmin ? 'admin' : 'member');
-  const isOwner = activeUserRole === 'owner';
-  const isAdmin = activeUserRole === 'admin';
-  const isAdminOrOwner = isOwner || isAdmin;
+  const isGroup = currentChat.type === 'group';
+  const activeUserRole = isGroup && store.getUserRole ? store.getUserRole(selectedChat, currentUser.id) : null;
+  const isOwner = isGroup && activeUserRole === 'owner';
+  const isAdmin = isGroup && activeUserRole === 'admin';
+  const isAdminOrOwner = isGroup && (isOwner || isAdmin);
 
   // Handle message sending
   const handleSendMessage = (e) => {
@@ -164,7 +165,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     const newMsg = {
       type: 'message',
       sender: currentUser.name,
-      role: currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member'),
+      role: currentChat.type === 'direct'
+        ? currentUser.role
+        : (currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member')),
       text: userText,
       isSelf: true
     };
@@ -374,10 +377,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setSelectedCallMembers([]);
   };
 
-  // Member management
+  // Member management (Squad groups only)
   const handleAddMemberSubmit = (e) => {
     e?.preventDefault();
-    if (!newMemberName.trim()) return;
+    if (currentChat.type !== 'group' || !newMemberName.trim()) return;
 
     const newMember = {
       id: `h-${Date.now()}`,
@@ -589,33 +592,35 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* Live Role & Persona Switcher */}
-            <div className="hidden lg:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
-              <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
-                Role:
-              </span>
-              {[
-                { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
-                { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
-                { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
-              ].map((p) => {
-                const isActive = currentUser.id === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => store.setActiveUserId(p.id)}
-                    className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
-                      isActive
-                        ? 'bg-primary text-on-primary shadow-xs'
-                        : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                    }`}
-                    title={`Switch persona to ${p.label} (${p.badge})`}
-                  >
-                    <span>{p.badge}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* Live Role & Persona Switcher (Squad groups only) */}
+            {currentChat.type === 'group' && (
+              <div className="hidden lg:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
+                <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
+                  Role:
+                </span>
+                {[
+                  { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
+                  { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
+                  { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
+                ].map((p) => {
+                  const isActive = currentUser.id === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => store.setActiveUserId(p.id)}
+                      className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
+                        isActive
+                          ? 'bg-primary text-on-primary shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
+                      }`}
+                      title={`Switch persona to ${p.label} (${p.badge})`}
+                    >
+                      <span>{p.badge}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
             {currentChat.type === 'group' && isAdminOrOwner && (
@@ -1366,8 +1371,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: ADD MEMBER TO GROUP */}
-      {addMemberModal && (
+      {/* MODAL: ADD MEMBER TO GROUP (Squad groups only) */}
+      {addMemberModal && currentChat.type === 'group' && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <form 
             onSubmit={handleAddMemberSubmit}
@@ -1550,8 +1555,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: SQUAD GOVERNANCE & POLICIES */}
-      {showGovernanceModal && (
+      {/* MODAL: SQUAD GOVERNANCE & POLICIES (Squad groups only) */}
+      {showGovernanceModal && currentChat.type === 'group' && (
         <SquadGovernanceModal
           chat={currentChat}
           onClose={() => setShowGovernanceModal(false)}

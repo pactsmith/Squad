@@ -14,7 +14,7 @@ export default function RightContextualPanel({
   onStartCall
 }) {
   const store = useChatStore();
-  const currentRole = store.getUserRole(chat.id);
+  const currentRole = chat.type === 'group' ? store.getUserRole(chat.id) : null;
   const isOwner = currentRole === 'owner';
   const isAdminOrOwner = isOwner || currentRole === 'admin';
 
@@ -22,6 +22,13 @@ export default function RightContextualPanel({
   const [isDraggingRight, setIsDraggingRight] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
   const [activeMemberMenuId, setActiveMemberMenuId] = useState(null);
+
+  // Auto-switch to 'info' if direct chat is active
+  useEffect(() => {
+    if (chat.type === 'direct' && activeTab !== 'info') {
+      setActiveTab('info');
+    }
+  }, [chat.id, chat.type, activeTab, setActiveTab]);
 
   useEffect(() => {
     if (!isDraggingRight) return;
@@ -77,7 +84,7 @@ export default function RightContextualPanel({
         >
           <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingRight ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
         </div>
-        {/* Drawer Header with 3 Core Tabs */}
+        {/* Drawer Header with Core Tabs (Contact Info for direct, Squad tabs for groups) */}
         <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
           <div className="flex items-center gap-1.5 p-0.5 overflow-x-auto no-scrollbar">
             <button
@@ -88,31 +95,35 @@ export default function RightContextualPanel({
                   : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">group</span>
-              <span>Squad Info</span>
+              <span className="material-symbols-outlined text-[16px]">{chat.type === 'direct' ? 'person' : 'group'}</span>
+              <span>{chat.type === 'direct' ? 'Contact Info' : 'Squad Info'}</span>
             </button>
-            <button
-              onClick={() => setActiveTab('activity')}
-              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                activeTab === 'activity'
-                  ? 'glass-icon-btn-active font-semibold shadow-xs'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">insights</span>
-              <span>AI Activity</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('agents')}
-              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                activeTab === 'agents'
-                  ? 'glass-icon-btn-active font-semibold shadow-xs'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">smart_toy</span>
-              <span>Agents</span>
-            </button>
+            {chat.type === 'group' && (
+              <>
+                <button
+                  onClick={() => setActiveTab('activity')}
+                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                    activeTab === 'activity'
+                      ? 'glass-icon-btn-active font-semibold shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">insights</span>
+                  <span>AI Activity</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('agents')}
+                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                    activeTab === 'agents'
+                      ? 'glass-icon-btn-active font-semibold shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">smart_toy</span>
+                  <span>Agents</span>
+                </button>
+              </>
+            )}
           </div>
 
           <button
@@ -124,10 +135,10 @@ export default function RightContextualPanel({
           </button>
         </div>
 
-        {/* TAB 1: SQUAD INFO & MEMBERS */}
+        {/* TAB 1: SQUAD INFO & MEMBERS / CONTACT PROFILE */}
         {activeTab === 'info' && (
           <div className="p-space-md space-y-space-lg flex-1">
-            {/* Squad Overview */}
+            {/* Squad / Contact Overview */}
             <div className="flex flex-col items-center text-center pb-space-sm border-b border-surface-container">
               <div className="w-16 h-16 rounded-full glass-icon-btn-active flex items-center justify-center text-on-primary shadow-md mb-2">
                 <span className="material-symbols-outlined text-[30px]">{chat.icon}</span>
@@ -138,7 +149,7 @@ export default function RightContextualPanel({
               <p className="font-code-sm text-[11px] text-on-surface-variant mt-0.5">
                 {chat.type === 'group'
                   ? `Created by ${chat.createdBy} · ${chat.createdAt}`
-                  : 'Direct Conversation'}
+                  : (chat.online ? 'Direct Conversation · Active Now' : 'Direct Conversation · Offline')}
               </p>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 max-w-xs">
                 {chat.description}
@@ -168,14 +179,14 @@ export default function RightContextualPanel({
               )}
             </div>
 
-            {/* HUMAN MEMBERS SECTION */}
+            {/* HUMAN MEMBERS / PARTICIPANTS SECTION */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                    Human Members ({chat.humans.length})
+                    {chat.type === 'group' ? `Human Members (${chat.humans.length})` : `Participants (${chat.humans.length})`}
                   </h4>
-                  {chat.governance?.adminOnlyMessaging && (
+                  {chat.type === 'group' && chat.governance?.adminOnlyMessaging && (
                     <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-900 font-code-sm text-[9px] font-bold">
                       Broadcast
                     </span>
@@ -183,7 +194,7 @@ export default function RightContextualPanel({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  {isAdminOrOwner && chat.type === 'group' && (
+                  {chat.type === 'group' && isAdminOrOwner && (
                     <button
                       onClick={() => setShowGovernanceModal(true)}
                       className="glass-icon-btn px-2 py-1 rounded-xl text-primary font-label-sm text-label-sm font-medium flex items-center gap-1"
@@ -232,18 +243,21 @@ export default function RightContextualPanel({
                                 (You)
                               </span>
                             )}
-                            {isMemberOwner ? (
-                              <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-900 font-code-sm text-[9px] font-bold flex items-center gap-0.5">
-                                <span>👑</span> Owner
-                              </span>
-                            ) : member.isAdmin ? (
-                              <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-primary font-code-sm text-[9px] font-semibold flex items-center gap-0.5">
-                                <span>🛡️</span> Admin
-                              </span>
-                            ) : (
-                              <span className="px-1.5 py-0.2 rounded bg-surface-container/70 text-on-surface-variant font-code-sm text-[9px]">
-                                Member
-                              </span>
+                            {/* Role badge: Strictly for group squads. Hidden in direct chats. */}
+                            {chat.type === 'group' && (
+                              isMemberOwner ? (
+                                <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-900 font-code-sm text-[9px] font-bold flex items-center gap-0.5">
+                                  <span>👑</span> Owner
+                                </span>
+                              ) : member.isAdmin ? (
+                                <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-primary font-code-sm text-[9px] font-semibold flex items-center gap-0.5">
+                                  <span>🛡️</span> Admin
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.2 rounded bg-surface-container/70 text-on-surface-variant font-code-sm text-[9px]">
+                                  Member
+                                </span>
+                              )
                             )}
                           </div>
                           <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
@@ -268,8 +282,8 @@ export default function RightContextualPanel({
                           <span className="material-symbols-outlined text-[16px]">videocam</span>
                         </button>
 
-                        {/* Member Action Options Menu (Admins & Owner only) */}
-                        {isAdminOrOwner && !member.isSelf && (
+                        {/* Member Action Options Menu (Admins & Owner only): Strictly for group squads */}
+                        {chat.type === 'group' && isAdminOrOwner && !member.isSelf && (
                           <div className="relative">
                             <button
                               onClick={() => setActiveMemberMenuId(activeMemberMenuId === member.id ? null : member.id)}
@@ -724,8 +738,8 @@ export default function RightContextualPanel({
         )}
       </aside>
 
-      {/* SQUAD GOVERNANCE & POLICIES MODAL */}
-      {showGovernanceModal && (
+      {/* SQUAD GOVERNANCE & POLICIES MODAL (Squad groups only) */}
+      {showGovernanceModal && chat.type === 'group' && (
         <SquadGovernanceModal
           chat={chat}
           onClose={() => setShowGovernanceModal(false)}

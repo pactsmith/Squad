@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useChatStore } from '../data/chatStore';
 
 export default function SquadGovernanceModal({ chat, onClose }) {
+  if (!chat || chat.type === 'direct') return null;
   const store = useChatStore();
   const currentRole = store.getUserRole(chat.id);
   const isOwner = currentRole === 'owner';
