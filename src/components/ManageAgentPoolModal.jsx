@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
 
 export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
@@ -30,7 +30,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-surface-container pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-xs">
+            <div className="w-9 h-9 rounded-xl glass-icon-badge text-primary flex items-center justify-center shadow-xs">
               <span className="material-symbols-outlined text-[20px]">manage_accounts</span>
             </div>
             <div>
@@ -44,7 +44,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+            className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
           >
             <span className="material-symbols-outlined text-[19px]">close</span>
           </button>
@@ -87,7 +87,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
+                          className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0 shadow-xs"
                           style={{ backgroundColor: identity.avatarBg, color: identity.avatarText }}
                         >
                           <span className="material-symbols-outlined text-[17px]">{agent.icon}</span>
@@ -144,7 +144,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                        className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0"
                         style={{ backgroundColor: identity.avatarBg, color: identity.avatarText }}
                       >
                         <span className="material-symbols-outlined text-[17px]">{agent.icon}</span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export default function GroupVideoCallStage({
   chat,
@@ -377,7 +377,7 @@ export default function GroupVideoCallStage({
           </button>
           <button
             onClick={() => setIsMinimized(false)}
-            className="px-2 py-1 rounded bg-stone-800 hover:bg-stone-700 text-xs font-medium flex items-center gap-1"
+            className="px-2.5 py-1 rounded-xl glass-dark-icon-btn text-xs font-medium flex items-center gap-1"
           >
             <span className="material-symbols-outlined text-[14px]">fullscreen</span>
             <span>Expand</span>
@@ -393,7 +393,7 @@ export default function GroupVideoCallStage({
       {/* TOP BAR: Group info, participant counter, call timer, pin indicator */}
       <header className="flex-shrink-0 px-4 py-3 bg-stone-900/90 backdrop-blur-md border-b border-stone-800/80 flex items-center justify-between gap-3 z-30">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm">
+          <div className="w-9 h-9 rounded-xl glass-dark-icon-btn-active flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm text-white">
             <span className="material-symbols-outlined text-[20px]">
               {chat?.icon || (chat?.type === 'direct' ? 'videocam' : 'group')}
             </span>
@@ -439,7 +439,7 @@ export default function GroupVideoCallStage({
           {/* Minimize / PiP button */}
           <button
             onClick={() => setIsMinimized(true)}
-            className="w-9 h-9 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white flex items-center justify-center transition-colors"
+            className="w-9 h-9 rounded-xl glass-dark-icon-btn text-stone-300 hover:text-white flex items-center justify-center transition-all"
             title="Minimize to Picture-in-Picture floating view"
           >
             <span className="material-symbols-outlined text-[19px]">picture_in_picture_alt</span>
@@ -812,7 +812,7 @@ export default function GroupVideoCallStage({
               </h3>
               <button
                 onClick={() => setActiveSideDrawer(null)}
-                className="w-7 h-7 rounded flex items-center justify-center hover:bg-stone-800 text-stone-400 hover:text-white"
+                className="w-7 h-7 rounded-full glass-dark-icon-btn flex items-center justify-center text-stone-400 hover:text-white"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
@@ -902,8 +902,8 @@ export default function GroupVideoCallStage({
           onClick={() => setIsMicOn(!isMicOn)}
           className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
             isMicOn 
-              ? 'bg-stone-800 hover:bg-stone-700 text-stone-100 shadow-sm' 
-              : 'bg-red-500 hover:bg-red-600 text-white shadow-md'
+              ? 'glass-dark-icon-btn' 
+              : 'glass-dark-icon-btn-danger'
           }`}
           title={isMicOn ? 'Mute microphone' : 'Unmute microphone'}
         >
@@ -917,8 +917,8 @@ export default function GroupVideoCallStage({
           onClick={() => setIsCameraOn(!isCameraOn)}
           className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
             isCameraOn 
-              ? 'bg-stone-800 hover:bg-stone-700 text-stone-100 shadow-sm' 
-              : 'bg-red-500 hover:bg-red-600 text-white shadow-md'
+              ? 'glass-dark-icon-btn' 
+              : 'glass-dark-icon-btn-danger'
           }`}
           title={isCameraOn ? 'Turn off camera' : 'Turn on camera'}
         >
@@ -932,8 +932,8 @@ export default function GroupVideoCallStage({
           onClick={handleToggleScreenShare}
           className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
             isScreenSharing 
-              ? 'bg-emerald-500 text-white shadow-md' 
-              : 'bg-stone-800 hover:bg-stone-700 text-stone-100 shadow-sm'
+              ? 'glass-dark-icon-btn-success' 
+              : 'glass-dark-icon-btn'
           }`}
           title={isScreenSharing ? 'Stop screen share' : 'Share screen'}
         >
@@ -945,7 +945,7 @@ export default function GroupVideoCallStage({
         {/* Layout Toggle (Stage vs Grid) */}
         <button
           onClick={() => setLayoutMode(layoutMode === 'stage' ? 'grid' : 'stage')}
-          className="w-11 h-11 rounded-full bg-stone-800 hover:bg-stone-700 text-stone-100 flex items-center justify-center transition-colors shadow-sm"
+          className="w-11 h-11 rounded-full glass-dark-icon-btn flex items-center justify-center transition-all"
           title={layoutMode === 'stage' ? 'Switch to Grid view' : 'Switch to Stage view'}
         >
           <span className="material-symbols-outlined text-[22px]">
@@ -958,8 +958,8 @@ export default function GroupVideoCallStage({
           onClick={() => setActiveSideDrawer(activeSideDrawer === 'participants' ? null : 'participants')}
           className={`w-11 h-11 rounded-full flex items-center justify-center transition-all relative ${
             activeSideDrawer === 'participants'
-              ? 'bg-stone-700 text-white ring-2 ring-primary'
-              : 'bg-stone-800 hover:bg-stone-700 text-stone-100 shadow-sm'
+              ? 'glass-dark-icon-btn-active ring-2 ring-primary'
+              : 'glass-dark-icon-btn'
           }`}
           title="Toggle participants panel"
         >
@@ -974,8 +974,8 @@ export default function GroupVideoCallStage({
           onClick={() => setActiveSideDrawer(activeSideDrawer === 'chat' ? null : 'chat')}
           className={`w-11 h-11 rounded-full flex items-center justify-center transition-all ${
             activeSideDrawer === 'chat'
-              ? 'bg-stone-700 text-white ring-2 ring-primary'
-              : 'bg-stone-800 hover:bg-stone-700 text-stone-100 shadow-sm'
+              ? 'glass-dark-icon-btn-active ring-2 ring-primary'
+              : 'glass-dark-icon-btn'
           }`}
           title="Toggle in-call chat"
         >
@@ -985,7 +985,7 @@ export default function GroupVideoCallStage({
         {/* Distinct End Call Button */}
         <button
           onClick={() => onEndCall(formatTimer(callDuration), activeParticipants.map((p) => p.name))}
-          className="px-5 h-11 rounded-full bg-red-600 hover:bg-red-700 text-white font-semibold text-sm flex items-center gap-2 shadow-lg hover:shadow-red-600/30 transition-all ml-2"
+          className="px-5 h-11 rounded-full glass-dark-icon-btn-danger font-semibold text-sm flex items-center gap-2 shadow-lg transition-all ml-2"
           title={chat?.type === 'direct' || callContext === 'DIRECT_CALL' ? 'End Video Call' : 'End Group Video Call'}
         >
           <span className="material-symbols-outlined text-[20px]">call_end</span>
