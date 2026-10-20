@@ -1086,6 +1086,44 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
                   <p className="font-body-md text-body-md text-on-surface leading-relaxed">{msg.text}</p>
 
+                  {/* Message Reactions Pills */}
+                  {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                      {Object.entries(msg.reactions).map(([emoji, users]) => {
+                        const hasReacted = users.includes(currentUser.name);
+                        return (
+                          <button
+                            key={emoji}
+                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                            className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
+                              hasReacted
+                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold'
+                                : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
+                            }`}
+                            title={`Reacted by: ${users.join(', ')}`}
+                          >
+                            <span>{emoji}</span>
+                            <span className="text-[10px]">{users.length}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Hover Quick Reaction Toolbar */}
+                  <div className="absolute -top-3 right-3 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
+                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
+                      <button
+                        key={emoji}
+                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                        className="hover:scale-125 transition-transform p-1 text-xs"
+                        title={`React with ${emoji}`}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+
                   {msg.isSelf && (
                     <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
                       <span className="material-symbols-outlined text-[16px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -1134,8 +1172,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   <span className="material-symbols-outlined text-[18px] text-amber-700 dark:text-amber-300">campaign</span>
                 </div>
                 <div>
-                  <p className="font-semibold text-body-sm text-on-surface">Broadcast Mode Active</p>
-                  <p className="text-on-surface-variant text-[11px]">Only Squad Admins and the Squad Owner can send messages to this channel.</p>
+                  <p className="font-semibold text-body-sm text-on-surface">Broadcast / Announcement Mode Active</p>
+                  <p className="text-on-surface-variant text-[11px]">Only Squad Admins and the Squad Owner can send messages. Regular members can read and react with emojis.</p>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[10px] font-bold uppercase tracking-wider flex-shrink-0">

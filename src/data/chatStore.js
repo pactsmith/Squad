@@ -12,6 +12,7 @@ const INITIAL_CHATS = {
     icon: 'e911_emergency',
     isWarning: true,
     description: 'Real-time edge ML telemetry processing & collision verdict architecture for commercial connected fleets.',
+    tags: ['Telematics', 'Edge-ML', 'High-Priority'],
     createdBy: 'Sachin Varma',
     createdAt: 'Oct 12, 2026',
     ownerId: 'h-sachin',
@@ -652,6 +653,31 @@ export const chatStore = {
     emitChange();
   },
 
+  // Toggle emoji reaction on a message
+  toggleReaction(chatId, messageId, emoji, userName) {
+    if (!storeChats[chatId]) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: storeChats[chatId].messages.map((m) => {
+        if (m.id !== messageId) return m;
+        const reactions = { ...(m.reactions || {}) };
+        const users = reactions[emoji] ? [...reactions[emoji]] : [];
+        if (users.includes(userName)) {
+          const filtered = users.filter((u) => u !== userName);
+          if (filtered.length > 0) {
+            reactions[emoji] = filtered;
+          } else {
+            delete reactions[emoji];
+          }
+        } else {
+          reactions[emoji] = [...users, userName];
+        }
+        return { ...m, reactions };
+      })
+    };
+    emitChange();
+  },
+
   // Add an orchestration activity event to the AI Activity log
   addActivity(chatId, activity) {
     if (!storeChats[chatId]) return;
@@ -1030,14 +1056,15 @@ export const chatStore = {
     emitChange();
   },
 
-  // Update squad details (title, description, icon)
-  updateSquadDetails(chatId, { title, description, icon }) {
+  // Update squad details (title, description, icon, tags)
+  updateSquadDetails(chatId, { title, description, icon, tags }) {
     if (!storeChats[chatId]) return;
     storeChats[chatId] = {
       ...storeChats[chatId],
       ...(title !== undefined && { title }),
       ...(description !== undefined && { description }),
-      ...(icon !== undefined && { icon })
+      ...(icon !== undefined && { icon }),
+      ...(tags !== undefined && { tags })
     };
     emitChange();
   },

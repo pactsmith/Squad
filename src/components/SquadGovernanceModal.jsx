@@ -12,6 +12,37 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   // General details
   const [title, setTitle] = useState(chat.title || '');
   const [description, setDescription] = useState(chat.description || '');
+  const [icon, setIcon] = useState(chat.icon || 'e911_emergency');
+  const [tags, setTags] = useState(chat.tags || ['Telematics', 'Edge-ML', 'High-Priority']);
+  const [newTagInput, setNewTagInput] = useState('');
+
+  const AVAILABLE_ICONS = [
+    { id: 'e911_emergency', label: 'Emergency' },
+    { id: 'hub', label: 'Hub' },
+    { id: 'groups', label: 'Squad' },
+    { id: 'terminal', label: 'Terminal' },
+    { id: 'bolt', label: 'Telemetry' },
+    { id: 'shield', label: 'Sentinel' },
+    { id: 'precision_manufacturing', label: 'Robotics' },
+    { id: 'neurology', label: 'Neural AI' },
+    { id: 'dataset', label: 'Data Lake' },
+    { id: 'rocket_launch', label: 'Deploy' },
+    { id: 'security', label: 'Security' },
+    { id: 'memory', label: 'Compute' }
+  ];
+
+  const handleAddTag = (e) => {
+    e?.preventDefault();
+    const clean = newTagInput.trim().replace(/^#/, '');
+    if (clean && !tags.includes(clean)) {
+      setTags([...tags, clean]);
+      setNewTagInput('');
+    }
+  };
+
+  const handleRemoveTag = (tagToRemove) => {
+    setTags(tags.filter((t) => t !== tagToRemove));
+  };
 
   // Governance settings
   const [governance, setGovernance] = useState({
@@ -33,7 +64,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
 
   const handleSave = () => {
     if (!isAdminOrOwner) return;
-    store.updateSquadDetails(chat.id, { title, description });
+    store.updateSquadDetails(chat.id, { title, description, icon, tags });
     store.updateSquadGovernance(chat.id, governance);
     onClose();
   };
@@ -261,7 +292,59 @@ export default function SquadGovernanceModal({ chat, onClose }) {
 
           {/* TAB 2: GENERAL SQUAD IDENTITY */}
           {activeTab === 'general' && (
-            <div className="space-y-3.5">
+            <div className="space-y-4">
+              {/* Live Preview Card */}
+              <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl glass-icon-btn-active text-on-primary flex items-center justify-center shadow-xs flex-shrink-0">
+                  <span className="material-symbols-outlined text-[24px]">{icon}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="font-headline-sm text-body-md font-semibold text-on-surface truncate">
+                      {title || 'Untitled Squad'}
+                    </h4>
+                    <span className="px-1.5 py-0.2 rounded-full bg-primary/10 text-primary font-code-sm text-[10px] font-semibold">
+                      Live Preview
+                    </span>
+                  </div>
+                  <p className="font-body-sm text-[11px] text-on-surface-variant line-clamp-1 mt-0.5">
+                    {description || 'No mission description provided.'}
+                  </p>
+                  <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                    {tags.map((t) => (
+                      <span key={t} className="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-code-sm text-[9px]">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Avatar Icon Selector Grid */}
+              <div>
+                <label className="block font-headline-sm text-label-md text-on-surface font-semibold mb-1.5">
+                  Squad Avatar Icon
+                </label>
+                <div className="grid grid-cols-6 gap-2">
+                  {AVAILABLE_ICONS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setIcon(item.id)}
+                      className={`h-10 rounded-xl flex items-center justify-center transition-all ${
+                        icon === item.id
+                          ? 'glass-icon-btn-active text-white ring-2 ring-primary ring-offset-2 ring-offset-surface'
+                          : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                      }`}
+                      title={item.label}
+                    >
+                      <span className="material-symbols-outlined text-[20px]">{item.id}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Squad Display Name */}
               <div>
                 <label className="block font-headline-sm text-label-md text-on-surface font-semibold mb-1">
                   Squad Display Name
@@ -275,6 +358,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
                 />
               </div>
 
+              {/* Squad Mission & Description */}
               <div>
                 <label className="block font-headline-sm text-label-md text-on-surface font-semibold mb-1">
                   Squad Mission & Telemetry Scope
@@ -282,12 +366,67 @@ export default function SquadGovernanceModal({ chat, onClose }) {
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  rows={3}
-                  className="w-full px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  rows={2}
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
                   placeholder="Describe the operational goals and multi-agent directives..."
                 />
               </div>
 
+              {/* Squad Tags Editor */}
+              <div>
+                <label className="block font-headline-sm text-label-md text-on-surface font-semibold mb-1.5">
+                  Squad Topic Tags
+                </label>
+                <div className="flex items-center gap-1.5 flex-wrap mb-2">
+                  {tags.map((tag) => (
+                    <span 
+                      key={tag} 
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-code-sm text-[11px] border border-surface-container-high"
+                    >
+                      <span>#{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag)}
+                        className="w-3.5 h-3.5 rounded-full hover:bg-error-container hover:text-error flex items-center justify-center text-[11px] transition-colors"
+                        title={`Remove tag ${tag}`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                  {tags.length === 0 && (
+                    <span className="text-body-sm text-[11px] text-on-surface-variant italic">
+                      No tags configured yet.
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newTagInput}
+                    onChange={(e) => setNewTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
+                    placeholder="Add a new tag (e.g. Telemetry, Edge-ML, Radar)..."
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddTag}
+                    disabled={!newTagInput.trim()}
+                    className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-primary font-label-md text-label-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Add Tag
+                  </button>
+                </div>
+              </div>
+
+              {/* Meta details footer */}
               <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container text-body-sm text-on-surface-variant flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-on-surface text-label-md">Created by</p>
