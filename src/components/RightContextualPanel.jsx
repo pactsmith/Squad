@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
+import { useChatStore } from '../data/chatStore';
+import SquadGovernanceModal from './SquadGovernanceModal';
 
 export default function RightContextualPanel({
   chat,
@@ -11,8 +13,22 @@ export default function RightContextualPanel({
   onAddHumanMember,
   onStartCall
 }) {
+  const store = useChatStore();
+  const currentRole = chat.type === 'group' ? store.getUserRole(chat.id) : null;
+  const isOwner = currentRole === 'owner';
+  const isAdminOrOwner = isOwner || currentRole === 'admin';
+
   const [rightDrawerWidth, setRightDrawerWidth] = useState(380);
   const [isDraggingRight, setIsDraggingRight] = useState(false);
+  const [showGovernanceModal, setShowGovernanceModal] = useState(false);
+  const [activeMemberMenuId, setActiveMemberMenuId] = useState(null);
+
+  // Auto-switch to 'info' if direct chat is active
+  useEffect(() => {
+    if (chat.type === 'direct' && activeTab !== 'info') {
+      setActiveTab('info');
+    }
+  }, [chat.id, chat.type, activeTab, setActiveTab]);
 
   useEffect(() => {
     if (!isDraggingRight) return;
@@ -68,7 +84,7 @@ export default function RightContextualPanel({
         >
           <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingRight ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
         </div>
-        {/* Drawer Header with 3 Core Tabs */}
+        {/* Drawer Header with Core Tabs (Contact Info for direct, Squad tabs for groups) */}
         <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
           <div className="flex items-center gap-1.5 p-0.5 overflow-x-auto no-scrollbar">
             <button
@@ -79,31 +95,35 @@ export default function RightContextualPanel({
                   : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
               }`}
             >
-              <span className="material-symbols-outlined text-[16px]">group</span>
-              <span>Squad Info</span>
+              <span className="material-symbols-outlined text-[16px]">{chat.type === 'direct' ? 'person' : 'group'}</span>
+              <span>{chat.type === 'direct' ? 'Contact Info' : 'Squad Info'}</span>
             </button>
-            <button
-              onClick={() => setActiveTab('activity')}
-              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                activeTab === 'activity'
-                  ? 'glass-icon-btn-active font-semibold shadow-xs'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">insights</span>
-              <span>AI Activity</span>
-            </button>
-            <button
-              onClick={() => setActiveTab('agents')}
-              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                activeTab === 'agents'
-                  ? 'glass-icon-btn-active font-semibold shadow-xs'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">smart_toy</span>
-              <span>Agents</span>
-            </button>
+            {chat.type === 'group' && (
+              <>
+                <button
+                  onClick={() => setActiveTab('activity')}
+                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                    activeTab === 'activity'
+                      ? 'glass-icon-btn-active font-semibold shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">insights</span>
+                  <span>AI Activity</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('agents')}
+                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                    activeTab === 'agents'
+                      ? 'glass-icon-btn-active font-semibold shadow-xs'
+                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[16px]">smart_toy</span>
+                  <span>Agents</span>
+                </button>
+              </>
+            )}
           </div>
 
           <button
@@ -115,10 +135,10 @@ export default function RightContextualPanel({
           </button>
         </div>
 
-        {/* TAB 1: SQUAD INFO & MEMBERS */}
+        {/* TAB 1: SQUAD INFO & MEMBERS / CONTACT PROFILE */}
         {activeTab === 'info' && (
           <div className="p-space-md space-y-space-lg flex-1">
-            {/* Squad Overview */}
+            {/* Squad / Contact Overview */}
             <div className="flex flex-col items-center text-center pb-space-sm border-b border-surface-container">
               <div className="w-16 h-16 rounded-full glass-icon-btn-active flex items-center justify-center text-on-primary shadow-md mb-2">
                 <span className="material-symbols-outlined text-[30px]">{chat.icon}</span>
@@ -129,7 +149,7 @@ export default function RightContextualPanel({
               <p className="font-code-sm text-[11px] text-on-surface-variant mt-0.5">
                 {chat.type === 'group'
                   ? `Created by ${chat.createdBy} · ${chat.createdAt}`
-                  : 'Direct Conversation'}
+                  : (chat.online ? 'Direct Conversation · Active Now' : 'Direct Conversation · Offline')}
               </p>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 max-w-xs">
                 {chat.description}
@@ -159,78 +179,179 @@ export default function RightContextualPanel({
               )}
             </div>
 
-            {/* HUMAN MEMBERS SECTION */}
+            {/* HUMAN MEMBERS / PARTICIPANTS SECTION */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                  Human Members ({chat.humans.length})
-                </h4>
-                {chat.type === 'group' && onAddHumanMember && (
-                  <button
-                    onClick={onAddHumanMember}
-                    className="glass-icon-btn px-2.5 py-1 rounded-xl text-primary font-label-sm text-label-sm font-medium flex items-center gap-1.5"
-                  >
-                    <span className="material-symbols-outlined text-[15px]">person_add</span>
-                    <span>Add Member</span>
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
+                    {chat.type === 'group' ? `Human Members (${chat.humans.length})` : `Participants (${chat.humans.length})`}
+                  </h4>
+                  {chat.type === 'group' && chat.governance?.adminOnlyMessaging && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-900 font-code-sm text-[9px] font-bold">
+                      Broadcast
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {chat.type === 'group' && isAdminOrOwner && (
+                    <button
+                      onClick={() => setShowGovernanceModal(true)}
+                      className="glass-icon-btn px-2 py-1 rounded-xl text-primary font-label-sm text-label-sm font-medium flex items-center gap-1"
+                      title="Squad Governance & Permission Policies"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">tune</span>
+                      <span>Policies</span>
+                    </button>
+                  )}
+                  {chat.type === 'group' && onAddHumanMember && (chat.governance?.membersCanInvite !== false || isAdminOrOwner) && (
+                    <button
+                      onClick={onAddHumanMember}
+                      className="glass-icon-btn px-2.5 py-1 rounded-xl text-primary font-label-sm text-label-sm font-medium flex items-center gap-1.5"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">person_add</span>
+                      <span>Add</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2">
-                {chat.humans.map((member) => (
-                  <div
-                    key={member.id}
-                    className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="relative flex-shrink-0">
-                        <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline-sm text-xs font-semibold">
-                          {member.avatar}
+                {chat.humans.map((member) => {
+                  const isMemberOwner = member.id === chat.ownerId || member.isOwner || member.name === chat.createdBy;
+                  return (
+                    <div
+                      key={member.id}
+                      className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2 relative"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="relative flex-shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-headline-sm text-xs font-semibold">
+                            {member.avatar}
+                          </div>
+                          {member.online && (
+                            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
+                          )}
                         </div>
-                        {member.online && (
-                          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">
+                              {member.name}
+                            </span>
+                            {member.isSelf && (
+                              <span className="font-body-sm text-[10px] text-on-surface-variant/80 font-normal">
+                                (You)
+                              </span>
+                            )}
+                            {/* Role badge: Strictly for group squads. Hidden in direct chats. */}
+                            {chat.type === 'group' && (
+                              isMemberOwner ? (
+                                <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-900 font-code-sm text-[9px] font-bold flex items-center gap-0.5">
+                                  <span>👑</span> Owner
+                                </span>
+                              ) : member.isAdmin ? (
+                                <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-primary font-code-sm text-[9px] font-semibold flex items-center gap-0.5">
+                                  <span>🛡️</span> Admin
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.2 rounded bg-surface-container/70 text-on-surface-variant font-code-sm text-[9px]">
+                                  Member
+                                </span>
+                              )
+                            )}
+                          </div>
+                          <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                            {member.role}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          onClick={() => onStartCall('voice', [member.name])}
+                          className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors"
+                          title={`Call ${member.name}`}
+                        >
+                          <span className="material-symbols-outlined text-[16px]">call</span>
+                        </button>
+                        <button
+                          onClick={() => onStartCall('video', [member.name])}
+                          className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors"
+                          title={`Video call ${member.name}`}
+                        >
+                          <span className="material-symbols-outlined text-[16px]">videocam</span>
+                        </button>
+
+                        {/* Member Action Options Menu (Admins & Owner only): Strictly for group squads */}
+                        {chat.type === 'group' && isAdminOrOwner && !member.isSelf && (
+                          <div className="relative">
+                            <button
+                              onClick={() => setActiveMemberMenuId(activeMemberMenuId === member.id ? null : member.id)}
+                              className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                              title="Member management options"
+                            >
+                              <span className="material-symbols-outlined text-[16px]">more_vert</span>
+                            </button>
+
+                            {activeMemberMenuId === member.id && (
+                              <div
+                                className="absolute right-0 top-8 z-30 w-48 bg-surface-container-lowest rounded-xl shadow-xl border border-surface-container-high p-1 text-body-sm font-label-md space-y-0.5"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {!isMemberOwner && (
+                                  <button
+                                    onClick={() => {
+                                      store.setMemberAdmin(chat.id, member.id, !member.isAdmin);
+                                      setActiveMemberMenuId(null);
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-surface-container text-on-surface text-[12px] flex items-center gap-2"
+                                  >
+                                    <span className="material-symbols-outlined text-[16px] text-primary">
+                                      {member.isAdmin ? 'remove_moderator' : 'shield_person'}
+                                    </span>
+                                    <span>{member.isAdmin ? 'Demote to Member' : 'Promote to Admin'}</span>
+                                  </button>
+                                )}
+
+                                {isOwner && !isMemberOwner && (
+                                  <button
+                                    onClick={() => {
+                                      const confirmTransfer = window.confirm(`Transfer squad ownership to ${member.name}?`);
+                                      if (confirmTransfer) {
+                                        store.transferOwnership(chat.id, member.id);
+                                      }
+                                      setActiveMemberMenuId(null);
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-surface-container text-amber-900 text-[12px] flex items-center gap-2"
+                                  >
+                                    <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
+                                    <span>Transfer Ownership</span>
+                                  </button>
+                                )}
+
+                                {!isMemberOwner && (
+                                  <button
+                                    onClick={() => {
+                                      const confirmRemove = window.confirm(`Remove ${member.name} from the squad?`);
+                                      if (confirmRemove) {
+                                        store.removeHumanMember(chat.id, member.id);
+                                      }
+                                      setActiveMemberMenuId(null);
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-error-container/40 text-error text-[12px] flex items-center gap-2 border-t border-surface-container-low"
+                                  >
+                                    <span className="material-symbols-outlined text-[16px]">person_remove</span>
+                                    <span>Remove from Squad</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">
-                            {member.name}
-                          </span>
-                          {member.isSelf && (
-                            <span className="font-body-sm text-[10px] text-on-surface-variant/80 font-normal">
-                              (You)
-                            </span>
-                          )}
-                          {member.isAdmin && (
-                            <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-primary font-code-sm text-[9px] font-semibold">
-                              Admin
-                            </span>
-                          )}
-                        </div>
-                        <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                          {member.role}
-                        </p>
-                      </div>
                     </div>
-
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button
-                        onClick={() => onStartCall('voice', [member.name])}
-                        className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors"
-                        title={`Call ${member.name}`}
-                      >
-                        <span className="material-symbols-outlined text-[16px]">call</span>
-                      </button>
-                      <button
-                        onClick={() => onStartCall('video', [member.name])}
-                        className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors"
-                        title={`Video call ${member.name}`}
-                      >
-                        <span className="material-symbols-outlined text-[16px]">videocam</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -616,6 +737,14 @@ export default function RightContextualPanel({
           </div>
         )}
       </aside>
+
+      {/* SQUAD GOVERNANCE & POLICIES MODAL (Squad groups only) */}
+      {showGovernanceModal && chat.type === 'group' && (
+        <SquadGovernanceModal
+          chat={chat}
+          onClose={() => setShowGovernanceModal(false)}
+        />
+      )}
     </>
   );
 }

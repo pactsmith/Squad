@@ -4,6 +4,8 @@ import { getAgentVisualIdentity } from '../data/agentRegistry';
 import GroupVideoCallStage from './GroupVideoCallStage';
 import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
+import SquadGovernanceModal from './SquadGovernanceModal';
+import ChatContextMenu from './ChatContextMenu';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -13,6 +15,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
+
+  // WhatsApp-style Chat Context Menu & Toast State
+  const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
+  const [toastMessage, setToastMessage] = useState('');
+  const [showToast, setShowToast] = useState(false);
+
+  const showToastFeedback = (msg) => {
+    setToastMessage(msg);
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 2800);
+  };
   
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
@@ -29,6 +42,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [newMemberRole, setNewMemberRole] = useState('Software Engineer');
   const [profileModalMember, setProfileModalMember] = useState(null);
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
+  const [showGovernanceModal, setShowGovernanceModal] = useState(false);
 
   // Resizable left sidebar state
   const [leftSidebarWidth, setLeftSidebarWidth] = useState(300);
@@ -130,18 +144,42 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     prevMessagesLength.current = messages.length;
   }, [messages, isAtBottom]);
 
+  // Current logged in user in this workspace
+  const currentUser = currentChat.humans.find((h) => h.isSelf) || store.getActiveUser() || {
+    id: 'h-sachin',
+    name: 'Sachin Varma',
+    role: 'Staff Eng · Systems',
+    isSelf: true,
+    isAdmin: true,
+    online: true,
+    avatar: 'SV'
+  };
+
+  const isGroup = currentChat.type === 'group';
+  const activeUserRole = isGroup && store.getUserRole ? store.getUserRole(selectedChat, currentUser.id) : null;
+  const isOwner = isGroup && activeUserRole === 'owner';
+  const isAdmin = isGroup && activeUserRole === 'admin';
+  const isAdminOrOwner = isGroup && (isOwner || isAdmin);
+
   // Handle message sending
   const handleSendMessage = (e) => {
     e?.preventDefault();
     if (!messageInput.trim()) return;
+
+    // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
+    if (currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner) {
+      return;
+    }
 
     const userText = messageInput.trim();
     setMessageInput('');
 
     const newMsg = {
       type: 'message',
-      sender: 'Sachin Varma',
-      role: 'Staff Eng · Systems',
+      sender: currentUser.name,
+      role: currentChat.type === 'direct'
+        ? currentUser.role
+        : (currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member')),
       text: userText,
       isSelf: true
     };
@@ -157,17 +195,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       }, 1500);
       store.triggerBackgroundOrchestration(selectedChat, userText);
     }
-  };
-
-  // Current logged in user in this workspace
-  const currentUser = currentChat.humans.find((h) => h.isSelf) || {
-    id: 'h-sachin',
-    name: 'Sachin Varma',
-    role: 'Staff Eng · Systems',
-    isSelf: true,
-    isAdmin: true,
-    online: true,
-    avatar: 'SV'
   };
 
   // DIRECT_CALL: Initiated directly with target contact (caller + target person ONLY)
@@ -362,10 +389,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setSelectedCallMembers([]);
   };
 
-  // Member management
+  // Member management (Squad groups only)
   const handleAddMemberSubmit = (e) => {
     e?.preventDefault();
-    if (!newMemberName.trim()) return;
+    if (currentChat.type !== 'group' || !newMemberName.trim()) return;
 
     const newMember = {
       id: `h-${Date.now()}`,
@@ -382,13 +409,125 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setAddMemberModal(false);
   };
 
+  // WhatsApp-style context menu triggers and handlers
+  const handleOpenChatMenu = (chat, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setContextMenuState({
+      chat,
+      position: { x: rect.right - 10, y: rect.bottom + 4 }
+    });
+  };
+
+  const handleOpenChatContextMenu = (chat, e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenuState({
+      chat,
+      position: { x: e.clientX, y: e.clientY }
+    });
+  };
+
+  const handleChatMenuAction = (action, payload) => {
+    const targetChat = payload?.chat || payload;
+    if (!targetChat) return;
+
+    switch (action) {
+      case 'archive': {
+        const isArchived = store.toggleArchiveChat(targetChat.id);
+        showToastFeedback(isArchived ? `Archived "${targetChat.title}"` : `Unarchived "${targetChat.title}"`);
+        break;
+      }
+      case 'mute': {
+        const duration = payload.duration || '8 hours';
+        store.muteChat(targetChat.id, duration);
+        showToastFeedback(`Muted notifications (${duration}) for "${targetChat.title}"`);
+        break;
+      }
+      case 'unmute': {
+        store.muteChat(targetChat.id, false);
+        showToastFeedback(`Unmuted notifications for "${targetChat.title}"`);
+        break;
+      }
+      case 'pin': {
+        const isPinned = store.togglePinChat(targetChat.id);
+        showToastFeedback(isPinned ? `Pinned "${targetChat.title}" to top` : `Unpinned "${targetChat.title}"`);
+        break;
+      }
+      case 'unread': {
+        const isUnread = store.toggleUnreadChat(targetChat.id);
+        showToastFeedback(isUnread ? `Marked "${targetChat.title}" as unread` : `Marked "${targetChat.title}" as read`);
+        break;
+      }
+      case 'favourite': {
+        const isFav = store.toggleFavouriteChat(targetChat.id);
+        showToastFeedback(isFav ? `Added "${targetChat.title}" to favourites` : `Removed "${targetChat.title}" from favourites`);
+        break;
+      }
+      case 'close': {
+        showToastFeedback(`Closed chat "${targetChat.title}"`);
+        break;
+      }
+      case 'listTag': {
+        const tag = payload.tag;
+        store.toggleChatListTag(targetChat.id, tag);
+        showToastFeedback(`Updated label "${tag}" on "${targetChat.title}"`);
+        break;
+      }
+      case 'clear': {
+        const confirmClear = window.confirm(`Clear all messages in "${targetChat.title}"?`);
+        if (confirmClear) {
+          store.clearChat(targetChat.id);
+          showToastFeedback(`Cleared conversation history`);
+        }
+        break;
+      }
+      case 'block': {
+        const isBlocked = store.toggleBlockChat(targetChat.id);
+        showToastFeedback(isBlocked ? `Blocked "${targetChat.title}"` : `Unblocked "${targetChat.title}"`);
+        break;
+      }
+      case 'delete': {
+        const confirmDelete = window.confirm(`Permanently delete chat with "${targetChat.title}"?`);
+        if (confirmDelete) {
+          store.deleteChat(targetChat.id);
+          showToastFeedback(`Deleted "${targetChat.title}"`);
+          const remaining = Object.keys(chatsMap).filter((id) => id !== targetChat.id);
+          if (remaining.length > 0) {
+            setSelectedChat(remaining[0]);
+          }
+        }
+        break;
+      }
+      case 'exitGroup': {
+        const confirmExit = window.confirm(`Are you sure you want to exit squad "${targetChat.title}"?`);
+        if (confirmExit) {
+          store.exitGroup(targetChat.id);
+          showToastFeedback(`Left squad "${targetChat.title}"`);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  };
+
   const chatsList = Object.values(chatsMap);
-  const filteredChats = chatsList.filter((c) => {
-    if (activeTab === 'unread') return c.isWarning || c.id === 'accident-detection';
-    if (activeTab === 'groups') return c.type === 'group';
-    if (activeTab === 'direct') return c.type === 'direct';
-    return true;
-  });
+  const filteredChats = chatsList
+    .filter((c) => {
+      if (c.isArchived && activeTab !== 'archived') return false;
+      if (activeTab === 'unread') return c.isUnread || c.isWarning || c.id === 'accident-detection';
+      if (activeTab === 'favourites') return c.isFavourite;
+      if (activeTab === 'groups') return c.type === 'group';
+      if (activeTab === 'direct') return c.type === 'direct';
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return 0;
+    });
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
@@ -438,9 +577,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             />
           </div>
 
-          {/* Category Tabs */}
+          {/* Category Tabs (All, Unread, Favourites, Groups, Direct) */}
           <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar">
-            {['all', 'unread', 'groups', 'direct'].map((tab) => (
+            {['all', 'unread', 'favourites', 'groups', 'direct'].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -466,8 +605,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             return (
               <div
                 key={chat.id}
-                onClick={() => setSelectedChat(chat.id)}
-                className={`flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
+                onClick={() => {
+                  setSelectedChat(chat.id);
+                  if (chat.isUnread) {
+                    store.toggleUnreadChat(chat.id);
+                  }
+                }}
+                onContextMenu={(e) => handleOpenChatContextMenu(chat, e)}
+                className={`group relative flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
                   isSelected
                     ? 'bg-surface-container text-on-surface border-l-2 border-primary shadow-xs'
                     : 'hover:bg-surface-container-low text-on-surface'
@@ -496,9 +641,41 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     <span className="font-headline-sm text-label-md text-on-surface truncate font-medium">
                       {chat.title}
                     </span>
-                    <span className="font-code-sm text-code-sm text-on-surface-variant/70">{lastMsg?.time || 'Today'}</span>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <span className="font-code-sm text-code-sm text-on-surface-variant/70">{lastMsg?.time || 'Today'}</span>
+                      {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
+                      <button
+                        onClick={(e) => handleOpenChatMenu(chat, e)}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface"
+                        title="Chat options"
+                      >
+                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
+                      </button>
+                    </div>
                   </div>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {chat.isMuted && (
+                        <span className="material-symbols-outlined text-[14px] text-on-surface-variant/70" title={`Muted (${chat.isMuted})`}>
+                          notifications_off
+                        </span>
+                      )}
+                      {chat.isPinned && (
+                        <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned chat">
+                          push_pin
+                        </span>
+                      )}
+                      {chat.isFavourite && (
+                        <span className="material-symbols-outlined text-[14px] text-amber-500" title="Favourite chat">
+                          favorite
+                        </span>
+                      )}
+                      {chat.isUnread && (
+                        <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             );
@@ -577,6 +754,48 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
+            {/* Live Role & Persona Switcher (Squad groups only) */}
+            {currentChat.type === 'group' && (
+              <div className="hidden lg:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
+                <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
+                  Role:
+                </span>
+                {[
+                  { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
+                  { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
+                  { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
+                ].map((p) => {
+                  const isActive = currentUser.id === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => store.setActiveUserId(p.id)}
+                      className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
+                        isActive
+                          ? 'bg-primary text-on-primary shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
+                      }`}
+                      title={`Switch persona to ${p.label} (${p.badge})`}
+                    >
+                      <span>{p.badge}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
+            {currentChat.type === 'group' && isAdminOrOwner && (
+              <button
+                onClick={() => setShowGovernanceModal(true)}
+                className="h-9 px-3 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all glass-icon-btn text-primary hover:text-on-surface mr-1"
+                title="Squad Governance & Policy Controls"
+              >
+                <span className="material-symbols-outlined text-[18px]">policy</span>
+                <span className="hidden xl:inline text-xs font-semibold">Policies</span>
+              </button>
+            )}
+
             <button 
               className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               title="Search conversation"
@@ -1034,6 +1253,44 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
                   <p className="font-body-md text-body-md text-on-surface leading-relaxed">{msg.text}</p>
 
+                  {/* Message Reactions Pills */}
+                  {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                      {Object.entries(msg.reactions).map(([emoji, users]) => {
+                        const hasReacted = users.includes(currentUser.name);
+                        return (
+                          <button
+                            key={emoji}
+                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                            className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
+                              hasReacted
+                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold'
+                                : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
+                            }`}
+                            title={`Reacted by: ${users.join(', ')}`}
+                          >
+                            <span>{emoji}</span>
+                            <span className="text-[10px]">{users.length}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Hover Quick Reaction Toolbar */}
+                  <div className="absolute -top-3 right-3 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
+                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
+                      <button
+                        key={emoji}
+                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                        className="hover:scale-125 transition-transform p-1 text-xs"
+                        title={`React with ${emoji}`}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+
                   {msg.isSelf && (
                     <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
                       <span className="material-symbols-outlined text-[16px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
@@ -1075,57 +1332,74 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
         {/* ULTRA-CLEAN MESSAGE COMPOSER (Normal Chat Composer, Background Orchestration) */}
         <footer className="flex-shrink-0 bg-surface-container-lowest p-3 sm:p-space-sm border-t border-surface-container-high/60 z-20 min-w-0">
-          <form 
-            onSubmit={handleSendMessage} 
-            className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
-          >
-            {/* Attachment Button */}
-            <button 
-              type="button" 
-              className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-              title="Add attachment"
+          {currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner ? (
+            <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl text-xs font-medium">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-[18px] text-amber-700 dark:text-amber-300">campaign</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-body-sm text-on-surface">Broadcast / Announcement Mode Active</p>
+                  <p className="text-on-surface-variant text-[11px]">Only Squad Admins and the Squad Owner can send messages. Regular members can read and react with emojis.</p>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[10px] font-bold uppercase tracking-wider flex-shrink-0">
+                Read Only
+              </span>
+            </div>
+          ) : (
+            <form 
+              onSubmit={handleSendMessage} 
+              className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
             >
-              <span className="material-symbols-outlined text-[19px]">add</span>
-            </button>
+              {/* Attachment Button */}
+              <button 
+                type="button" 
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+                title="Add attachment"
+              >
+                <span className="material-symbols-outlined text-[19px]">add</span>
+              </button>
 
-            {/* Text Input */}
-            <textarea
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage();
-                }
-              }}
-              className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-              placeholder={`Message ${currentChat.title}...`}
-              rows={1}
-            />
+              {/* Text Input */}
+              <textarea
+                value={messageInput}
+                onChange={(e) => setMessageInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage();
+                  }
+                }}
+                className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
+                placeholder={`Message ${currentChat.title}...`}
+                rows={1}
+              />
 
-            {/* Voice Input */}
-            <button 
-              type="button" 
-              className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-              title="Voice note"
-            >
-              <span className="material-symbols-outlined text-[19px]">mic</span>
-            </button>
+              {/* Voice Input */}
+              <button 
+                type="button" 
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+                title="Voice note"
+              >
+                <span className="material-symbols-outlined text-[19px]">mic</span>
+              </button>
 
-            {/* Send Button */}
-            <button 
-              type="submit" 
-              disabled={!messageInput.trim()}
-              className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                messageInput.trim()
-                  ? 'glass-icon-btn-active cursor-pointer'
-                  : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
-              }`}
-              title="Send message (Enter)"
-            >
-              <span className="material-symbols-outlined text-[18px]">send</span>
-            </button>
-          </form>
+              {/* Send Button */}
+              <button 
+                type="submit" 
+                disabled={!messageInput.trim()}
+                className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                  messageInput.trim()
+                    ? 'glass-icon-btn-active cursor-pointer'
+                    : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
+                }`}
+                title="Send message (Enter)"
+              >
+                <span className="material-symbols-outlined text-[18px]">send</span>
+              </button>
+            </form>
+          )}
         </footer>
 
         {/* FLOATING PICTURE-IN-PICTURE FOR MINIMIZED VIDEO CALL */}
@@ -1259,8 +1533,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: ADD MEMBER TO GROUP */}
-      {addMemberModal && (
+      {/* MODAL: ADD MEMBER TO GROUP (Squad groups only) */}
+      {addMemberModal && currentChat.type === 'group' && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <form 
             onSubmit={handleAddMemberSubmit}
@@ -1440,6 +1714,32 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL: SQUAD GOVERNANCE & POLICIES (Squad groups only) */}
+      {showGovernanceModal && currentChat.type === 'group' && (
+        <SquadGovernanceModal
+          chat={currentChat}
+          onClose={() => setShowGovernanceModal(false)}
+        />
+      )}
+
+      {/* WHATSAPP-STYLE CHAT CONTEXT / DROPDOWN MENU */}
+      {contextMenuState && (
+        <ChatContextMenu
+          chat={contextMenuState.chat}
+          position={contextMenuState.position}
+          onClose={() => setContextMenuState(null)}
+          onAction={handleChatMenuAction}
+        />
+      )}
+
+      {/* TOAST NOTIFICATION FEEDBACK */}
+      {showToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181b] text-zinc-100 px-4 py-2.5 rounded-2xl shadow-2xl border border-zinc-700/80 text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <span className="material-symbols-outlined text-[17px] text-primary">check_circle</span>
+          <span>{toastMessage}</span>
         </div>
       )}
 
