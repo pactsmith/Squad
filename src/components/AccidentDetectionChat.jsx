@@ -1156,7 +1156,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
             // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
             if (msg.isAgent) {
-              const agentId = msg.agentId || (msg.sender === 'Backend Engineer' ? 'backend-eng' : msg.sender === 'QA Agent' ? 'qa-agent' : msg.sender === 'Product Manager' ? 'product-mgr' : msg.sender === 'Security Agent' ? 'security-agent' : msg.sender === 'Database Architect' ? 'database-arch' : msg.sender === 'Workspace Router' ? 'workspace-router' : 'backend-eng');
+              const agentId = msg.agentId || msg.sender || 'backend-eng';
               const identity = getAgentVisualIdentity(
                 agentId,
                 msg.agentType || (msg.isSpecialist ? 'temporary' : 'permanent')

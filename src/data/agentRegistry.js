@@ -2,6 +2,58 @@
 // Provides consistent visual identity, colors, roles, and metadata for background orchestration
 
 export const AGENT_PALETTES = {
+  'tech-lead': {
+    accentColor: '#3730A3', // Steel Blue
+    cardBorder: '#E7E5DC',
+    bgTint: '#ffffff',
+    avatarBg: '#EEF2FF',
+    avatarText: '#3730A3',
+    nameColor: '#312E81',
+    badgeBg: '#F4F2EC',
+    badgeText: '#3730A3',
+    badgeBorder: '#E0DED4',
+    dotColor: '#4338CA',
+    label: 'PERMANENT'
+  },
+  'security-sentinel': {
+    accentColor: '#9F1239', // Amber / Rose
+    cardBorder: '#E7E5DC',
+    bgTint: '#ffffff',
+    avatarBg: '#FFE4E6',
+    avatarText: '#9F1239',
+    nameColor: '#881337',
+    badgeBg: '#F4F2EC',
+    badgeText: '#9F1239',
+    badgeBorder: '#E0DED4',
+    dotColor: '#E11D48',
+    label: 'PERMANENT'
+  },
+  'sentinel': {
+    accentColor: '#9F1239', // Amber / Rose
+    cardBorder: '#E7E5DC',
+    bgTint: '#ffffff',
+    avatarBg: '#FFE4E6',
+    avatarText: '#9F1239',
+    nameColor: '#881337',
+    badgeBg: '#F4F2EC',
+    badgeText: '#9F1239',
+    badgeBorder: '#E0DED4',
+    dotColor: '#E11D48',
+    label: 'PERMANENT'
+  },
+  'data-architect': {
+    accentColor: '#115E59', // Muted Red / Teal
+    cardBorder: '#E7E5DC',
+    bgTint: '#ffffff',
+    avatarBg: '#CCFBF1',
+    avatarText: '#115E59',
+    nameColor: '#134E4A',
+    badgeBg: '#F4F2EC',
+    badgeText: '#115E59',
+    badgeBorder: '#E0DED4',
+    dotColor: '#0D9488',
+    label: 'SPECIALIST'
+  },
   'workspace-router': {
     accentColor: '#475569', // Slate 600
     cardBorder: '#E7E5DC',
@@ -26,7 +78,7 @@ export const AGENT_PALETTES = {
     badgeText: '#3730A3',
     badgeBorder: '#E0DED4',
     dotColor: '#4338CA',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'qa-agent': {
     accentColor: '#065F46', // Emerald 800
@@ -39,7 +91,7 @@ export const AGENT_PALETTES = {
     badgeText: '#065F46',
     badgeBorder: '#E0DED4',
     dotColor: '#059669',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'product-mgr': {
     accentColor: '#92400E', // Amber 800
@@ -52,7 +104,7 @@ export const AGENT_PALETTES = {
     badgeText: '#92400E',
     badgeBorder: '#E0DED4',
     dotColor: '#D97706',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'security-agent': {
     accentColor: '#9F1239', // Rose 800
@@ -65,7 +117,7 @@ export const AGENT_PALETTES = {
     badgeText: '#9F1239',
     badgeBorder: '#E0DED4',
     dotColor: '#E11D48',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'database-arch': {
     accentColor: '#115E59', // Teal 800
@@ -104,7 +156,7 @@ export const AGENT_PALETTES = {
     badgeText: '#075985',
     badgeBorder: '#E0DED4',
     dotColor: '#0284C7',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'content-strat': {
     accentColor: '#9A3412', // Orange 800
@@ -117,7 +169,7 @@ export const AGENT_PALETTES = {
     badgeText: '#9A3412',
     badgeBorder: '#E0DED4',
     dotColor: '#EA580C',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'market-analyst': {
     accentColor: '#854D0E', // Yellow-Amber 800
@@ -143,7 +195,7 @@ export const AGENT_PALETTES = {
     badgeText: '#155E75',
     badgeBorder: '#E0DED4',
     dotColor: '#0891B2',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'ux-designer': {
     accentColor: '#86198F', // Fuchsia 800
@@ -156,7 +208,7 @@ export const AGENT_PALETTES = {
     badgeText: '#86198F',
     badgeBorder: '#E0DED4',
     dotColor: '#C026D3',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'design-systems': {
     accentColor: '#1E40AF', // Blue 800
@@ -169,7 +221,7 @@ export const AGENT_PALETTES = {
     badgeText: '#1E40AF',
     badgeBorder: '#E0DED4',
     dotColor: '#2563EB',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'a11y-spec': {
     accentColor: '#3F6212', // Lime 800
@@ -195,7 +247,7 @@ export const AGENT_PALETTES = {
     badgeText: '#44403C',
     badgeBorder: '#E0DED4',
     dotColor: '#57534E',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'vuln-researcher': {
     accentColor: '#991B1B', // Red 800
@@ -221,7 +273,7 @@ export const AGENT_PALETTES = {
     badgeText: '#065F46',
     badgeBorder: '#E0DED4',
     dotColor: '#059669',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'devops-agent': {
     accentColor: '#3730A3',
@@ -234,7 +286,7 @@ export const AGENT_PALETTES = {
     badgeText: '#3730A3',
     badgeBorder: '#E0DED4',
     dotColor: '#4338CA',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   },
   'ux-researcher': {
     accentColor: '#86198F',
@@ -247,7 +299,7 @@ export const AGENT_PALETTES = {
     badgeText: '#86198F',
     badgeBorder: '#E0DED4',
     dotColor: '#C026D3',
-    label: 'SELECTED'
+    label: 'PERMANENT'
   }
 };
 
@@ -445,21 +497,52 @@ export const ALL_AGENTS = {
   }
 };
 
+export function normalizeAgentKey(idOrName) {
+  if (!idOrName) return 'backend-eng';
+  const clean = String(idOrName).toLowerCase().trim().replace(/\s+/g, '-');
+  const aliasMap = {
+    'tech-lead-agent': 'tech-lead',
+    'techlead': 'tech-lead',
+    'tech-lead': 'tech-lead',
+    'qa': 'qa-agent',
+    'qa-agent': 'qa-agent',
+    'qa-verification-agent': 'qa-agent',
+    'data-architect-agent': 'data-architect',
+    'data-architect': 'data-architect',
+    'database-arch': 'database-arch',
+    'database-architect': 'database-arch',
+    'security-agent': 'security-agent',
+    'security-sentinel': 'security-sentinel',
+    'system-sentinel': 'sentinel',
+    'sentinel': 'sentinel',
+    'workspace-router': 'workspace-router',
+    'router': 'workspace-router',
+    'backend-eng': 'backend-eng',
+    'backend-engineer': 'backend-eng'
+  };
+  return aliasMap[clean] || clean;
+}
+
 /**
  * Returns the stable visual identity / color palette for an agent.
  * Ensures consistent accent color across messages, agent cards, activity events, and drawers.
  */
 export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
-  if (AGENT_PALETTES[agentId]) {
+  const normalized = normalizeAgentKey(agentId);
+  const matchedKey = AGENT_PALETTES[normalized] ? normalized : (AGENT_PALETTES[agentId] ? agentId : null);
+
+  if (matchedKey) {
+    const palette = AGENT_PALETTES[matchedKey];
+    const agentMeta = ALL_AGENTS[matchedKey] || ALL_AGENTS[agentId];
     return {
-      ...AGENT_PALETTES[agentId],
-      icon: ALL_AGENTS[agentId]?.icon || 'smart_toy',
-      name: ALL_AGENTS[agentId]?.name || agentId
+      ...palette,
+      icon: agentMeta?.icon || (palette.label === 'ROUTER' ? 'hub' : palette.label === 'SPECIALIST' ? 'schema' : 'terminal'),
+      name: agentMeta?.name || agentId
     };
   }
 
   // Fallback defaults if an unknown ID is passed
-  if (fallbackType === 'router' || agentId === 'workspace-router') {
+  if (fallbackType === 'router' || normalized.includes('router') || agentId === 'workspace-router') {
     return {
       ...AGENT_PALETTES['workspace-router'],
       icon: 'hub',
@@ -467,7 +550,7 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
     };
   }
 
-  if (fallbackType === 'temporary') {
+  if (fallbackType === 'temporary' || fallbackType === 'specialist') {
     return {
       ...AGENT_PALETTES['database-arch'],
       label: 'SPECIALIST',
@@ -478,11 +561,12 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
 
   return {
     ...AGENT_PALETTES['backend-eng'],
-    label: 'SELECTED',
+    label: 'PERMANENT',
     icon: 'terminal',
     name: agentId
   };
 }
+
 
 /**
  * Helper to get agent metadata
