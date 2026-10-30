@@ -23,6 +23,11 @@ export default function RightContextualPanel({
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
   const [activeMemberMenuId, setActiveMemberMenuId] = useState(null);
 
+  // AI Activity Drawer Filters
+  const [activityTypeFilter, setActivityTypeFilter] = useState('all');
+  const [selectedAgentFilter, setSelectedAgentFilter] = useState('all');
+  const [activitySearchQuery, setActivitySearchQuery] = useState('');
+
   // Auto-switch to 'info' if direct chat is active
   useEffect(() => {
     if (chat.type === 'direct' && activeTab !== 'info') {
@@ -397,128 +402,356 @@ export default function RightContextualPanel({
         )}
 
         {/* TAB 2: AI ACTIVITY & ORCHESTRATION TIMELINE */}
-        {activeTab === 'activity' && (
-          <div className="p-space-md space-y-space-md flex-1">
-            {/* Orchestration Status Banner */}
-            <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  <span>Workspace Router</span>
-                </span>
-                <span className="font-code-sm text-[10px] text-primary bg-primary-container/10 px-2 py-0.5 rounded-full font-medium">
-                  Autonomous · Standby
-                </span>
-              </div>
-              <p className="text-body-sm text-on-surface-variant text-[11px] leading-relaxed">
-                Background orchestration layer. Evaluates user intent, coordinates permanent agents, and activates temporary specialists when needed.
-              </p>
-            </div>
+        {activeTab === 'activity' && (() => {
+          // Operational event counts for filter chips
+          const totalEventsCount = activities.length;
+          const routerEventsCount = activities.filter((a) => a.type === 'router_analyze').length;
+          const toolEventsCount = activities.filter((a) => a.type === 'tool_use' || !!a.toolName).length;
+          const invokeEventsCount = activities.filter((a) => a.type === 'invoke' || a.type === 'temporary_invoke').length;
+          const completeEventsCount = activities.filter((a) => a.type === 'task_complete' || a.type === 'session_end' || a.type === 'pool_update').length;
 
-            {/* Activity Timeline */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
-                  AI Activity Timeline
-                </h4>
-                <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
-                  Operational Log
-                </span>
-              </div>
+          // Unique agents extracted from activity history
+          const agentOptions = Array.from(
+            new Set(activities.map((a) => a.agentId).filter(Boolean))
+          ).map((agentId) => {
+            const def = ALL_AGENTS[agentId];
+            return {
+              id: agentId,
+              name: agentId === 'workspace-router' ? 'Workspace Router' : (def?.name || agentId)
+            };
+          });
 
-              {activities.length === 0 ? (
-                <div className="p-4 rounded-xl bg-surface-container-low text-center text-body-sm text-on-surface-variant text-[12px] italic">
-                  No orchestration activity recorded yet. Send a message to initiate background analysis.
+          // Filtered operational timeline
+          const filteredActivities = activities.filter((act) => {
+            if (activityTypeFilter === 'router' && act.type !== 'router_analyze') return false;
+            if (activityTypeFilter === 'tools' && !(act.type === 'tool_use' || act.toolName)) return false;
+            if (activityTypeFilter === 'invocations' && !(act.type === 'invoke' || act.type === 'temporary_invoke')) return false;
+            if (activityTypeFilter === 'completions' && !(act.type === 'task_complete' || act.type === 'session_end' || act.type === 'pool_update')) return false;
+
+            if (selectedAgentFilter !== 'all' && act.agentId !== selectedAgentFilter) return false;
+
+            if (activitySearchQuery.trim()) {
+              const q = activitySearchQuery.toLowerCase();
+              const matchSummary = (act.summary || '').toLowerCase().includes(q);
+              const matchTool = (act.toolName || '').toLowerCase().includes(q);
+              const matchAgent = (act.agentName || '').toLowerCase().includes(q);
+              const matchMode = (act.mode || '').toLowerCase().includes(q);
+              if (!matchSummary && !matchTool && !matchAgent && !matchMode) return false;
+            }
+
+            return true;
+          });
+
+          return (
+            <div className="p-space-md space-y-3.5 flex-1 overflow-y-auto">
+              {/* Orchestration Status Banner & Privacy Zero-Retention Enclave */}
+              <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-400 animate-pulse" />
+                    <span>Workspace Router</span>
+                  </span>
+                  <span className="font-code-sm text-[10px] text-primary bg-primary-container/10 px-2 py-0.5 rounded-full font-semibold border border-primary/20">
+                    Autonomous · Standby
+                  </span>
                 </div>
-              ) : (
-                <div className="space-y-2 relative before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-0.5 before:bg-surface-container">
-                  {activities.map((act) => {
-                    const identity = getAgentVisualIdentity(
-                      act.agentId,
-                      act.agentId === 'workspace-router' ? 'router' : 'permanent'
-                    );
 
-                    return (
-                      <div key={act.id} className="flex items-start gap-2.5 relative">
-                        <div
-                          className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 z-10 text-xs shadow-xs"
-                          style={{
-                            backgroundColor: identity.avatarBg,
-                            color: identity.avatarText
-                          }}
-                        >
-                          <span className="material-symbols-outlined text-[14px]">
-                            {act.type === 'router_analyze'
-                              ? 'alt_route'
-                              : act.type === 'tool_use'
-                              ? 'extension'
-                              : act.type === 'task_complete'
-                              ? 'task_alt'
-                              : act.type === 'session_end'
-                              ? 'check_circle'
-                              : identity.icon}
-                          </span>
-                        </div>
+                <p className="text-body-sm text-on-surface-variant text-[11px] leading-relaxed">
+                  Autonomous background intelligence. Monitors incoming messages, matches requirements to the permanent roster, and summons temporary specialists without exposing chain-of-thought to the main stream.
+                </p>
 
-                        <div className="min-w-0 flex-1 bg-surface-container-low p-2 rounded-lg border border-surface-container text-body-sm">
-                          <div className="flex items-center justify-between gap-1 mb-0.5">
-                            <span
-                              className="font-semibold text-[12px] truncate"
-                              style={{ color: identity.nameColor }}
-                            >
-                              {act.agentName || identity.name}
-                            </span>
-                            <span className="font-code-sm text-[10px] text-on-surface-variant/70 flex-shrink-0">
-                              {act.time}
+                {/* Operational Stats Grid */}
+                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-surface-container/60">
+                  <div className="bg-surface-container-lowest/80 p-2 rounded-xl border border-surface-container text-center">
+                    <div className="font-headline-sm text-[13px] font-bold text-on-surface">{totalEventsCount}</div>
+                    <div className="font-code-sm text-[9px] uppercase tracking-wider text-on-surface-variant">Traces</div>
+                  </div>
+                  <div className="bg-surface-container-lowest/80 p-2 rounded-xl border border-surface-container text-center">
+                    <div className="font-headline-sm text-[13px] font-bold text-primary">{routerEventsCount}</div>
+                    <div className="font-code-sm text-[9px] uppercase tracking-wider text-on-surface-variant">Decisions</div>
+                  </div>
+                  <div className="bg-surface-container-lowest/80 p-2 rounded-xl border border-surface-container text-center">
+                    <div className="font-headline-sm text-[13px] font-bold text-tertiary">{toolEventsCount}</div>
+                    <div className="font-code-sm text-[9px] uppercase tracking-wider text-on-surface-variant">MCP Calls</div>
+                  </div>
+                </div>
+
+                {/* Privacy Guarantee Enclave Tag */}
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface-container-lowest/90 border border-emerald-600/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-medium">
+                  <span className="material-symbols-outlined text-[14px] text-emerald-600 flex-shrink-0">verified_user</span>
+                  <span className="leading-tight">Zero-retention enclave: prompt tokens & internal reasoning traces purged post-execution.</span>
+                </div>
+              </div>
+
+              {/* Filter Controls Toolbar */}
+              <div className="space-y-2">
+                {/* Search Bar & Agent Dropdown */}
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant/60 text-[16px]">
+                      search
+                    </span>
+                    <input
+                      type="text"
+                      value={activitySearchQuery}
+                      onChange={(e) => setActivitySearchQuery(e.target.value)}
+                      placeholder="Search operational events, tools, modes..."
+                      className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-surface-container-low border border-surface-container text-body-sm text-[11px] placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary transition-all"
+                    />
+                    {activitySearchQuery && (
+                      <button
+                        onClick={() => setActivitySearchQuery('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface text-[14px]"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">cancel</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Agent Selector Dropdown */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[15px] text-on-surface-variant/70 flex-shrink-0">
+                      filter_list
+                    </span>
+                    <select
+                      value={selectedAgentFilter}
+                      onChange={(e) => setSelectedAgentFilter(e.target.value)}
+                      className="w-full px-2 py-1 rounded-lg bg-surface-container-low border border-surface-container font-code-sm text-[11px] text-on-surface focus:outline-none focus:ring-1 focus:ring-primary/40"
+                    >
+                      <option value="all">Filter by Agent: All Agents ({totalEventsCount})</option>
+                      {agentOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Horizontal Pill Filters */}
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+                  {[
+                    { id: 'all', label: 'All', count: totalEventsCount },
+                    { id: 'router', label: 'Router', count: routerEventsCount },
+                    { id: 'tools', label: 'MCP Tools', count: toolEventsCount },
+                    { id: 'invocations', label: 'Invocations', count: invokeEventsCount },
+                    { id: 'completions', label: 'Completions', count: completeEventsCount }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => setActivityTypeFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-lg font-code-sm text-[10px] whitespace-nowrap transition-all flex items-center gap-1 border ${
+                        activityTypeFilter === f.id
+                          ? 'bg-primary text-on-primary border-primary font-semibold shadow-xs'
+                          : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface border-surface-container hover:bg-surface-container'
+                      }`}
+                    >
+                      <span>{f.label}</span>
+                      <span
+                        className={`px-1 py-0.2 rounded-full text-[9px] ${
+                          activityTypeFilter === f.id
+                            ? 'bg-on-primary/20 text-on-primary'
+                            : 'bg-surface-container text-on-surface-variant'
+                        }`}
+                      >
+                        {f.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Activity Timeline List (Reverse-Chronological) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Operational Timeline</span>
+                    <span className="font-code-sm text-[10px] text-on-surface-variant font-normal">
+                      ({filteredActivities.length} {filteredActivities.length === 1 ? 'event' : 'events'})
+                    </span>
+                  </h4>
+                  {(activityTypeFilter !== 'all' || selectedAgentFilter !== 'all' || activitySearchQuery) && (
+                    <button
+                      onClick={() => {
+                        setActivityTypeFilter('all');
+                        setSelectedAgentFilter('all');
+                        setActivitySearchQuery('');
+                      }}
+                      className="text-primary hover:underline font-code-sm text-[10px] font-semibold"
+                    >
+                      Reset Filters
+                    </button>
+                  )}
+                </div>
+
+                {filteredActivities.length === 0 ? (
+                  <div className="p-6 rounded-2xl bg-surface-container-low border border-surface-container text-center space-y-2">
+                    <span className="material-symbols-outlined text-[28px] text-on-surface-variant/40">filter_alt_off</span>
+                    <p className="text-body-sm text-on-surface-variant text-[12px]">
+                      No operational events match your filter criteria.
+                    </p>
+                    <button
+                      onClick={() => {
+                        setActivityTypeFilter('all');
+                        setSelectedAgentFilter('all');
+                        setActivitySearchQuery('');
+                      }}
+                      className="px-3 py-1 rounded-xl bg-surface-container text-on-surface font-code-sm text-[11px] font-semibold hover:bg-surface-container-high transition-colors"
+                    >
+                      Clear Filters
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2 relative before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-0.5 before:bg-surface-container/70">
+                    {filteredActivities.map((act) => {
+                      const isRouter = act.agentId === 'workspace-router';
+                      const isSpecialist =
+                        act.type === 'temporary_invoke' ||
+                        act.type === 'session_end' ||
+                        (chat.temporaryAgents || []).some((t) => t.id === act.agentId);
+
+                      const identity = getAgentVisualIdentity(
+                        act.agentId,
+                        isRouter ? 'router' : isSpecialist ? 'temporary' : 'permanent'
+                      );
+
+                      return (
+                        <div key={act.id} className="flex items-start gap-2.5 relative group">
+                          {/* Geometric / Agent Icon Badge */}
+                          <div
+                            className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 z-10 text-xs shadow-xs transition-transform group-hover:scale-105"
+                            style={{
+                              backgroundColor: identity.avatarBg,
+                              color: identity.avatarText
+                            }}
+                            title={identity.name}
+                          >
+                            <span className="material-symbols-outlined text-[14px]">
+                              {act.type === 'router_analyze'
+                                ? 'alt_route'
+                                : act.type === 'tool_use'
+                                ? 'bolt'
+                                : act.type === 'task_complete'
+                                ? 'task_alt'
+                                : act.type === 'session_end'
+                                ? 'check_circle'
+                                : act.type === 'pool_update'
+                                ? 'manage_accounts'
+                                : act.type === 'temporary_invoke'
+                                ? 'hourglass_top'
+                                : identity.icon}
                             </span>
                           </div>
-                          <p className="text-on-surface text-[11px] leading-relaxed">
-                            {act.summary}
-                          </p>
-                          {act.toolName && (
-                            <span className="inline-flex items-center gap-1 font-code-sm text-[9px] text-secondary mt-1 bg-surface-container px-1.5 py-0.5 rounded">
-                              <span className="material-symbols-outlined text-[11px]">bolt</span>
-                              <span>{act.toolName}</span>
-                            </span>
-                          )}
+
+                          {/* Event Card with Left-Accent Border */}
+                          <div
+                            className="min-w-0 flex-1 bg-surface-container-low p-2.5 rounded-xl border border-surface-container text-body-sm shadow-xs transition-shadow hover:shadow-sm"
+                            style={{
+                              borderLeftWidth: '3px',
+                              borderLeftColor: identity.accentColor
+                            }}
+                          >
+                            {/* Event Header: Name, Pill, Time */}
+                            <div className="flex items-center justify-between gap-1.5 mb-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className="font-semibold text-[12px] truncate"
+                                  style={{ color: identity.nameColor }}
+                                >
+                                  {act.agentName || identity.name}
+                                </span>
+                                <span
+                                  className="font-code-sm text-[9px] font-bold px-1.5 py-0.2 rounded uppercase tracking-wider"
+                                  style={{
+                                    backgroundColor: identity.badgeBg,
+                                    color: identity.badgeText
+                                  }}
+                                >
+                                  {isRouter ? 'ROUTER' : isSpecialist ? 'SPECIALIST' : 'PERMANENT'}
+                                </span>
+                              </div>
+
+                              <span className="font-code-sm text-[10px] text-on-surface-variant/70 flex-shrink-0">
+                                {act.time || act.timestamp}
+                              </span>
+                            </div>
+
+                            {/* Metadata Tags Row: Latency, Mode, Tool */}
+                            <div className="flex flex-wrap items-center gap-1 mb-1.5">
+                              {act.latency && (
+                                <span className="inline-flex items-center gap-0.5 font-code-sm text-[9px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                                  <span className="material-symbols-outlined text-[10px]">bolt</span>
+                                  <span>{act.latency}</span>
+                                </span>
+                              )}
+
+                              {act.mode && (
+                                <span className="inline-flex items-center gap-0.5 font-code-sm text-[9px] font-medium text-slate-700 dark:text-slate-300 bg-slate-200/50 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-300/40">
+                                  <span>{act.mode}</span>
+                                </span>
+                              )}
+
+                              {act.toolName && (
+                                <span className="inline-flex items-center gap-1 font-code-sm text-[9px] font-semibold text-secondary bg-secondary-container/20 px-1.5 py-0.5 rounded border border-secondary/20">
+                                  <span className="material-symbols-outlined text-[11px]">extension</span>
+                                  <span>{act.toolName}</span>
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Summary / Operational Description */}
+                            <p className="text-on-surface text-[11px] leading-relaxed font-normal">
+                              {act.summary}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Connected MCP Tools Roster */}
+              <div className="pt-3 border-t border-surface-container space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+                    Connected Tools (MCP)
+                  </h4>
+                  <span className="font-code-sm text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                    <span>Active</span>
+                  </span>
+                </div>
+                <p className="font-body-sm text-[11px] text-on-surface-variant leading-normal">
+                  Autonomous runtime tools invoked by agents on-demand with scoped read-only access.
+                </p>
+
+                <div className="space-y-1.5">
+                  {connectedTools.map((tool) => (
+                    <div
+                      key={tool.id}
+                      className="p-2 rounded-xl bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-primary text-[17px]">
+                          {tool.icon}
+                        </span>
+                        <div>
+                          <span className="font-medium text-on-surface text-[12px] block leading-tight">{tool.name}</span>
+                          <span className="font-code-sm text-[10px] text-on-surface-variant">{tool.desc}</span>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Connected Tools Available to Agents */}
-            <div className="pt-2 border-t border-surface-container">
-              <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider mb-2">
-                Connected Tools (MCP)
-              </h4>
-              <p className="font-body-sm text-[11px] text-on-surface-variant mb-2">
-                Tools operate autonomously in the background when invoked by agents.
-              </p>
-              <div className="space-y-1.5">
-                {connectedTools.map((tool) => (
-                  <div
-                    key={tool.id}
-                    className="p-2 rounded-lg bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-primary text-[17px]">
-                        {tool.icon}
+                      <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold flex-shrink-0">
+                        Connected
                       </span>
-                      <span className="font-medium text-on-surface text-[12px]">{tool.name}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold">
-                      Connected
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
-
+          );
+        })()}
+        
         {/* TAB 3: AGENTS (AI TEAM / PERMANENT POOL / TEMPORARY SPECIALISTS) */}
         {activeTab === 'agents' && (
           <div className="p-space-md space-y-space-md flex-1 overflow-y-auto">

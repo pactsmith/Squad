@@ -55,13 +55,13 @@ const INITIAL_CHATS = {
       { id: 't-notion', name: 'Notion MCP', desc: 'Architecture specs & RFCs', status: 'Connected', icon: 'description' }
     ],
     activities: [
-      { id: 'act-1', time: '12:42 PM', agentId: 'workspace-router', agentName: 'Workspace Router', type: 'router_analyze', summary: 'Analyzed request: Telemetry ingest rate and TimescaleDB hypertable compression' },
-      { id: 'act-2', time: '12:42 PM', agentId: 'backend-eng', agentName: 'Backend Engineer', type: 'invoke', summary: 'Invoked by Router' },
-      { id: 'act-3', time: '12:43 PM', agentId: 'backend-eng', agentName: 'Backend Engineer', type: 'tool_use', summary: 'Used PostgreSQL MCP (hypertable_compression_explain)', toolName: 'PostgreSQL MCP' },
-      { id: 'act-4', time: '12:44 PM', agentId: 'backend-eng', agentName: 'Backend Engineer', type: 'task_complete', summary: 'Completed task: Confirmed 18,500 pkg/sec buffer batch limit' },
-      { id: 'act-5', time: '12:44 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'temporary_invoke', summary: 'Temporarily invoked: JSONB hypertable schema variability' },
-      { id: 'act-6', time: '12:45 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'tool_use', summary: 'Used PostgreSQL MCP (explain_analyze_partition_scan)', toolName: 'PostgreSQL MCP' },
-      { id: 'act-7', time: '12:46 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'task_complete', summary: 'Completed task: Formulated hybrid typed-column + JSONB strategy' }
+      { id: 'act-7', time: '12:46 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'task_complete', latency: '320ms', summary: 'Consensus verified: Formulated hybrid typed-column + JSONB partition strategy' },
+      { id: 'act-6', time: '12:45 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'tool_use', toolName: 'PostgreSQL MCP', latency: '240ms', summary: 'Executed PostgreSQL MCP (explain_analyze_partition_scan)' },
+      { id: 'act-5', time: '12:44 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'temporary_invoke', latency: '85ms', summary: 'Temporarily invoked by Router: TimescaleDB hypertable schema migration' },
+      { id: 'act-4', time: '12:44 PM', agentId: 'backend-eng', agentName: 'Backend Engineer', type: 'task_complete', latency: '290ms', summary: 'Confirmed 18,500 pkg/sec buffer batch limit without thread starvation' },
+      { id: 'act-3', time: '12:43 PM', agentId: 'backend-eng', agentName: 'Backend Engineer', type: 'tool_use', toolName: 'PostgreSQL MCP', latency: '210ms', summary: 'Executed PostgreSQL MCP (hypertable_compression_explain)' },
+      { id: 'act-2', time: '12:42 PM', agentId: 'backend-eng', agentName: 'Backend Engineer', type: 'invoke', latency: '40ms', summary: 'Invoked permanent agent for throughput & buffer capacity review' },
+      { id: 'act-1', time: '12:42 PM', agentId: 'workspace-router', agentName: 'Workspace Router', type: 'router_analyze', mode: 'MODE_SINGLE_AGENT', latency: '75ms', summary: 'Router evaluated (MODE_SINGLE_AGENT): Telemetry ingest rate and TimescaleDB hypertable compression' }
     ],
     messages: [
       {
@@ -817,20 +817,42 @@ export const chatStore = {
     emitChange();
   },
 
-  // Add an orchestration activity event to the AI Activity log
-  addActivity(chatId, activity) {
-    if (!storeChats[chatId]) return;
+  // Record an operational activity event in the AI Activity audit pipeline
+  recordActivityEvent(chatId, event) {
+    if (!storeChats[chatId]) return null;
+    const timestamp = event.timestamp || event.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const agentDef = ALL_AGENTS[event.agentId] || null;
+    const agentName = event.agentName || (event.agentId === 'workspace-router' ? 'Workspace Router' : (agentDef?.name || event.agentId));
+
     const newAct = {
-      id: activity.id || `act-${Date.now()}`,
-      time: activity.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      ...activity
+      id: event.id || `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      type: event.type || 'operational_event', // 'router_analyze' | 'invoke' | 'tool_use' | 'temporary_invoke' | 'session_end' | 'task_complete' | 'pool_update' | 'approval_granted'
+      agentId: event.agentId || 'workspace-router',
+      agentName,
+      summary: event.summary || 'Operational event executed',
+      toolName: event.toolName || null,
+      latency: event.latency || null, // e.g. '180ms', '240ms'
+      mode: event.mode || null, // e.g. 'MODE_MULTI_AGENT', 'MODE_FALLBACK_SPECIALIST'
+      status: event.status || 'success', // 'success' | 'running' | 'completed' | 'info'
+      timestamp,
+      time: timestamp,
+      createdAt: Date.now(),
+      metadata: event.metadata || null
     };
+
+    // Prepend so that the AI Activity drawer displays reverse-chronological order (newest first)
     storeChats[chatId] = {
       ...storeChats[chatId],
-      activities: [...(storeChats[chatId].activities || []), newAct]
+      activities: [newAct, ...(storeChats[chatId].activities || [])]
     };
+
     emitChange();
     return newAct;
+  },
+
+  // Backward compatibility alias for addActivity
+  addActivity(chatId, activity) {
+    return this.recordActivityEvent(chatId, activity);
   },
 
   // Update the permanent agent pool for a group/workspace with RBAC guard
@@ -1043,11 +1065,13 @@ export const chatStore = {
     }
 
     // 3. AI Activity record (Router audit trail without leaking private chain-of-thought)
-    this.addActivity(chatId, {
+    this.recordActivityEvent(chatId, {
       time: timeStr,
       agentId: 'workspace-router',
       agentName: 'Workspace Router',
       type: 'router_analyze',
+      mode: decision.mode,
+      latency: `${Math.floor(Math.random() * 25 + 50)}ms`,
       summary: `Router evaluated (${decision.mode}): ${decision.intent}`
     });
 
@@ -1076,11 +1100,12 @@ export const chatStore = {
           text: decision.directReplyText || 'Workspace Router standing by.'
         });
 
-        this.addActivity(chatId, {
+        this.recordActivityEvent(chatId, {
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           agentId: 'workspace-router',
           agentName: 'Workspace Router',
           type: 'task_complete',
+          latency: '95ms',
           summary: 'Direct response provided for workspace query'
         });
 
@@ -1106,44 +1131,48 @@ export const chatStore = {
       });
 
       // Step 1: Primary agent analysis
-      this.addActivity(chatId, {
+      this.recordActivityEvent(chatId, {
         time: timeStr,
         agentId: primaryDef.id,
         agentName: primaryDef.name,
         type: 'invoke',
+        latency: '42ms',
         summary: 'Step 1: Invoked for throughput & pipeline capacity review'
       });
 
       setTimeout(() => {
         const step2Time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-        this.addActivity(chatId, {
+        this.recordActivityEvent(chatId, {
           time: step2Time,
           agentId: primaryDef.id,
           agentName: primaryDef.name,
           type: 'tool_use',
-          summary: 'Used PostgreSQL MCP (explain_analyze_buffer_pool)',
+          latency: '240ms',
+          summary: 'Executed PostgreSQL MCP (explain_analyze_buffer_pool)',
           toolName: 'PostgreSQL MCP'
         });
 
         // Step 2: Handoff to secondary agent
-        this.addActivity(chatId, {
+        this.recordActivityEvent(chatId, {
           time: step2Time,
           agentId: secondaryDef.id,
           agentName: secondaryDef.name,
           type: 'invoke',
+          latency: '55ms',
           summary: `Step 2: Internal handoff to ${secondaryDef.name} for failure mode simulation`
         });
 
         setTimeout(() => {
           const finalTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-          this.addActivity(chatId, {
+          this.recordActivityEvent(chatId, {
             time: finalTime,
             agentId: secondaryDef.id,
             agentName: secondaryDef.name,
             type: 'tool_use',
-            summary: 'Used Test Runner MCP (simulate_packet_dropouts)',
+            latency: '185ms',
+            summary: 'Executed Test Runner MCP (simulate_packet_dropouts)',
             toolName: 'Test Runner MCP'
           });
 
@@ -1165,11 +1194,12 @@ export const chatStore = {
             toolUsed: 'Multi-Agent Consensus (PostgreSQL MCP + Test Runner MCP)'
           });
 
-          this.addActivity(chatId, {
+          this.recordActivityEvent(chatId, {
             time: finalTime,
             agentId: 'workspace-router',
             agentName: 'Workspace Router',
             type: 'task_complete',
+            latency: '480ms',
             summary: 'Multi-agent workflow completed: consolidated output delivered to chat'
           });
 
@@ -1216,11 +1246,12 @@ export const chatStore = {
         eventColor: getAgentVisualIdentity(specialistDef.id).accentColor
       });
 
-      this.addActivity(chatId, {
+      this.recordActivityEvent(chatId, {
         time: timeStr,
         agentId: specialistDef.id,
         agentName: specialistDef.name,
         type: 'temporary_invoke',
+        latency: '85ms',
         summary: `Temporarily invoked by Router: ${decision.intent}`
       });
 
@@ -1228,12 +1259,13 @@ export const chatStore = {
         const completedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const toolName = specialistDef.supportedTools?.[0] || 'PostgreSQL MCP';
 
-        this.addActivity(chatId, {
+        this.recordActivityEvent(chatId, {
           time: completedTime,
           agentId: specialistDef.id,
           agentName: specialistDef.name,
           type: 'tool_use',
-          summary: `Used ${toolName}`,
+          latency: '215ms',
+          summary: `Executed ${toolName}`,
           toolName
         });
 
@@ -1263,11 +1295,12 @@ export const chatStore = {
           toolUsed: toolName
         });
 
-        this.addActivity(chatId, {
+        this.recordActivityEvent(chatId, {
           time: completedTime,
           agentId: specialistDef.id,
           agentName: specialistDef.name,
           type: 'task_complete',
+          latency: '310ms',
           summary: 'Completed task: Returned specialist recommendations'
         });
 
@@ -1284,12 +1317,13 @@ export const chatStore = {
             eventColor: '#059669'
           });
 
-          this.addActivity(chatId, {
+          this.recordActivityEvent(chatId, {
             time: endTime,
             agentId: specialistDef.id,
             agentName: specialistDef.name,
             type: 'session_end',
-            summary: 'Temporary session ended'
+            latency: '20ms',
+            summary: 'Temporary specialist session automatically terminated'
           });
 
           this.removeTemporarySpecialist(chatId, specialistDef.id);
@@ -1313,24 +1347,26 @@ export const chatStore = {
       icon: agentDef.icon || 'terminal'
     });
 
-    this.addActivity(chatId, {
+    this.recordActivityEvent(chatId, {
       time: timeStr,
       agentId: agentDef.id,
       agentName: agentDef.name,
       type: 'invoke',
-      summary: `Invoked by Router: ${decision.intent}`
+      latency: '45ms',
+      summary: `Invoked permanent agent for ${decision.intent}`
     });
 
     setTimeout(() => {
       const completedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const toolName = agentDef.supportedTools?.[0] || 'Workspace MCP';
 
-      this.addActivity(chatId, {
+      this.recordActivityEvent(chatId, {
         time: completedTime,
         agentId: agentDef.id,
         agentName: agentDef.name,
         type: 'tool_use',
-        summary: `Used ${toolName}`,
+        latency: '255ms',
+        summary: `Executed ${toolName}`,
         toolName
       });
 
@@ -1362,11 +1398,12 @@ export const chatStore = {
         toolUsed: toolName
       });
 
-      this.addActivity(chatId, {
+      this.recordActivityEvent(chatId, {
         time: completedTime,
         agentId: agentDef.id,
         agentName: agentDef.name,
         type: 'task_complete',
+        latency: '290ms',
         summary: 'Completed task: Returned evaluation results'
       });
 
