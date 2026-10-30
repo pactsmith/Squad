@@ -563,7 +563,7 @@ export default function RightContextualPanel({
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
-                    Selected Workspace Agents
+                    Permanent Agent Pool
                   </h4>
                   <p className="font-body-sm text-[11px] text-on-surface-variant">
                     Selected · Available to Router
@@ -622,7 +622,7 @@ export default function RightContextualPanel({
                             className="w-1.5 h-1.5 rounded-full"
                             style={{ backgroundColor: identity.dotColor }}
                           />
-                          SELECTED
+                          PERMANENT
                         </span>
                         <span className="font-code-sm text-[10px] text-on-surface-variant">
                           ● Available
@@ -638,8 +638,8 @@ export default function RightContextualPanel({
                 onClick={onOpenManagePool}
                 className="w-full mt-2 py-2 px-3 rounded-xl glass-icon-btn text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               >
-                <span className="material-symbols-outlined text-[17px]">settings</span>
-                <span>Manage Agent Pool →</span>
+                <span className="material-symbols-outlined text-[17px]">{isAdminOrOwner ? 'settings' : 'visibility'}</span>
+                <span>{isAdminOrOwner ? 'Manage AI Team →' : 'View AI Team Roster →'}</span>
               </button>
             </div>
 

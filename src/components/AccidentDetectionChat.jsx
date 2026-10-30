@@ -1439,7 +1439,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           chat={currentChat}
           onClose={() => setShowManagePoolModal(false)}
           onSave={(newAgentIds) => {
-            store.updatePermanentPool(selectedChat, newAgentIds);
+            store.updatePermanentPool(selectedChat, newAgentIds, currentUser.id);
           }}
         />
       )}

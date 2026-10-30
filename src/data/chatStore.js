@@ -833,21 +833,163 @@ export const chatStore = {
     return newAct;
   },
 
-  // Update the permanent agent pool for a group/workspace
-  updatePermanentPool(chatId, newAgentIds) {
-    if (!storeChats[chatId]) return;
+  // Update the permanent agent pool for a group/workspace with RBAC guard
+  updatePermanentPool(chatId, newAgentIds, userId = activeUserId) {
+    if (!storeChats[chatId]) return false;
+    const role = this.getUserRole(chatId, userId);
+    if (role !== 'owner' && role !== 'admin') {
+      console.warn('RBAC Guard: Only Squad Admins and the Squad Owner can configure the permanent agent pool.');
+      return false;
+    }
+
+    const prevPool = storeChats[chatId].permanentAgentIds || [];
     storeChats[chatId] = {
       ...storeChats[chatId],
       permanentAgentIds: newAgentIds
     };
+
+    // Log operational event to AI Activity drawer
+    this.addActivity(chatId, {
+      agentId: 'workspace-router',
+      agentName: 'Workspace Router',
+      type: 'pool_update',
+      summary: `Permanent pool updated by ${userId}: ${newAgentIds.length} agents configured (was ${prevPool.length})`
+    });
+
     emitChange();
+    return true;
   },
 
-  // Add a temporary specialist to the chat
+  // Add a single agent to the permanent agent pool (RBAC guarded)
+  addPermanentAgent(chatId, agentId, userId = activeUserId) {
+    if (!storeChats[chatId]) return false;
+    const role = this.getUserRole(chatId, userId);
+    if (role !== 'owner' && role !== 'admin') {
+      console.warn('RBAC Guard: Only Squad Admins and the Squad Owner can add permanent agents.');
+      return false;
+    }
+
+    const currentPool = storeChats[chatId].permanentAgentIds || [];
+    if (currentPool.includes(agentId)) return true;
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      permanentAgentIds: [...currentPool, agentId]
+    };
+
+    const agentDef = ALL_AGENTS[agentId] || { name: agentId };
+    this.addActivity(chatId, {
+      agentId: 'workspace-router',
+      agentName: 'Workspace Router',
+      type: 'agent_added',
+      summary: `Added ${agentDef.name} to permanent workspace roster`
+    });
+
+    emitChange();
+    return true;
+  },
+
+  // Remove an agent from the permanent agent pool (RBAC guarded)
+  removePermanentAgent(chatId, agentId, userId = activeUserId) {
+    if (!storeChats[chatId]) return false;
+    const role = this.getUserRole(chatId, userId);
+    if (role !== 'owner' && role !== 'admin') {
+      console.warn('RBAC Guard: Only Squad Admins and the Squad Owner can remove permanent agents.');
+      return false;
+    }
+
+    const currentPool = storeChats[chatId].permanentAgentIds || [];
+    if (!currentPool.includes(agentId)) return true;
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      permanentAgentIds: currentPool.filter((id) => id !== agentId)
+    };
+
+    const agentDef = ALL_AGENTS[agentId] || { name: agentId };
+    this.addActivity(chatId, {
+      agentId: 'workspace-router',
+      agentName: 'Workspace Router',
+      type: 'agent_removed',
+      summary: `Removed ${agentDef.name} from permanent workspace roster`
+    });
+
+    emitChange();
+    return true;
+  },
+
+  // Summon an on-demand temporary specialist
+  summonTemporarySpecialist(chatId, specialistId, task = 'Ad-hoc requirement consultation', userId = activeUserId) {
+    if (!storeChats[chatId]) return false;
+    const specialistDef = ALL_AGENTS[specialistId] || { id: specialistId, name: specialistId, role: 'Specialist' };
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    this.addTemporarySpecialist(chatId, {
+      id: specialistDef.id,
+      name: specialistDef.name,
+      role: specialistDef.role,
+      status: 'Working',
+      invokedBy: userId === 'workspace-router' ? 'Router' : `Admin (${userId})`,
+      task,
+      sessionStarted: timeStr
+    });
+
+    // Compact transient inline system event in chat
+    this.addMessage(chatId, {
+      type: 'inline-event',
+      icon: '✦',
+      text: `Router invoked ${specialistDef.name}`,
+      badge: 'Temporary Specialist · Working',
+      eventColor: getAgentVisualIdentity(specialistDef.id).accentColor
+    });
+
+    this.addActivity(chatId, {
+      time: timeStr,
+      agentId: specialistDef.id,
+      agentName: specialistDef.name,
+      type: 'temporary_invoke',
+      summary: `Temporarily invoked: ${task}`
+    });
+
+    emitChange();
+    return true;
+  },
+
+  // Dismiss a temporary specialist session
+  dismissSpecialist(chatId, specialistId, userId = activeUserId) {
+    if (!storeChats[chatId]) return false;
+    const current = storeChats[chatId].temporaryAgents || [];
+    const specialist = current.find((a) => a.id === specialistId);
+    const specialistName = specialist?.name || specialistId;
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    this.removeTemporarySpecialist(chatId, specialistId);
+
+    // Compact transient inline event in chat
+    this.addMessage(chatId, {
+      type: 'inline-event',
+      icon: '✓',
+      text: `${specialistName} session ended`,
+      badge: 'Temporary Session Ended',
+      eventColor: '#059669'
+    });
+
+    this.addActivity(chatId, {
+      time: timeStr,
+      agentId: specialistId,
+      agentName: specialistName,
+      type: 'session_end',
+      summary: `Temporary session terminated by ${userId}`
+    });
+
+    emitChange();
+    return true;
+  },
+
+  // Low-level helper: Add a temporary specialist to the chat store
   addTemporarySpecialist(chatId, specialist) {
     if (!storeChats[chatId]) return;
     const current = storeChats[chatId].temporaryAgents || [];
-    // If already exists, update
     const existingIndex = current.findIndex((a) => a.id === specialist.id);
     let updated;
     if (existingIndex >= 0) {
@@ -863,7 +1005,7 @@ export const chatStore = {
     emitChange();
   },
 
-  // Complete and remove temporary specialist from active list
+  // Low-level helper: Complete and remove temporary specialist from active list
   removeTemporarySpecialist(chatId, specialistId) {
     if (!storeChats[chatId]) return;
     storeChats[chatId] = {
