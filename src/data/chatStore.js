@@ -1,7 +1,8 @@
 // Shared Chat & Calls Data Store for Synapse Squad Workspace
 // Features background multi-agent orchestration, permanent agent pools, and temporary specialists
 import { useState, useEffect } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
+import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry.js';
+import { evaluateMessageIntent, ROUTING_MODES } from './routerEngine.js';
 
 // Initial Multi-Workspace Mock Data
 const INITIAL_CHATS = {
@@ -602,6 +603,7 @@ function hydrateChat(chat) {
 
 let activeUserId = 'h-sachin';
 let storeChats = { ...INITIAL_CHATS };
+let storeOrchestrationStatus = {};
 let listeners = new Set();
 
 function emitChange() {
@@ -611,6 +613,34 @@ function emitChange() {
 }
 
 export const chatStore = {
+  getOrchestrationStatus(chatId) {
+    return storeOrchestrationStatus[chatId] || {
+      isWorking: false,
+      mode: null,
+      agentName: null,
+      statusText: null,
+      icon: null
+    };
+  },
+
+  setOrchestrationStatus(chatId, status) {
+    storeOrchestrationStatus[chatId] = {
+      ...(storeOrchestrationStatus[chatId] || {}),
+      ...status
+    };
+    emitChange();
+  },
+
+  clearOrchestrationStatus(chatId) {
+    storeOrchestrationStatus[chatId] = {
+      isWorking: false,
+      mode: null,
+      agentName: null,
+      statusText: null,
+      icon: null
+    };
+    emitChange();
+  },
   getChats() {
     const result = {};
     for (const [id, chat] of Object.entries(storeChats)) {
@@ -843,93 +873,219 @@ export const chatStore = {
     emitChange();
   },
 
-  // Trigger background orchestration simulation when a user sends a normal message
+  // Trigger background orchestration driven by the central Workspace Router Engine
   triggerBackgroundOrchestration(chatId, userText) {
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct') return;
 
     const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const lower = userText.toLowerCase();
+    const availableSpecialistIds = ['database-arch', 'performance-analyst', 'market-analyst', 'a11y-spec', 'vuln-researcher'];
 
-    // 1. Router starts analysis
+    // 1. Evaluate intent through the Central Conversational Intelligence & Router Engine
+    const decision = evaluateMessageIntent(
+      userText,
+      chat,
+      chat.permanentAgentIds || [],
+      availableSpecialistIds
+    );
+
+    // 2. Set initial transient indicator
+    if (decision.mode !== ROUTING_MODES.SILENT) {
+      this.setOrchestrationStatus(chatId, {
+        isWorking: true,
+        mode: decision.mode,
+        agentName: 'Workspace Router',
+        statusText: decision.statusText || 'Workspace Router is evaluating intent...',
+        icon: 'hub'
+      });
+    }
+
+    // 3. AI Activity record (Router audit trail without leaking private chain-of-thought)
     this.addActivity(chatId, {
       time: timeStr,
       agentId: 'workspace-router',
       agentName: 'Workspace Router',
       type: 'router_analyze',
-      summary: `Analyzed requirement: "${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}"`
+      summary: `Router evaluated (${decision.mode}): ${decision.intent}`
     });
 
-    // 2. Determine domain and choose agent from permanent pool or temporary specialist
-    let targetAgentId = 'backend-eng';
-    let needsSpecialist = false;
-    let specialistId = null;
-
-    if (lower.includes('database') || lower.includes('postgres') || lower.includes('migration') || lower.includes('timescale') || lower.includes('hypertable') || lower.includes('index') || lower.includes('schema')) {
-      needsSpecialist = true;
-      specialistId = 'database-arch';
-    } else if (lower.includes('latency') || lower.includes('benchmark') || lower.includes('performance') || lower.includes('profil') || lower.includes('flamegraph') || lower.includes('speed')) {
-      needsSpecialist = true;
-      specialistId = 'performance-analyst';
-    } else if (lower.includes('competitor') || lower.includes('market') || lower.includes('pricing') || lower.includes('datadog') || lower.includes('dynatrace')) {
-      needsSpecialist = true;
-      specialistId = 'market-analyst';
-    } else if (lower.includes('vulnerability') || lower.includes('cve') || lower.includes('exploit') || lower.includes('openssl')) {
-      needsSpecialist = true;
-      specialistId = 'vuln-researcher';
-    } else if (lower.includes('accessibility') || lower.includes('a11y') || lower.includes('screen reader') || lower.includes('aria') || lower.includes('contrast')) {
-      needsSpecialist = true;
-      specialistId = 'a11y-spec';
-    } else if (lower.includes('test') || lower.includes('qa') || lower.includes('verify') || lower.includes('edge case')) {
-      targetAgentId = 'qa-agent';
-    } else if (lower.includes('product') || lower.includes('scope') || lower.includes('user') || lower.includes('feature')) {
-      targetAgentId = 'product-mgr';
-    } else if (lower.includes('security') || lower.includes('auth') || lower.includes('kms') || lower.includes('vault') || lower.includes('token')) {
-      targetAgentId = 'security-agent';
-    } else if (lower.includes('design') || lower.includes('ui') || lower.includes('ux') || lower.includes('component')) {
-      targetAgentId = 'ux-designer';
-    } else {
-      // Pick first permanent agent or backend-eng
-      targetAgentId = chat.permanentAgentIds?.[0] || 'backend-eng';
+    // -----------------------------------------------------------------
+    // MODE 1: SILENT (No intervention for human banter/acknowledgments)
+    // -----------------------------------------------------------------
+    if (decision.mode === ROUTING_MODES.SILENT) {
+      setTimeout(() => {
+        this.clearOrchestrationStatus(chatId);
+      }, 350);
+      return;
     }
 
-    if (needsSpecialist && specialistId) {
-      const specialistDef = ALL_AGENTS[specialistId];
-      // 1. Temporarily invoke specialist
+    // -----------------------------------------------------------------
+    // MODE 2: DIRECT_ROUTER (Lightweight squad meta-queries)
+    // -----------------------------------------------------------------
+    if (decision.mode === ROUTING_MODES.DIRECT_ROUTER) {
+      setTimeout(() => {
+        this.addMessage(chatId, {
+          type: 'message',
+          sender: 'Workspace Router',
+          agentId: 'workspace-router',
+          agentType: 'router',
+          role: 'Conversational Intelligence',
+          isAgent: true,
+          text: decision.directReplyText || 'Workspace Router standing by.'
+        });
+
+        this.addActivity(chatId, {
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          agentId: 'workspace-router',
+          agentName: 'Workspace Router',
+          type: 'task_complete',
+          summary: 'Direct response provided for workspace query'
+        });
+
+        this.clearOrchestrationStatus(chatId);
+      }, 700);
+      return;
+    }
+
+    // -----------------------------------------------------------------
+    // MODE 3: MULTI_AGENT (Coordinated background multi-agent execution)
+    // -----------------------------------------------------------------
+    if (decision.mode === ROUTING_MODES.MULTI_AGENT) {
+      const primaryDef = ALL_AGENTS[decision.primaryAgentId] || ALL_AGENTS['backend-eng'];
+      const secondaryDef = ALL_AGENTS[decision.secondaryAgentId] || ALL_AGENTS['qa-agent'];
+
+      // Update transient indicator
+      this.setOrchestrationStatus(chatId, {
+        isWorking: true,
+        mode: decision.mode,
+        agentName: `${primaryDef.name} & ${secondaryDef.name}`,
+        statusText: `${primaryDef.name} & ${secondaryDef.name} are collaborating in background...`,
+        icon: 'hub'
+      });
+
+      // Step 1: Primary agent analysis
+      this.addActivity(chatId, {
+        time: timeStr,
+        agentId: primaryDef.id,
+        agentName: primaryDef.name,
+        type: 'invoke',
+        summary: 'Step 1: Invoked for throughput & pipeline capacity review'
+      });
+
+      setTimeout(() => {
+        const step2Time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        this.addActivity(chatId, {
+          time: step2Time,
+          agentId: primaryDef.id,
+          agentName: primaryDef.name,
+          type: 'tool_use',
+          summary: 'Used PostgreSQL MCP (explain_analyze_buffer_pool)',
+          toolName: 'PostgreSQL MCP'
+        });
+
+        // Step 2: Handoff to secondary agent
+        this.addActivity(chatId, {
+          time: step2Time,
+          agentId: secondaryDef.id,
+          agentName: secondaryDef.name,
+          type: 'invoke',
+          summary: `Step 2: Internal handoff to ${secondaryDef.name} for failure mode simulation`
+        });
+
+        setTimeout(() => {
+          const finalTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+          this.addActivity(chatId, {
+            time: finalTime,
+            agentId: secondaryDef.id,
+            agentName: secondaryDef.name,
+            type: 'tool_use',
+            summary: 'Used Test Runner MCP (simulate_packet_dropouts)',
+            toolName: 'Test Runner MCP'
+          });
+
+          // Single cohesive final response delivered to the chat
+          const consolidatedText = `**Unified Multi-Agent Assessment**\n\n` +
+            `**1. Telemetry Ingest Pipeline (${primaryDef.name}):**\n` +
+            `Evaluated worker concurrency and buffer capacity. The batch ingestion workers sustain up to 18,500 pkg/sec under 50ms batching without buffer degradation.\n\n` +
+            `**2. Verification & Edge Cases (${secondaryDef.name}):**\n` +
+            `Simulated sudden vehicle disconnection during rapid deceleration and corrupt CAN bus sensor payloads. Ingest remains resilient provided the strict fallback envelope is maintained.`;
+
+          this.addMessage(chatId, {
+            type: 'message',
+            sender: primaryDef.name,
+            agentId: primaryDef.id,
+            agentType: 'permanent',
+            role: `${primaryDef.role} · Coordinated with ${secondaryDef.name}`,
+            isAgent: true,
+            text: consolidatedText,
+            toolUsed: 'Multi-Agent Consensus (PostgreSQL MCP + Test Runner MCP)'
+          });
+
+          this.addActivity(chatId, {
+            time: finalTime,
+            agentId: 'workspace-router',
+            agentName: 'Workspace Router',
+            type: 'task_complete',
+            summary: 'Multi-agent workflow completed: consolidated output delivered to chat'
+          });
+
+          this.clearOrchestrationStatus(chatId);
+        }, 1200);
+
+      }, 1000);
+
+      return;
+    }
+
+    // -----------------------------------------------------------------
+    // MODE 4: FALLBACK_SPECIALIST (On-demand temporary specialist)
+    // -----------------------------------------------------------------
+    if (decision.mode === ROUTING_MODES.FALLBACK_SPECIALIST) {
+      const specialistDef = ALL_AGENTS[decision.specialistId] || ALL_AGENTS['database-arch'];
+
+      // Add temporary specialist to workspace
       this.addTemporarySpecialist(chatId, {
         id: specialistDef.id,
         name: specialistDef.name,
         role: specialistDef.role,
         status: 'Working',
         invokedBy: 'Router',
-        task: `Ad-hoc requirement: ${userText.slice(0, 30)}...`,
+        task: decision.intent,
         sessionStarted: timeStr
       });
 
-      // 2. Post compact inline system event
+      // Transient indicator for specialist
+      this.setOrchestrationStatus(chatId, {
+        isWorking: true,
+        mode: decision.mode,
+        agentName: specialistDef.name,
+        statusText: `${specialistDef.name} (Temporary Specialist) is analyzing on-demand...`,
+        icon: specialistDef.icon
+      });
+
+      // Post compact inline system event
       this.addMessage(chatId, {
         type: 'inline-event',
         icon: '✦',
         text: `Router invoked ${specialistDef.name}`,
-        badge: 'Temporary specialist · Working',
+        badge: 'Temporary Specialist · Working',
         eventColor: getAgentVisualIdentity(specialistDef.id).accentColor
       });
 
-      // 3. AI Activity record
       this.addActivity(chatId, {
         time: timeStr,
         agentId: specialistDef.id,
         agentName: specialistDef.name,
         type: 'temporary_invoke',
-        summary: `Temporarily invoked by Router for ${specialistDef.role}`
+        summary: `Temporarily invoked by Router: ${decision.intent}`
       });
 
-      // 4. Specialist executes and replies
       setTimeout(() => {
         const completedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        
-        // Tool execution activity
         const toolName = specialistDef.supportedTools?.[0] || 'PostgreSQL MCP';
+
         this.addActivity(chatId, {
           time: completedTime,
           agentId: specialistDef.id,
@@ -939,18 +1095,19 @@ export const chatStore = {
           toolName
         });
 
-        // Agent message
-        let responseText = `Specialist analysis completed for "${userText}". `;
-        if (specialistId === 'database-arch') {
-          responseText += `Evaluated storage engine constraints. Recommend implementing hypertable dimension chunking with dedicated compression segments. Partition pruning will maintain single-digit millisecond query execution.`;
-        } else if (specialistId === 'performance-analyst') {
-          responseText += `Bottleneck profiling completed. Identified thread contention during peak throughput. Adjusted connection pool concurrency parameters to eliminate buffer saturation.`;
-        } else if (specialistId === 'market-analyst') {
-          responseText += `Synthesized competitive positioning. Incumbents charge steep per-seat premiums for manual agent selection. Synapse’s background orchestration creates significant differentiation.`;
-        } else if (specialistId === 'vuln-researcher') {
-          responseText += `Completed security surface inspection. Zero exploitable entry points identified in the active execution path. Container ingress policies validated.`;
-        } else if (specialistId === 'a11y-spec') {
-          responseText += `Accessibility audit confirmed WCAG 2.1 AA compliance. Landmark regions, keyboard navigation focus rings, and contrast thresholds meet standard.`;
+        let responseText = `Specialist analysis completed for: "${userText}". `;
+        if (specialistDef.id === 'database-arch' || specialistDef.id === 'data-architect') {
+          responseText += 'Evaluated hypertable storage partition mechanics. Recommend adopting 8 indexed typed columns for high-frequency telematics metrics with a compressed JSONB payload fallback for dynamic vendor extensions. Partition pruning will preserve sub-10ms query execution.';
+        } else if (specialistDef.id === 'performance-analyst') {
+          responseText += 'Flamegraph profiling completed. Detected thread lock contention during peak 14,000 pkg/sec ingestion. Increasing the worker buffer thread pool by 25% eliminates saturation.';
+        } else if (specialistDef.id === 'market-analyst') {
+          responseText += 'Completed competitive pricing synthesis. Enterprise alternatives enforce complex manual agent selection with steep per-seat fees; background orchestration delivers strong differentiation.';
+        } else if (specialistDef.id === 'vuln-researcher') {
+          responseText += 'Vulnerability surface inspection completed. Verified zero exploitable CVEs in the active telemetry deserialization path.';
+        } else if (specialistDef.id === 'a11y-spec') {
+          responseText += 'Accessibility audit complete. High-contrast indicators and ARIA landmarks confirm WCAG 2.1 AA compliance across all components.';
+        } else {
+          responseText += 'Specialized domain recommendations have been formulated and verified.';
         }
 
         this.addMessage(chatId, {
@@ -969,10 +1126,12 @@ export const chatStore = {
           agentId: specialistDef.id,
           agentName: specialistDef.name,
           type: 'task_complete',
-          summary: `Completed task: Returned specialist recommendations`
+          summary: 'Completed task: Returned specialist recommendations'
         });
 
-        // 5. Lifecycle completion: Temporary specialist finishes session
+        this.clearOrchestrationStatus(chatId);
+
+        // Lifecycle: Deactivate specialist
         setTimeout(() => {
           const endTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           this.addMessage(chatId, {
@@ -988,7 +1147,7 @@ export const chatStore = {
             agentId: specialistDef.id,
             agentName: specialistDef.name,
             type: 'session_end',
-            summary: `Temporary session ended`
+            summary: 'Temporary session ended'
           });
 
           this.removeTemporarySpecialist(chatId, specialistDef.id);
@@ -996,64 +1155,81 @@ export const chatStore = {
 
       }, 1400);
 
-    } else {
-      // Permanent agent execution
-      const agentDef = ALL_AGENTS[targetAgentId] || ALL_AGENTS['backend-eng'];
+      return;
+    }
+
+    // -----------------------------------------------------------------
+    // MODE 5: SINGLE_AGENT (Permanent agent execution)
+    // -----------------------------------------------------------------
+    const agentDef = ALL_AGENTS[decision.primaryAgentId] || ALL_AGENTS['backend-eng'];
+
+    this.setOrchestrationStatus(chatId, {
+      isWorking: true,
+      mode: decision.mode,
+      agentName: agentDef.name,
+      statusText: decision.statusText || `${agentDef.name} is evaluating requirement...`,
+      icon: agentDef.icon || 'terminal'
+    });
+
+    this.addActivity(chatId, {
+      time: timeStr,
+      agentId: agentDef.id,
+      agentName: agentDef.name,
+      type: 'invoke',
+      summary: `Invoked by Router: ${decision.intent}`
+    });
+
+    setTimeout(() => {
+      const completedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const toolName = agentDef.supportedTools?.[0] || 'Workspace MCP';
 
       this.addActivity(chatId, {
-        time: timeStr,
+        time: completedTime,
         agentId: agentDef.id,
         agentName: agentDef.name,
-        type: 'invoke',
-        summary: `Invoked by Router (Permanent workforce member)`
+        type: 'tool_use',
+        summary: `Used ${toolName}`,
+        toolName
       });
 
-      setTimeout(() => {
-        const completedTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const toolName = agentDef.supportedTools?.[0] || 'Workspace MCP';
+      let responseText = `Analysis complete for: "${userText}". `;
+      if (agentDef.id === 'backend-eng') {
+        responseText += 'Validation pipelines confirm system throughput can sustain the requested requirement. Worker pools batch operations effectively without degrading API response latencies.';
+      } else if (agentDef.id === 'tech-lead') {
+        responseText += 'Architecture review complete. The proposed design satisfies system boundary constraints and fits within our existing microservice topology.';
+      } else if (agentDef.id === 'qa-agent') {
+        responseText += 'Test suite simulated edge cases. Verification checks pass across regression scenarios with zero unhandled runtime rejections.';
+      } else if (agentDef.id === 'product-mgr') {
+        responseText += 'Mapped against current sprint deliverable milestones. User journey and acceptance criteria remain aligned with team roadmap.';
+      } else if (agentDef.id === 'security-agent' || agentDef.id === 'sentinel') {
+        responseText += 'Zero-trust perimeter rules verified. Cryptographic tokens and IAM service boundaries satisfy tenant isolation constraints.';
+      } else if (agentDef.id === 'ux-designer') {
+        responseText += 'Ergonomics review complete. Component progressive disclosure and visual density remain optimal on the cream workspace canvas.';
+      } else {
+        responseText += 'Evaluated and verified against workspace specifications.';
+      }
 
-        this.addActivity(chatId, {
-          time: completedTime,
-          agentId: agentDef.id,
-          agentName: agentDef.name,
-          type: 'tool_use',
-          summary: `Used ${toolName}`,
-          toolName
-        });
+      this.addMessage(chatId, {
+        type: 'message',
+        sender: agentDef.name,
+        agentId: agentDef.id,
+        agentType: 'permanent',
+        role: agentDef.role,
+        isAgent: true,
+        text: responseText,
+        toolUsed: toolName
+      });
 
-        let responseText = `Analysis complete for: "${userText}". `;
-        if (targetAgentId === 'backend-eng') {
-          responseText += `Validation pipelines confirm system throughput can sustain the requested requirement. Worker pools batch operations effectively without degrading API response latencies.`;
-        } else if (targetAgentId === 'qa-agent') {
-          responseText += `Test suite simulated edge cases. Verification checks pass across regression scenarios with zero unhandled runtime rejections.`;
-        } else if (targetAgentId === 'product-mgr') {
-          responseText += `Mapped against current sprint deliverable milestones. User journey and acceptance criteria remain aligned with team roadmap.`;
-        } else if (targetAgentId === 'security-agent') {
-          responseText += `Zero-trust perimeter rules verified. Cryptographic tokens and IAM service boundaries satisfy tenant isolation constraints.`;
-        } else if (targetAgentId === 'ux-designer') {
-          responseText += `Ergonomics review complete. Component progressive disclosure and visual density remain optimal on the cream workspace canvas.`;
-        }
+      this.addActivity(chatId, {
+        time: completedTime,
+        agentId: agentDef.id,
+        agentName: agentDef.name,
+        type: 'task_complete',
+        summary: 'Completed task: Returned evaluation results'
+      });
 
-        this.addMessage(chatId, {
-          type: 'message',
-          sender: agentDef.name,
-          agentId: agentDef.id,
-          agentType: 'permanent',
-          role: agentDef.role,
-          isAgent: true,
-          text: responseText,
-          toolUsed: toolName
-        });
-
-        this.addActivity(chatId, {
-          time: completedTime,
-          agentId: agentDef.id,
-          agentName: agentDef.name,
-          type: 'task_complete',
-          summary: `Completed task: Returned evaluation results`
-        });
-      }, 1300);
-    }
+      this.clearOrchestrationStatus(chatId);
+    }, 1300);
   },
 
   // Record a call event

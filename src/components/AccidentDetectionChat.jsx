@@ -30,6 +30,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
   const [isAiWorking, setIsAiWorking] = useState(false);
+  const orchestrationStatus = store.getOrchestrationStatus ? store.getOrchestrationStatus(selectedChat) : null;
+  const isWorking = Boolean(orchestrationStatus?.isWorking || isAiWorking);
 
   // Modals & Panels
   const [showSecurityModal, setShowSecurityModal] = useState(false);
@@ -189,10 +191,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
     // Background multi-agent orchestration (Invisible orchestration, user speaks normally)
     if (currentChat.type === 'group') {
-      setIsAiWorking(true);
-      setTimeout(() => {
-        setIsAiWorking(false);
-      }, 1500);
+
+
+
+
       store.triggerBackgroundOrchestration(selectedChat, userText);
     }
   };
@@ -741,9 +743,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
                       title="Click to view AI Activity & Observability"
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${isAiWorking ? 'bg-emerald-500 animate-pulse' : 'bg-outline-variant'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isWorking ? 'bg-emerald-500 animate-pulse' : 'bg-outline-variant'}`} />
                       <span className="group-hover:underline text-[12px]">
-                        {isAiWorking ? 'AI Running...' : 'Router Standby'}
+                        {isWorking ? (orchestrationStatus?.agentName ? `${orchestrationStatus.agentName} Active` : 'AI Running...') : 'Router Standby'}
                       </span>
                     </button>
                   </>
@@ -1304,12 +1306,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           })}
 
           {/* AI WORKING INDICATOR (Router background orchestration) */}
-          {isAiWorking && (
+          {isWorking && (
             <div className="flex justify-start items-center gap-2 py-1">
               <div className="bg-surface-container-lowest rounded-full px-3.5 py-1.5 shadow-xs border border-surface-container-high/60 flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-medium text-on-surface text-[12px]">Workspace Router</span>
-                <span className="text-[11px] text-on-surface-variant">evaluating requirement & delegating in background...</span>
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+                <span className="material-symbols-outlined text-[16px] text-primary flex-shrink-0">{orchestrationStatus?.icon || 'hub'}</span>
+                <span className="font-semibold text-on-surface text-[12px]">{orchestrationStatus?.agentName || 'Workspace Router'}</span>
+                <span className="text-[11px] text-on-surface-variant/90">{orchestrationStatus?.statusText || 'evaluating requirement & delegating in background...'}</span>
               </div>
             </div>
           )}
