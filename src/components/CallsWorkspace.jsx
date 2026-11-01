@@ -9,7 +9,6 @@ export default function CallsWorkspace() {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
-  const [isAiActive, setIsAiActive] = useState(true);
   const [callSeconds, setCallSeconds] = useState(0); // 00:00
   const [inCall, setInCall] = useState(false);
 
