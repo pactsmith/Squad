@@ -600,11 +600,36 @@ function hydrateChat(chat) {
   };
 }
 
+const STORAGE_KEY = 'synapse_squad_chats_v1';
+
+function loadInitialChats() {
+  if (typeof window === 'undefined') return { ...INITIAL_CHATS };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('Could not hydrate chats from localStorage:', e);
+  }
+  return { ...INITIAL_CHATS };
+}
+
 let activeUserId = 'h-sachin';
-let storeChats = { ...INITIAL_CHATS };
+let storeChats = loadInitialChats();
 let listeners = new Set();
 
 function emitChange() {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(storeChats));
+    } catch (e) {
+      console.warn('Could not persist chats to localStorage:', e);
+    }
+  }
   for (const listener of listeners) {
     listener();
   }
@@ -1238,19 +1263,15 @@ export const chatStore = {
     emitChange();
   },
 
-  // Toggle admin role (Squad groups only)
-  toggleAdminRole(chatId, memberId) {
-    if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
-    storeChats[chatId] = {
-      ...storeChats[chatId],
-      humans: storeChats[chatId].humans.map((h) => {
-        if (h.id === memberId) {
-          if (storeChats[chatId].ownerId === memberId) return h;
-          return { ...h, isAdmin: !h.isAdmin };
-        }
-        return h;
-      })
-    };
+  resetToDefaults() {
+    storeChats = { ...INITIAL_CHATS };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {
+        console.warn('Failed to clear localStorage:', e);
+      }
+    }
     emitChange();
   },
 
@@ -1260,13 +1281,28 @@ export const chatStore = {
   }
 };
 
-// React hook for observing chatStore
-export function useChatStore() {
+// React hook for observing chatStore with optional selector support for re-render optimization
+export function useChatStore(selector) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    return chatStore.subscribe(() => setTick((t) => t + 1));
-  }, []);
+    if (typeof selector !== 'function') {
+      return chatStore.subscribe(() => setTick((t) => t + 1));
+    }
+
+    let currentSlice = selector(chatStore);
+    return chatStore.subscribe(() => {
+      try {
+        const nextSlice = selector(chatStore);
+        if (nextSlice !== currentSlice) {
+          currentSlice = nextSlice;
+          setTick((t) => t + 1);
+        }
+      } catch {
+        setTick((t) => t + 1);
+      }
+    });
+  }, [selector]);
 
   return chatStore;
 }

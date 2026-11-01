@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useChatStore } from '../data/chatStore';
+import ConfirmModal from './ConfirmModal';
 
 export default function SquadGovernanceModal({ chat, onClose }) {
   if (!chat || chat.type === 'direct') return null;
@@ -9,6 +10,14 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   const isAdminOrOwner = isOwner || currentRole === 'admin';
 
   const [activeTab, setActiveTab] = useState('permissions'); // 'permissions' | 'general' | 'danger'
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmLabel: 'Confirm',
+    isDanger: false,
+    onConfirm: null
+  });
   
   // General details
   const [title, setTitle] = useState(chat.title || '');
@@ -73,24 +82,33 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   const handleTransferOwnership = () => {
     if (!isOwner || !selectedNewOwner) return;
     const targetMember = chat.humans.find((h) => h.id === selectedNewOwner);
-    const confirmTransfer = window.confirm(
-      `Are you sure you want to transfer ownership of "${chat.title}" to ${targetMember?.name}? You will step down to Squad Admin.`
-    );
-    if (confirmTransfer) {
-      store.transferOwnership(chat.id, selectedNewOwner);
-      onClose();
-    }
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Transfer Squad Ownership',
+      message: `Are you sure you want to transfer ownership of "${chat.title}" to ${targetMember?.name}? You will step down to Squad Admin.`,
+      confirmLabel: 'Transfer Ownership',
+      isDanger: false,
+      onConfirm: () => {
+        store.transferOwnership(chat.id, selectedNewOwner);
+        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+        onClose();
+      }
+    });
   };
 
   const handleDissolveSquad = () => {
     if (!isOwner) return;
-    const confirmDissolve = window.confirm(
-      `CRITICAL ACTION: Are you sure you want to dissolve "${chat.title}"? All multi-agent pipelines will be terminated.`
-    );
-    if (confirmDissolve) {
-      alert(`Squad "${chat.title}" has been archived and dissolved.`);
-      onClose();
-    }
+    setConfirmDialog({
+      isOpen: true,
+      title: 'Dissolve Squad',
+      message: `CRITICAL ACTION: Are you sure you want to dissolve "${chat.title}"? All multi-agent pipelines will be terminated.`,
+      confirmLabel: 'Dissolve Squad',
+      isDanger: true,
+      onConfirm: () => {
+        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+        onClose();
+      }
+    });
   };
 
   return (
@@ -523,6 +541,17 @@ export default function SquadGovernanceModal({ chat, onClose }) {
           )}
         </div>
       </div>
+
+      {/* In-app Confirmation Dialog */}
+      <ConfirmModal
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmLabel={confirmDialog.confirmLabel}
+        isDanger={confirmDialog.isDanger}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
     </div>
   );
 }

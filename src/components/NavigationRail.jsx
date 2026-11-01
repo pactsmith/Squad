@@ -21,8 +21,11 @@ export default function NavigationRail({ activeView, setActiveView }) {
       <div className="flex flex-col items-center gap-space-sm w-full">
         {/* Synapse Logo with Glassmorphism Effect */}
         <div 
+          role="button"
+          tabIndex={0}
           onClick={() => setActiveView('chat')} 
-          className="w-11 h-11 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer group"
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveView('chat')}
+          className="w-11 h-11 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
           title="Synapse Home"
         >
           <svg className="drop-shadow-sm group-hover:scale-105 transition-transform" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" fill="none">
@@ -83,8 +86,11 @@ export default function NavigationRail({ activeView, setActiveView }) {
 
         {/* Active Persona Profile Avatar with Glass Ring */}
         <div 
+          role="button"
+          tabIndex={0}
           onClick={() => setActiveView('settings')}
-          className="relative flex items-center justify-center cursor-pointer group"
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveView('settings')}
+          className="relative flex items-center justify-center cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full"
           title={`${activeUser.name} (${activeUser.role}) - Online`}
         >
           <div className="w-10 h-10 rounded-full glass-icon-avatar p-0.5 flex items-center justify-center">

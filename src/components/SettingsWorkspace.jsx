@@ -56,7 +56,6 @@ export default function SettingsWorkspace() {
 
   // Preferences & Customization State
   const [doodleOpacity, setDoodleOpacity] = useState(0.15);
-  const [showDoodle, setShowDoodle] = useState(true);
   const [fontScale, setFontScale] = useState(14);
   const [theme, setTheme] = useState('ivory'); // 'ivory' | 'dark' | 'system'
   const [disappearingTimer, setDisappearingTimer] = useState('off');
@@ -291,7 +290,6 @@ export default function SettingsWorkspace() {
                     readReceipts: true,
                   });
                   setDoodleOpacity(0.15);
-                  setShowDoodle(true);
                   setFontScale(14);
                   setTheme('ivory');
                   triggerToast('Settings reset to default!');

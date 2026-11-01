@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
 import { useChatStore } from '../data/chatStore';
 import SquadGovernanceModal from './SquadGovernanceModal';
+import ConfirmModal from './ConfirmModal';
 
 export default function RightContextualPanel({
   chat,
@@ -22,6 +23,14 @@ export default function RightContextualPanel({
   const [isDraggingRight, setIsDraggingRight] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
   const [activeMemberMenuId, setActiveMemberMenuId] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmLabel: 'Confirm',
+    isDanger: false,
+    onConfirm: null
+  });
 
   // Auto-switch to 'info' if direct chat is active
   useEffect(() => {
@@ -316,11 +325,18 @@ export default function RightContextualPanel({
                                 {isOwner && !isMemberOwner && (
                                   <button
                                     onClick={() => {
-                                      const confirmTransfer = window.confirm(`Transfer squad ownership to ${member.name}?`);
-                                      if (confirmTransfer) {
-                                        store.transferOwnership(chat.id, member.id);
-                                      }
                                       setActiveMemberMenuId(null);
+                                      setConfirmDialog({
+                                        isOpen: true,
+                                        title: 'Transfer Squad Ownership',
+                                        message: `Are you sure you want to transfer squad ownership of "${chat.title}" to ${member.name}? You will step down to Squad Admin.`,
+                                        confirmLabel: 'Transfer Ownership',
+                                        isDanger: false,
+                                        onConfirm: () => {
+                                          store.transferOwnership(chat.id, member.id);
+                                          setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+                                        }
+                                      });
                                     }}
                                     className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-surface-container text-amber-900 text-[12px] flex items-center gap-2"
                                   >
@@ -332,11 +348,18 @@ export default function RightContextualPanel({
                                 {!isMemberOwner && (
                                   <button
                                     onClick={() => {
-                                      const confirmRemove = window.confirm(`Remove ${member.name} from the squad?`);
-                                      if (confirmRemove) {
-                                        store.removeHumanMember(chat.id, member.id);
-                                      }
                                       setActiveMemberMenuId(null);
+                                      setConfirmDialog({
+                                        isOpen: true,
+                                        title: 'Remove Squad Member',
+                                        message: `Are you sure you want to remove ${member.name} from "${chat.title}"?`,
+                                        confirmLabel: 'Remove Member',
+                                        isDanger: true,
+                                        onConfirm: () => {
+                                          store.removeHumanMember(chat.id, member.id);
+                                          setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+                                        }
+                                      });
                                     }}
                                     className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-error-container/40 text-error text-[12px] flex items-center gap-2 border-t border-surface-container-low"
                                   >
@@ -745,6 +768,17 @@ export default function RightContextualPanel({
           onClose={() => setShowGovernanceModal(false)}
         />
       )}
+
+      {/* IN-APP CONFIRMATION MODAL */}
+      <ConfirmModal
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmLabel={confirmDialog.confirmLabel}
+        isDanger={confirmDialog.isDanger}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
     </>
   );
 }

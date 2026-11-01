@@ -6,6 +6,7 @@ import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
 import SquadGovernanceModal from './SquadGovernanceModal';
 import ChatContextMenu from './ChatContextMenu';
+import ConfirmModal from './ConfirmModal';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -40,9 +41,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [addMemberModal, setAddMemberModal] = useState(false);
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberRole, setNewMemberRole] = useState('Software Engineer');
-  const [profileModalMember, setProfileModalMember] = useState(null);
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    confirmLabel: 'Confirm',
+    isDanger: false,
+    onConfirm: null
+  });
 
   // Resizable left sidebar state
   const [leftSidebarWidth, setLeftSidebarWidth] = useState(300);
@@ -476,11 +484,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
       }
       case 'clear': {
-        const confirmClear = window.confirm(`Clear all messages in "${targetChat.title}"?`);
-        if (confirmClear) {
-          store.clearChat(targetChat.id);
-          showToastFeedback(`Cleared conversation history`);
-        }
+        setConfirmDialog({
+          isOpen: true,
+          title: 'Clear Conversation',
+          message: `Are you sure you want to clear all messages in "${targetChat.title}"?`,
+          confirmLabel: 'Clear Messages',
+          isDanger: true,
+          onConfirm: () => {
+            store.clearChat(targetChat.id);
+            showToastFeedback(`Cleared conversation history`);
+            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+          }
+        });
         break;
       }
       case 'block': {
@@ -489,23 +504,37 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
       }
       case 'delete': {
-        const confirmDelete = window.confirm(`Permanently delete chat with "${targetChat.title}"?`);
-        if (confirmDelete) {
-          store.deleteChat(targetChat.id);
-          showToastFeedback(`Deleted "${targetChat.title}"`);
-          const remaining = Object.keys(chatsMap).filter((id) => id !== targetChat.id);
-          if (remaining.length > 0) {
-            setSelectedChat(remaining[0]);
+        setConfirmDialog({
+          isOpen: true,
+          title: 'Delete Chat',
+          message: `Are you sure you want to permanently delete chat with "${targetChat.title}"?`,
+          confirmLabel: 'Delete Chat',
+          isDanger: true,
+          onConfirm: () => {
+            store.deleteChat(targetChat.id);
+            showToastFeedback(`Deleted "${targetChat.title}"`);
+            const remaining = Object.keys(chatsMap).filter((id) => id !== targetChat.id);
+            if (remaining.length > 0) {
+              setSelectedChat(remaining[0]);
+            }
+            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
           }
-        }
+        });
         break;
       }
       case 'exitGroup': {
-        const confirmExit = window.confirm(`Are you sure you want to exit squad "${targetChat.title}"?`);
-        if (confirmExit) {
-          store.exitGroup(targetChat.id);
-          showToastFeedback(`Left squad "${targetChat.title}"`);
-        }
+        setConfirmDialog({
+          isOpen: true,
+          title: 'Exit Squad',
+          message: `Are you sure you want to exit squad "${targetChat.title}"?`,
+          confirmLabel: 'Exit Squad',
+          isDanger: true,
+          onConfirm: () => {
+            store.exitGroup(targetChat.id);
+            showToastFeedback(`Left squad "${targetChat.title}"`);
+            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+          }
+        });
         break;
       }
       default:
@@ -534,7 +563,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       {/* 1. CHATS SIDEBAR (RESIZABLE) */}
       <aside
         style={{ width: `${leftSidebarWidth}px` }}
-        className="relative flex-shrink-0 bg-surface-container-lowest h-full border-r border-surface-container-high/60 flex flex-col z-30 shadow-[0_1px_6px_rgba(0,0,0,0.02)] select-none"
+        className="relative max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full border-r border-surface-container-high/60 flex flex-col z-30 shadow-[0_1px_6px_rgba(0,0,0,0.02)] select-none"
       >
         {/* Resize Handle (Right Border) */}
         <div
@@ -1742,6 +1771,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* ACCESSIBLE IN-APP CONFIRMATION MODAL */}
+      <ConfirmModal
+        isOpen={confirmDialog.isOpen}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmLabel={confirmDialog.confirmLabel}
+        isDanger={confirmDialog.isDanger}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
 
     </div>
   );

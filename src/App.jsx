@@ -1,11 +1,29 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
-import CallsWorkspace from './components/CallsWorkspace';
-import SettingsWorkspace from './components/SettingsWorkspace';
-import TasksWorkspace from './components/TasksWorkspace';
-import StatusObservabilityWorkspace from './components/StatusObservabilityWorkspace';
-import FilesWorkspace from './components/FilesWorkspace';
+import ErrorBoundary from './components/ErrorBoundary';
+
+// Lazy-load secondary workspaces to enable code splitting and reduce initial bundle size
+const CallsWorkspace = lazy(() => import('./components/CallsWorkspace'));
+const SettingsWorkspace = lazy(() => import('./components/SettingsWorkspace'));
+const TasksWorkspace = lazy(() => import('./components/TasksWorkspace'));
+const StatusObservabilityWorkspace = lazy(() => import('./components/StatusObservabilityWorkspace'));
+const FilesWorkspace = lazy(() => import('./components/FilesWorkspace'));
+
+function WorkspaceLoadingFallback() {
+  return (
+    <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
+      <div className="p-space-lg max-w-sm w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs flex flex-col items-center gap-3">
+        <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center animate-spin">
+          <span className="material-symbols-outlined text-[24px]">progress_activity</span>
+        </div>
+        <p className="font-label-md text-body-sm text-on-surface-variant font-medium">
+          Loading workspace...
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
@@ -15,71 +33,71 @@ export default function App() {
       {/* 1. Global Navigation Rail (Fixed 68px) */}
       <NavigationRail activeView={activeView} setActiveView={setActiveView} />
 
-      {/* 2. Main Content Dynamic Views */}
-      {activeView === 'chat' && (
-        <AccidentDetectionChat onNavigateCalls={() => setActiveView('calls')} />
-      )}
+      {/* 2. Main Content Dynamic Views wrapped in ErrorBoundary and Suspense */}
+      <ErrorBoundary onReset={() => setActiveView('chat')}>
+        <Suspense fallback={<WorkspaceLoadingFallback />}>
+          {activeView === 'chat' && (
+            <AccidentDetectionChat onNavigateCalls={() => setActiveView('calls')} />
+          )}
 
-      {activeView === 'calls' && (
-        <CallsWorkspace />
-      )}
+          {activeView === 'calls' && (
+            <CallsWorkspace />
+          )}
 
-      {activeView === 'settings' && (
-        <SettingsWorkspace />
-      )}
+          {activeView === 'settings' && (
+            <SettingsWorkspace />
+          )}
 
-      {activeView === 'tasks' && (
-        <TasksWorkspace />
-      )}
+          {activeView === 'tasks' && (
+            <TasksWorkspace />
+          )}
 
-      {activeView === 'status' && (
-        <StatusObservabilityWorkspace />
-      )}
+          {activeView === 'status' && (
+            <StatusObservabilityWorkspace />
+          )}
 
-      {activeView === 'files' && (
-        <FilesWorkspace />
-      )}
+          {activeView === 'files' && (
+            <FilesWorkspace />
+          )}
 
-      {/* Additional Fallback Views */}
-      {['workspaces', 'integrations'].includes(activeView) && (
-        <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
-          <div className="p-space-lg max-w-md w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-sm space-y-space-md">
-            <div className="w-14 h-14 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
-              <span className="material-symbols-outlined text-[32px]">
-                {activeView === 'status' && 'track_changes'}
-                {activeView === 'workspaces' && 'folder_supervised'}
-                {activeView === 'tasks' && 'task_alt'}
-                {activeView === 'files' && 'source'}
-                {activeView === 'integrations' && 'extension'}
-              </span>
-            </div>
-            <div>
-              <h2 className="font-headline-md text-headline-md font-semibold text-on-surface capitalize">
-                {activeView} Workspace
-              </h2>
-              <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                Connected to Synapse Multi-Agent Orchestration Engine.
-              </p>
-            </div>
-            <div className="p-space-sm bg-surface-container-low rounded-lg text-left text-body-sm font-code-sm text-on-surface-variant space-y-1">
-              <div className="flex items-center gap-1.5 text-primary font-semibold">
-                <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
-                <span>Active Agent Nodes: 3</span>
+          {/* Additional Fallback Views */}
+          {['workspaces', 'integrations'].includes(activeView) && (
+            <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
+              <div className="p-space-lg max-w-md w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-sm space-y-space-md">
+                <div className="w-14 h-14 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
+                  <span className="material-symbols-outlined text-[32px]">
+                    {activeView === 'workspaces' ? 'folder_supervised' : 'extension'}
+                  </span>
+                </div>
+                <div>
+                  <h2 className="font-headline-md text-headline-md font-semibold text-on-surface capitalize">
+                    {activeView} Workspace
+                  </h2>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                    Connected to Synapse Multi-Agent Orchestration Engine.
+                  </p>
+                </div>
+                <div className="p-space-sm bg-surface-container-low rounded-lg text-left text-body-sm font-code-sm text-on-surface-variant space-y-1">
+                  <div className="flex items-center gap-1.5 text-primary font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
+                    <span>Active Agent Nodes: 3</span>
+                  </div>
+                  <p>MCP Ingress: Live (GitHub, PostgreSQL)</p>
+                  <p>Data Residency: India (Mumbai Central) IN-South</p>
+                </div>
+                <div className="flex justify-center gap-2">
+                  <button
+                    onClick={() => setActiveView('chat')}
+                    className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md shadow-sm transition-all"
+                  >
+                    Back to Accident Detection Chat
+                  </button>
+                </div>
               </div>
-              <p>MCP Ingress: Live (GitHub, PostgreSQL)</p>
-              <p>Data Residency: India (Mumbai Central) IN-South</p>
             </div>
-            <div className="flex justify-center gap-2">
-              <button
-                onClick={() => setActiveView('chat')}
-                className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md shadow-sm transition-all"
-              >
-                Back to Accident Detection Chat
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          )}
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }
