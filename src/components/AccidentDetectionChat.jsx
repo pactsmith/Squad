@@ -1055,6 +1055,33 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               );
             }
 
+            // HUMAN-IN-THE-LOOP ACTION PROPOSAL CARD (Agent High-Impact Action Gate)
+            if (msg.type === 'action-proposal') {
+              return (
+                <ActionProposalCard
+                  key={msg.id}
+                  msg={msg}
+                  chatId={selectedChat}
+                  currentUser={currentUser}
+                  onApprove={(actionId, finalPayload) => {
+                    const result = store.handleActionApproval(selectedChat, actionId, 'approve', currentUser.id, finalPayload);
+                    if (result?.success) {
+                      showToastFeedback(`✅ ${result.resultTag || 'Action approved'} — executed in ${result.executionLatency || '<1s'}`);
+                    }
+                  }}
+                  onReject={(actionId) => {
+                    const result = store.handleActionApproval(selectedChat, actionId, 'reject', currentUser.id);
+                    if (result?.success) {
+                      showToastFeedback('🚫 Action rejected — execution aborted. No external state was modified.');
+                    }
+                  }}
+                  onEdit={(actionId, editedPayload) => {
+                    store.handleActionApproval(selectedChat, actionId, 'edit', currentUser.id, editedPayload);
+                  }}
+                />
+              );
+            }
+
             // ACTIONABLE PROPOSAL CARD
             if (msg.type === 'proposal-card') {
               const isApproved = msg.status === 'approved';

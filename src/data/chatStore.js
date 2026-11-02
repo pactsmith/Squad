@@ -127,6 +127,62 @@ const INITIAL_CHATS = {
         status: 'unresolved',
         author: 'Database Architect',
         votes: { agree: 4, disagree: 0 }
+      },
+      {
+        id: 'msg-7',
+        time: '12:48 PM',
+        type: 'action-proposal',
+        actionType: 'db-migration',
+        reference: 'PostgreSQL MCP · Migration #ADT-882',
+        proposedBy: 'Database Architect',
+        proposedRole: 'Temporary Specialist',
+        riskLevel: 'CRITICAL',
+        description: 'Agent proposes executing the hypertable schema migration on the production telematics database. This will alter the ingest pipeline schema to add 8 typed columns and attach the compressed JSONB payload extension. This is a destructive state-change and requires explicit human approval before execution.',
+        payload: `-- Migration: ADT-882 · TimescaleDB Hypertable Schema Update
+-- Target: prod-telematics-db.timescaledb.internal
+-- Impact: Adds 8 indexed typed columns + JSONB extension
+
+ALTER TABLE telemetry_packets
+  ADD COLUMN vehicle_id      UUID        NOT NULL,
+  ADD COLUMN epoch_ns        BIGINT      NOT NULL,
+  ADD COLUMN accel_x         FLOAT4,
+  ADD COLUMN accel_y         FLOAT4,
+  ADD COLUMN accel_z         FLOAT4,
+  ADD COLUMN speed_mph       FLOAT4,
+  ADD COLUMN brake_pct       FLOAT4,
+  ADD COLUMN heading         FLOAT4,
+  ADD COLUMN vendor_payload  JSONB       DEFAULT '{}';
+
+SELECT add_compression_policy('telemetry_packets', INTERVAL '7 days');
+CREATE INDEX idx_telemetry_vehicle_epoch ON telemetry_packets (vehicle_id, epoch_ns DESC);
+CREATE INDEX idx_vendor_payload_gin      ON telemetry_packets USING gin (vendor_payload);`,
+        payloadLabel: 'SQL Migration · Preview',
+        impactSummary: 'Affects 3 production hypertable partitions · Estimated downtime: 0s (online migration) · Rollback: migration_rollback_882.sql',
+        status: 'pending',
+        agentId: 'database-arch'
+      },
+      {
+        id: 'msg-8',
+        time: '12:49 PM',
+        type: 'action-proposal',
+        actionType: 'github-issue',
+        reference: 'GitHub MCP · Issue #ADT-483',
+        proposedBy: 'Backend Engineer',
+        proposedRole: 'Permanent Agent',
+        riskLevel: 'MEDIUM',
+        description: 'Backend Engineer proposes creating a tracked GitHub issue to document the ingestion buffer thread starvation root cause discovered during telemetry benchmarking.',
+        payload: `// POST /repos/pactsmith/Squad-Telematics/issues
+{
+  "title": "[Perf] Ingestion Worker Thread Starvation at 18.5k pkg/sec",
+  "body": "## Root Cause\nIngestion buffer thread pool saturates at >18,500 pkg/sec due to lock\ncontention in the batch aggregation stage. Observed during ADT sprint benchmarking.\n\n## Proposed Fix\n- Increase worker pool thread count from 12 → 24\n- Introduce async batch flush with backpressure signal\n\n## Linked RFCs\n- RFC-441: TimescaleDB Hypertable Partition Strategy\n- ADT-882: Schema Migration\n\n## Labels\n[ Performance ] [ Critical ] [ Sprint-Q4 ]",
+  "labels": ["performance", "critical", "sprint-q4"],
+  "assignees": ["sachin-varma", "aman-sharma"],
+  "milestone": 3
+}`,
+        payloadLabel: 'GitHub API · Issue Payload',
+        impactSummary: 'Creates a new tracked issue in pactsmith/Squad-Telematics. Assignees will receive notifications. No code is modified.',
+        status: 'pending',
+        agentId: 'backend-eng'
       }
     ]
   },
@@ -853,6 +909,129 @@ export const chatStore = {
   // Backward compatibility alias for addActivity
   addActivity(chatId, activity) {
     return this.recordActivityEvent(chatId, activity);
+  },
+
+  // ─────────────────────────────────────────────────────────────────────
+  // HUMAN-IN-THE-LOOP ACTION APPROVAL GATE
+  // Handles the 3 possible decisions on an Action Proposal Card:
+  //   'approve'  → execute & log result to AI Activity drawer
+  //   'reject'   → abort & record cancellation event
+  //   'edit'     → update payload parameters (card stays pending)
+  // ─────────────────────────────────────────────────────────────────────
+  handleActionApproval(chatId, actionId, decision, userId = activeUserId, editedPayload = null) {
+    const chat = storeChats[chatId];
+    if (!chat) return { success: false, reason: 'chat_not_found' };
+
+    const msgIndex = chat.messages.findIndex((m) => m.id === actionId);
+    if (msgIndex === -1) return { success: false, reason: 'action_not_found' };
+
+    const msg = chat.messages[msgIndex];
+    if (msg.status === 'approved' || msg.status === 'rejected') {
+      return { success: false, reason: 'already_settled' };
+    }
+
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const user = chat.humans?.find((h) => h.id === userId) || { name: userId, id: userId };
+    const userName = user.name || userId;
+
+    // ── APPROVE decision ──────────────────────────────────────────────
+    if (decision === 'approve') {
+      const payloadToExecute = editedPayload ?? msg.payload;
+
+      // Simulate execution outcome (unique per action type)
+      const resultMap = {
+        'github-issue': { tag: 'Issue #ADT-483 Created', latency: '320ms' },
+        'github-pr': { tag: 'PR Created & Linked', latency: '280ms' },
+        'github-commit': { tag: 'Commit Pushed', latency: '350ms' },
+        'db-migration': { tag: 'Migration ADT-882 Applied', latency: '1.84s' },
+        'db-query': { tag: 'Query Executed', latency: '95ms' },
+        'deployment': { tag: 'Deployment Triggered', latency: '520ms' },
+        'notion-write': { tag: 'Notion Page Updated', latency: '180ms' },
+        'webhook': { tag: 'Webhook Delivered (200 OK)', latency: '145ms' }
+      };
+      const result = resultMap[msg.actionType] || { tag: 'Executed', latency: '200ms' };
+
+      const updatedMsg = {
+        ...msg,
+        status: 'approved',
+        approvedBy: userName,
+        executedAt: timeStr,
+        executedPayload: payloadToExecute,
+        resultTag: result.tag,
+        executionLatency: result.latency
+      };
+
+      const updatedMessages = [...chat.messages];
+      updatedMessages[msgIndex] = updatedMsg;
+
+      storeChats[chatId] = {
+        ...storeChats[chatId],
+        messages: updatedMessages
+      };
+
+      // Log approval to AI Activity drawer
+      this.recordActivityEvent(chatId, {
+        agentId: msg.agentId || 'workspace-router',
+        agentName: msg.proposedBy || 'Agent',
+        type: 'approval_granted',
+        latency: result.latency,
+        toolName: msg.reference || msg.actionType,
+        summary: `Human-in-the-loop gate passed: ${userName} approved "${msg.reference || msg.actionType}". Execution: ${result.tag}`,
+        metadata: { actionId, decision: 'approve', approvedBy: userName }
+      });
+
+      emitChange();
+      return { success: true, decision: 'approved', resultTag: result.tag, executionLatency: result.latency };
+    }
+
+    // ── REJECT decision ───────────────────────────────────────────────
+    if (decision === 'reject') {
+      const updatedMsg = {
+        ...msg,
+        status: 'rejected',
+        rejectedBy: userName,
+        rejectedAt: timeStr
+      };
+
+      const updatedMessages = [...chat.messages];
+      updatedMessages[msgIndex] = updatedMsg;
+
+      storeChats[chatId] = {
+        ...storeChats[chatId],
+        messages: updatedMessages
+      };
+
+      // Log rejection event to AI Activity drawer
+      this.recordActivityEvent(chatId, {
+        agentId: msg.agentId || 'workspace-router',
+        agentName: msg.proposedBy || 'Agent',
+        type: 'approval_rejected',
+        latency: '0ms',
+        toolName: msg.reference || msg.actionType,
+        summary: `Action BLOCKED by ${userName}: "${msg.reference || msg.actionType}" was rejected. Execution aborted — no external state was modified.`,
+        metadata: { actionId, decision: 'reject', rejectedBy: userName }
+      });
+
+      emitChange();
+      return { success: true, decision: 'rejected' };
+    }
+
+    // ── EDIT decision (update payload, card stays pending) ────────────
+    if (decision === 'edit' && editedPayload !== null) {
+      const updatedMsg = { ...msg, payload: editedPayload };
+      const updatedMessages = [...chat.messages];
+      updatedMessages[msgIndex] = updatedMsg;
+
+      storeChats[chatId] = {
+        ...storeChats[chatId],
+        messages: updatedMessages
+      };
+
+      emitChange();
+      return { success: true, decision: 'edited' };
+    }
+
+    return { success: false, reason: 'unknown_decision' };
   },
 
   // Update the permanent agent pool for a group/workspace with RBAC guard
