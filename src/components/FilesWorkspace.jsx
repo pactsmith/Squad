@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 
 export default function FilesWorkspace() {
-  const [selectedRepo, setSelectedRepo] = useState('squad-workspace');
+  const [selectedRepo, setSelectedRepo] = useState('squad'); // 'squad' | 'squad-backend'
   const [activeFile, setActiveFile] = useState('src/components/AccidentDetectionChat.jsx');
   const [activeMode, setActiveMode] = useState('code'); // 'code' | 'diff'
   const [searchFilter, setSearchFilter] = useState('');
@@ -32,76 +32,125 @@ export default function FilesWorkspace() {
     };
   }, [isDragging]);
 
-  const fileTree = [
-    {
-      folder: 'src/components',
-      files: [
-        { name: 'AccidentDetectionChat.jsx', path: 'src/components/AccidentDetectionChat.jsx', size: '70.8 KB', updatedBy: 'Tech Lead Agent', icon: 'javascript' },
-        { name: 'GroupVideoCallStage.jsx', path: 'src/components/GroupVideoCallStage.jsx', size: '50.4 KB', updatedBy: 'Tech Lead Agent', icon: 'javascript' },
-        { name: 'RightContextualPanel.jsx', path: 'src/components/RightContextualPanel.jsx', size: '32.5 KB', updatedBy: 'Tech Lead Agent', icon: 'javascript' },
-        { name: 'SettingsWorkspace.jsx', path: 'src/components/SettingsWorkspace.jsx', size: '59.3 KB', updatedBy: 'Engineer', icon: 'javascript' },
-        { name: 'TasksWorkspace.jsx', path: 'src/components/TasksWorkspace.jsx', size: '18.2 KB', updatedBy: 'Tech Lead Agent', icon: 'javascript' }
+  // Real workspace repositories and files
+  const reposData = {
+    'squad': {
+      name: 'Squad (Frontend · React & Vite)',
+      branch: 'git:feature/auth-login-rbac',
+      tree: [
+        {
+          folder: 'src/components',
+          files: [
+            { name: 'AccidentDetectionChat.jsx', path: 'src/components/AccidentDetectionChat.jsx', size: '101.5 KB', icon: 'javascript' },
+            { name: 'AuthScreen.jsx', path: 'src/components/AuthScreen.jsx', size: '22.1 KB', icon: 'javascript' },
+            { name: 'RightContextualPanel.jsx', path: 'src/components/RightContextualPanel.jsx', size: '41.5 KB', icon: 'javascript' },
+            { name: 'CallsWorkspace.jsx', path: 'src/components/CallsWorkspace.jsx', size: '38.1 KB', icon: 'javascript' },
+            { name: 'TasksWorkspace.jsx', path: 'src/components/TasksWorkspace.jsx', size: '26.5 KB', icon: 'javascript' },
+            { name: 'StatusObservabilityWorkspace.jsx', path: 'src/components/StatusObservabilityWorkspace.jsx', size: '16.3 KB', icon: 'javascript' }
+          ]
+        },
+        {
+          folder: 'src/data',
+          files: [
+            { name: 'apiService.js', path: 'src/data/apiService.js', size: '19.8 KB', icon: 'data_object' },
+            { name: 'authStore.js', path: 'src/data/authStore.js', size: '14.2 KB', icon: 'data_object' },
+            { name: 'chatStore.js', path: 'src/data/chatStore.js', size: '36.4 KB', icon: 'data_object' },
+            { name: 'supabaseClient.js', path: 'src/data/supabaseClient.js', size: '2.4 KB', icon: 'data_object' },
+            { name: 'agentRegistry.js', path: 'src/data/agentRegistry.js', size: '12.4 KB', icon: 'data_object' }
+          ]
+        },
+        {
+          folder: 'configuration',
+          files: [
+            { name: 'tailwind.config.js', path: 'tailwind.config.js', size: '4.8 KB', icon: 'tune' },
+            { name: 'package.json', path: 'package.json', size: '1.2 KB', icon: 'description' }
+          ]
+        }
       ]
     },
-    {
-      folder: 'src/data',
-      files: [
-        { name: 'agentRegistry.js', path: 'src/data/agentRegistry.js', size: '12.4 KB', updatedBy: 'System Sentinel', icon: 'data_object' },
-        { name: 'chatStore.js', path: 'src/data/chatStore.js', size: '24.1 KB', updatedBy: 'Engineer', icon: 'data_object' }
-      ]
-    },
-    {
-      folder: 'models & schemas',
-      files: [
-        { name: 'telemetry_schema.sql', path: 'models/telemetry_schema.sql', size: '6.4 KB', updatedBy: 'Data Architect Agent', icon: 'database' },
-        { name: 'anomaly_detector.py', path: 'models/anomaly_detector.py', size: '15.8 KB', updatedBy: 'QA Verification Node', icon: 'code' }
+    'squad-backend': {
+      name: 'Squad-Backend (FastAPI & PostgreSQL)',
+      branch: 'git:feature/auth-and-rbac',
+      tree: [
+        {
+          folder: 'migrations',
+          files: [
+            { name: '001_squad_schema.sql', path: 'migrations/001_squad_schema.sql', size: '5.2 KB', icon: 'database' },
+            { name: '002_rls_security_policies.sql', path: 'migrations/002_rls_security_policies.sql', size: '3.8 KB', icon: 'database' },
+            { name: '003_add_username_to_profiles.sql', path: 'migrations/003_add_username_to_profiles.sql', size: '1.9 KB', icon: 'database' }
+          ]
+        },
+        {
+          folder: 'routers & server',
+          files: [
+            { name: 'main.py', path: 'main.py', size: '4.5 KB', icon: 'code' },
+            { name: 'database.py', path: 'database.py', size: '2.1 KB', icon: 'code' },
+            { name: 'requirements.txt', path: 'requirements.txt', size: '0.8 KB', icon: 'description' }
+          ]
+        }
       ]
     }
-  ];
+  };
 
   const fileContents = {
-    'src/components/AccidentDetectionChat.jsx': `// AccidentDetectionChat.jsx - Synapse Multi-Agent Interface
+    'src/components/AccidentDetectionChat.jsx': `// AccidentDetectionChat.jsx - Production Multi-Agent Interface
 import React, { useState, useEffect, useRef } from 'react';
 import { useChatStore } from '../data/chatStore';
-import GroupVideoCallStage from './GroupVideoCallStage';
-import RightContextualPanel from './RightContextualPanel';
+import { authStore } from '../data/authStore';
+import { apiService } from '../data/apiService';
 
 export default function AccidentDetectionChat() {
   const store = useChatStore();
-  const [leftSidebarWidth, setLeftSidebarWidth] = useState(300);
-  // Real-time multi-agent message listener and stream consensus
+  const currentUser = authStore.getCurrentUser() || store.getActiveUser();
+  const chatsMap = store.getChats(currentUser?.id);
+
+  // Real-time message streaming from Supabase
+  useEffect(() => {
+    if (!selectedChat) return;
+    apiService.messages.getMessages(selectedChat, currentUser.id).then(({ data }) => {
+      if (data) store.setSquadMessages(selectedChat, data);
+    });
+  }, [selectedChat, currentUser.id]);
+
   return (
     <div className="flex h-screen w-full bg-surface">
-      <div className="chat-doodle-bg" aria-hidden="true" />
-      {/* Resizable Sidebar & AI Deliberation Column */}
+      {/* Resizable Sidebar, Live Conversation Column & AI Details Panel */}
     </div>
   );
 }`,
-    'models/telemetry_schema.sql': `-- Telemetry TimescaleDB Schema Partitioning
--- Generated autonomously by Data Architect Agent
-CREATE TABLE IF NOT EXISTS accident_detection_events (
-    time TIMESTAMPTZ NOT NULL,
-    vehicle_id VARCHAR(64) NOT NULL,
-    sensor_speed_kmh NUMERIC(5,2),
-    g_force_impact NUMERIC(4,2),
-    confidence_score NUMERIC(3,2),
-    verified_by_sentinel BOOLEAN DEFAULT TRUE
-);
+    'src/data/apiService.js': `// apiService.js - Centralized Supabase Integration Layer
+import { supabase } from './supabaseClient';
 
-SELECT create_hypertable('accident_detection_events', 'time',
-    chunk_time_interval => INTERVAL '1 day',
-    if_not_exists => TRUE
-);`,
-    'models/anomaly_detector.py': `# Anomaly Detection Regression Engine
-import numpy as np
+export const apiService = {
+  auth: {
+    async getProfileByUsernameOrEmail(identifier) {
+      const clean = (identifier || '').trim().toLowerCase().replace(/^@/, '');
+      return await supabase.from('profiles').select('*').or(\`username.ilike.\${clean},email.ilike.\${clean}\`).single();
+    },
+    async searchProfiles(query = '') {
+      return await supabase.from('profiles').select('id, full_name, username, role_title, avatar_initials, is_online');
+    }
+  },
+  squads: {
+    async getUserSquads(userId) {
+      return await supabase.from('squad_members').select('squad_id, role, squads(*)').eq('user_id', userId);
+    },
+    async addMemberByUsername(squadId, usernameOrEmail, role = 'member') {
+      const { data: profile } = await apiService.auth.getProfileByUsernameOrEmail(usernameOrEmail);
+      return await supabase.from('squad_members').upsert({ squad_id: squadId, user_id: profile.id, role });
+    }
+  }
+};`,
+    'migrations/003_add_username_to_profiles.sql': `-- Migration: Add unique username to profiles
+ALTER TABLE profiles 
+ADD COLUMN IF NOT EXISTS username TEXT;
 
-def detect_impact_spike(accelerometer_stream, threshold=4.5):
-    """
-    Computes rapid G-force delta spikes in 50ms sliding telemetry windows.
-    Verified by QA Verification Node (Spec #14).
-    """
-    delta = np.diff(accelerometer_stream)
-    return np.any(np.abs(delta) > threshold)`
+-- Enforce UNIQUE constraint
+ALTER TABLE profiles 
+ADD CONSTRAINT profiles_username_unique UNIQUE (username);
+
+-- Create fast lookup index
+CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles (LOWER(username));`
   };
 
   const fileDiffs = {
@@ -109,28 +158,27 @@ def detect_impact_spike(accelerometer_stream, threshold=4.5):
 index 4080eed..3850909 100644
 --- a/src/components/AccidentDetectionChat.jsx
 +++ b/src/components/AccidentDetectionChat.jsx
-@@ -370,6 +370,16 @@
--      <aside className="w-[280px] bg-surface-container-lowest">
-+      {/* 1. CHATS SIDEBAR (RESIZABLE) */}
-+      <aside
-+        style={{ width: \`\${leftSidebarWidth}px\` }}
-+        className="relative flex-shrink-0 bg-surface-container-lowest"
-+      >
-+        <div
-+          onMouseDown={handleLeftResizeStart}
-+          className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize hover:bg-primary/20"
-+        />`,
-    'models/telemetry_schema.sql': `diff --git a/models/telemetry_schema.sql b/models/telemetry_schema.sql
---- a/models/telemetry_schema.sql
-+++ b/models/telemetry_schema.sql
-@@ -1,4 +1,7 @@
-+-- Autonomous Schema Migration by Data Architect Agent
-+SELECT create_hypertable('accident_detection_events', 'time',
-+    chunk_time_interval => INTERVAL '1 day'
-+);`
+@@ -1770,12 +1770,18 @@
++ {/* MODAL: ADD MEMBER TO GROUP BY @USERNAME */}
++ {addMemberModal && currentChat?.type === 'group' && (
++   <form onSubmit={handleAddMemberSubmit}>
++     <input 
++       placeholder="@username or email..."
++       value={memberSearchQuery}
++       onChange={(e) => handleSearchUser(e.target.value)}
++     />`,
+    'migrations/003_add_username_to_profiles.sql': `diff --git a/migrations/003_add_username_to_profiles.sql b/migrations/003_add_username_to_profiles.sql
+new file mode 100644
+--- /dev/null
++++ b/migrations/003_add_username_to_profiles.sql
+@@ -0,0 +1,8 @@
+++ALTER TABLE profiles ADD COLUMN IF NOT EXISTS username TEXT;
+++ALTER TABLE profiles ADD CONSTRAINT profiles_username_unique UNIQUE (username);
+++CREATE INDEX IF NOT EXISTS idx_profiles_username ON profiles (LOWER(username));`
   };
 
-  const currentContent = fileContents[activeFile] || `// ${activeFile}\n// Source file synchronized with Synapse Workspace\nexport default {};`;
+  const currentRepoData = reposData[selectedRepo] || reposData['squad'];
+  const currentContent = fileContents[activeFile] || `// ${activeFile}\n// Source file in ${currentRepoData.name}\nexport default {};`;
   const currentDiff = fileDiffs[activeFile] || fileDiffs['src/components/AccidentDetectionChat.jsx'];
 
   const copyToClipboard = () => {
@@ -161,16 +209,22 @@ index 4080eed..3850909 100644
         <div className="p-space-md pb-space-xs border-b border-surface-container-low space-y-space-xs">
           <div className="flex items-center justify-between">
             <span className="font-headline-md text-label-md text-on-surface font-semibold">Repositories</span>
-            <span className="px-1.5 py-0.2 rounded bg-surface-container font-code-sm text-[10px] text-on-surface-variant font-bold">git:main</span>
+            <span className="px-1.5 py-0.2 rounded bg-surface-container font-code-sm text-[10px] text-on-surface-variant font-bold">
+              {currentRepoData.branch}
+            </span>
           </div>
           <select
             value={selectedRepo}
-            onChange={(e) => setSelectedRepo(e.target.value)}
+            onChange={(e) => {
+              const newRepo = e.target.value;
+              setSelectedRepo(newRepo);
+              const firstFile = reposData[newRepo]?.tree[0]?.files[0]?.path;
+              if (firstFile) setActiveFile(firstFile);
+            }}
             className="w-full p-2 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm text-xs focus:outline-none"
           >
-            <option value="squad-workspace">📦 Squad-Core (Active)</option>
-            <option value="telemetry-engine">⚡ Telemetry-Pipeline</option>
-            <option value="accident-detection-vision">👁️ Vision-Detection-Model</option>
+            <option value="squad">📦 Squad (Frontend · React & Vite)</option>
+            <option value="squad-backend">⚙️ Squad-Backend (FastAPI & PostgreSQL)</option>
           </select>
 
           {/* Search files */}
@@ -187,7 +241,7 @@ index 4080eed..3850909 100644
 
         {/* File Tree List */}
         <div className="flex-1 overflow-y-auto p-space-xs space-y-space-sm font-code-sm text-[12px]">
-          {fileTree.map((group) => {
+          {currentRepoData.tree.map((group) => {
             const matchedFiles = group.files.filter(f => f.name.toLowerCase().includes(searchFilter.toLowerCase()));
             if (matchedFiles.length === 0) return null;
 
@@ -200,26 +254,28 @@ index 4080eed..3850909 100644
                   <span className="truncate">{group.folder}</span>
                 </div>
 
-                <div className="space-y-0.5">
-                  {matchedFiles.map((file) => {
-                    const isSelected = activeFile === file.path;
+                <div className="space-y-0.5 pl-1">
+                  {matchedFiles.map((f) => {
+                    const isSelected = activeFile === f.path;
                     return (
                       <div
-                        key={file.path}
-                        onClick={() => setActiveFile(file.path)}
-                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg cursor-pointer transition-all ${
+                        key={f.path}
+                        onClick={() => setActiveFile(f.path)}
+                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-xl cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-primary/10 text-primary font-semibold border-l-2 border-primary'
-                            : 'text-on-surface hover:bg-surface-container-low'
+                            ? 'bg-primary-container text-on-primary-container font-medium shadow-2xs'
+                            : 'hover:bg-surface-container-low text-on-surface'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-5 h-5 rounded-md glass-icon-badge flex items-center justify-center text-on-surface-variant">
-                            <span className="material-symbols-outlined text-[13px]">{file.icon}</span>
-                          </div>
-                          <span className="truncate text-xs">{file.name}</span>
+                          <span className="material-symbols-outlined text-[16px] flex-shrink-0 text-primary">
+                            {f.icon || 'description'}
+                          </span>
+                          <span className="truncate">{f.name}</span>
                         </div>
-                        <span className="font-code-sm text-[10px] text-on-surface-variant/70">{file.size}</span>
+                        <span className="text-[10px] text-on-surface-variant/70 flex-shrink-0">
+                          {f.size}
+                        </span>
                       </div>
                     );
                   })}
@@ -230,101 +286,68 @@ index 4080eed..3850909 100644
         </div>
       </aside>
 
-      {/* 2. MAIN CODE & DIFF VIEWER PANE */}
-      <main className="flex-1 h-full flex flex-col bg-surface overflow-hidden min-w-0">
-        {/* Top File Bar & Mode Switcher */}
-        <div className="flex-shrink-0 bg-surface-container-lowest px-4 sm:px-space-md py-space-xs border-b border-surface-container-high/60 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center text-primary shadow-xs">
-              <span className="material-symbols-outlined text-[20px]">description</span>
-            </div>
-            <div>
-              <span className="font-code-sm text-xs text-on-surface font-semibold truncate block">{activeFile}</span>
-              <span className="font-code-sm text-[10px] text-on-surface-variant">Last modified by AI Autonomous Fleet</span>
-            </div>
+      {/* 2. MAIN CODE & DIFF VIEWER STAGE */}
+      <main className="flex-1 flex flex-col h-full min-w-0 bg-surface">
+        {/* Editor Toolbar Header */}
+        <header className="flex-shrink-0 bg-surface-container-lowest px-4 py-2 border-b border-surface-container-high/60 flex items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="material-symbols-outlined text-primary text-[20px]">code</span>
+            <span className="font-code-sm text-body-sm font-semibold text-on-surface truncate">
+              {activeFile}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {showToast && (
-              <span className="px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[11px] font-bold">
-                {toastMessage}
-              </span>
-            )}
-
-            {/* Mode Switcher */}
-            <div className="inline-flex p-1 bg-surface-container rounded-xl gap-1">
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {/* View Mode Switcher */}
+            <div className="inline-flex p-0.5 bg-surface-container rounded-lg">
               <button
                 onClick={() => setActiveMode('code')}
-                className={`px-3 py-1 rounded-lg text-label-sm font-label-sm transition-all flex items-center gap-1.5 ${
-                  activeMode === 'code' ? 'glass-icon-btn-active font-semibold shadow-xs' : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                className={`px-2.5 py-1 rounded text-label-sm font-label-sm transition-all ${
+                  activeMode === 'code' ? 'bg-surface text-on-surface font-semibold shadow-2xs' : 'text-on-surface-variant'
                 }`}
               >
-                <span className="material-symbols-outlined text-[15px]">code</span>
-                <span>Code View</span>
+                Code
               </button>
               <button
                 onClick={() => setActiveMode('diff')}
-                className={`px-3 py-1 rounded-lg text-label-sm font-label-sm transition-all flex items-center gap-1.5 ${
-                  activeMode === 'diff' ? 'glass-icon-btn-active font-semibold shadow-xs' : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                className={`px-2.5 py-1 rounded text-label-sm font-label-sm transition-all ${
+                  activeMode === 'diff' ? 'bg-surface text-on-surface font-semibold shadow-2xs' : 'text-on-surface-variant'
                 }`}
               >
-                <span className="material-symbols-outlined text-[15px]">difference</span>
-                <span>Agent Git Diff</span>
+                Git Diff
               </button>
             </div>
 
             <button
               onClick={copyToClipboard}
-              className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-all"
-              title="Copy code"
+              className="p-1.5 rounded-lg glass-icon-btn text-on-surface-variant hover:text-on-surface"
+              title="Copy code to clipboard"
             >
               <span className="material-symbols-outlined text-[18px]">content_copy</span>
             </button>
           </div>
+        </header>
+
+        {/* Code Content Canvas */}
+        <div className="flex-1 overflow-auto p-4 bg-[#1e1e1e] text-[#d4d4d4] font-code-sm text-[12px] leading-relaxed select-text">
+          <pre className="m-0 font-code-sm whitespace-pre">
+            {activeMode === 'code' ? currentContent : currentDiff}
+          </pre>
         </div>
 
-        {/* Code Content or Diff Content */}
-        <div className="flex-1 overflow-y-auto p-space-md font-code-sm text-[13px] bg-surface-container-lowest">
-          {activeMode === 'code' ? (
-            <div className="rounded-xl border border-surface-container-high/60 overflow-hidden bg-surface-container-lowest">
-              <div className="p-3 bg-surface-container-low/40 border-b border-surface-container-low flex items-center justify-between font-code-sm text-[11px] text-on-surface-variant">
-                <span>UTF-8 · JavaScript / SQL</span>
-                <span>{currentContent.split('\n').length} lines</span>
-              </div>
-              <pre className="p-4 overflow-x-auto text-on-surface leading-relaxed">
-                {currentContent.split('\n').map((line, idx) => (
-                  <div key={idx} className="table-row">
-                    <span className="table-cell pr-4 text-right select-none text-on-surface-variant/40 text-[11px]">{idx + 1}</span>
-                    <span className="table-cell">{line}</span>
-                  </div>
-                ))}
-              </pre>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-surface-container-high/60 overflow-hidden bg-surface-container-lowest">
-              <div className="p-3 bg-secondary/5 border-b border-secondary/20 flex items-center justify-between font-code-sm text-[11px] text-secondary font-semibold">
-                <span>Agent PR #842 Code Review Diff</span>
-                <span>Comparing with main branch</span>
-              </div>
-              <pre className="p-4 overflow-x-auto font-code-sm text-[12px] leading-relaxed">
-                {currentDiff.split('\n').map((line, idx) => {
-                  const isAdd = line.startsWith('+');
-                  const isDel = line.startsWith('-');
-                  return (
-                    <div
-                      key={idx}
-                      className={`${
-                        isAdd ? 'bg-emerald-500/10 text-emerald-700' : isDel ? 'bg-rose-500/10 text-rose-700' : 'text-on-surface'
-                      } px-1 rounded`}
-                    >
-                      {line}
-                    </div>
-                  );
-                })}
-              </pre>
-            </div>
+        {/* Footer Status Bar */}
+        <footer className="flex-shrink-0 bg-surface-container-lowest px-4 py-1.5 border-t border-surface-container-low flex items-center justify-between text-body-sm font-code-sm text-[11px] text-on-surface-variant">
+          <div className="flex items-center gap-3">
+            <span>Branch: <strong>{currentRepoData.branch.replace('git:', '')}</strong></span>
+            <span>Encoding: UTF-8</span>
+          </div>
+          {showToast && (
+            <span className="text-primary font-semibold flex items-center gap-1">
+              <span className="material-symbols-outlined text-[13px]">check</span>
+              {toastMessage}
+            </span>
           )}
-        </div>
+        </footer>
       </main>
     </div>
   );

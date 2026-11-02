@@ -69,10 +69,17 @@ export default function SettingsWorkspace() {
   const [newMcpUrl, setNewMcpUrl] = useState('');
   const [showQrModal, setShowQrModal] = useState(false);
 
-  // Mock Active Linked Devices
+  const getDeviceInfo = () => {
+    if (typeof window === 'undefined') return 'Desktop Browser';
+    const ua = navigator.userAgent;
+    const os = ua.includes('Mac') ? 'macOS' : ua.includes('Win') ? 'Windows' : ua.includes('Linux') ? 'Linux' : 'Desktop';
+    const browser = ua.includes('Chrome') ? 'Chrome' : ua.includes('Firefox') ? 'Firefox' : ua.includes('Safari') ? 'Safari' : ua.includes('Edge') ? 'Edge' : 'Web';
+    return `${os} · ${browser}`;
+  };
+
+  // Active Linked Device Session
   const [activeSessions, setActiveSessions] = useState([
-    { id: 1, name: 'MacBook Pro 16" · Chrome', location: 'Mumbai, India', ip: '103.22.41.12', active: 'Active now (This Device)', icon: 'laptop_mac' },
-    { id: 2, name: 'Linux Dev Workstation · VS Code', location: 'Pune, India', ip: '103.22.42.88', active: 'Active 2h ago', icon: 'desktop_windows' }
+    { id: 1, name: getDeviceInfo(), location: 'Primary Web Session', ip: 'Current Device', active: 'Active now (This Device)', icon: 'desktop_windows' }
   ]);
 
   // Mock Connected MCP Tool Servers
@@ -139,8 +146,8 @@ export default function SettingsWorkspace() {
     { id: 'chats-settings', group: 'Account & Communication', icon: 'chat', label: 'Chats & Wallpapers', subtext: 'Vector pattern, text scale, enter key' },
     { id: 'notifications', group: 'Account & Communication', icon: 'notifications', label: 'Notifications', subtext: 'Sound alerts & quiet hours' },
     { id: 'calls-settings', group: 'Account & Communication', icon: 'call', label: 'Calls & Hardware', subtext: 'Mic/camera, AI noise cancellation' },
-    { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: '4.2 GB used · 2.4M tokens', badge: '4.2 GB' },
-    { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: '2 active (MacBook, Linux)', badge: `${activeSessions.length} active` },
+    { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Client cache & local database', badge: 'Ready' },
+    { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: `${activeSessions.length} active session`, badge: `${activeSessions.length} active` },
 
     { id: 'appearance', group: 'Preferences & Support', icon: 'palette', label: 'Appearance', subtext: 'Ivory Light / Dark Slate theme' },
     { id: 'language', group: 'Preferences & Support', icon: 'language', label: 'Language & Accessibility', subtext: 'Language, contrast & motion' },
@@ -387,26 +394,14 @@ export default function SettingsWorkspace() {
               {/* Specialist Agents Lifecycle */}
               <section className="space-y-space-sm">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Agents & Specialist Lifecycle</h2>
-                <div className="space-y-2">
-                  <div className="p-space-md rounded-xl bg-secondary-fixed/20 border border-secondary-fixed flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl glass-icon-badge text-secondary flex items-center justify-center flex-shrink-0">
-                        <span className="material-symbols-outlined text-[22px]">schema</span>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-headline-sm text-body-lg text-on-surface font-semibold">Data Architect Agent</h3>
-                          <span className="px-2 py-0.2 rounded bg-secondary-fixed text-on-secondary-fixed font-code-sm text-[10px] uppercase font-bold">Temporary Specialist</span>
-                          <span className="px-2 py-0.2 rounded-full bg-secondary text-on-secondary font-code-sm text-[10px]">Expires in {specialistExpiresIn}</span>
-                        </div>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Invited for high-velocity telemetry schema benchmark & TimescaleDB evaluation.</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <button onClick={() => { setSpecialistExpiresIn('3h 48m'); triggerToast('Specialist time extended by +2 hours'); }} className="px-3 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm border border-secondary-fixed hover:bg-surface-container">Extend Time</button>
-                      <button onClick={() => triggerToast('Data Architect agent session revoked')} className="px-3 py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm hover:bg-secondary-container">Revoke Now</button>
-                    </div>
+                <div className="p-space-md rounded-xl bg-surface-container-lowest border border-dashed border-surface-container-high text-center space-y-2">
+                  <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center mx-auto">
+                    <span className="material-symbols-outlined text-[20px]">smart_toy</span>
                   </div>
+                  <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Temporary Specialist Agents Active</h3>
+                  <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+                    Specialist agents temporarily invoked during squad deliberations will appear here with TTL session management.
+                  </p>
                 </div>
               </section>
             </div>
@@ -493,27 +488,19 @@ export default function SettingsWorkspace() {
             <div className="space-y-space-md">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Agent Activity & Decision Audit Trace</h2>
-                <button onClick={() => triggerToast('Audit log CSV exported!')} className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+                <button onClick={() => triggerToast('Audit log is clean')} className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1">
                   <span className="material-symbols-outlined text-[16px]">file_download</span> Export CSV
                 </button>
               </div>
 
-              <div className="bg-surface-container-lowest rounded-xl border border-surface-container-high divide-y divide-surface-container-low font-code-sm text-[12px] shadow-xs">
-                {[
-                  { time: '10:42:15 AM', agent: 'Tech Lead Agent', action: 'Invoked MCP GitHub tool: create_issue #841', status: 'Approved', color: 'text-emerald-600' },
-                  { time: '10:38:00 AM', agent: 'Data Architect Agent', action: 'Evaluated TimescaleDB hypertable partition schema', status: 'Completed', color: 'text-primary' },
-                  { time: '10:15:22 AM', agent: 'QA Verification Agent', action: 'Ran regression suite spec: 142 tests passed', status: 'Passed', color: 'text-emerald-600' },
-                  { time: '09:50:11 AM', agent: 'System Sentinel', action: 'Verified zero-retention memory enclave handshake', status: 'Verified', color: 'text-secondary' }
-                ].map((log, idx) => (
-                  <div key={idx} className="p-3 flex items-center justify-between gap-3 hover:bg-surface-container-low/50">
-                    <div className="flex items-center gap-3">
-                      <span className="text-on-surface-variant/70">{log.time}</span>
-                      <span className="font-semibold text-on-surface">{log.agent}:</span>
-                      <span className="text-on-surface-variant truncate">{log.action}</span>
-                    </div>
-                    <span className={`font-semibold ${log.color}`}>{log.status}</span>
-                  </div>
-                ))}
+              <div className="bg-surface-container-lowest rounded-xl border border-dashed border-surface-container-high p-8 text-center space-y-2 shadow-xs">
+                <div className="w-12 h-12 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-xs">
+                  <span className="material-symbols-outlined text-[24px]">history_toggle_drop_down</span>
+                </div>
+                <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Audit Logs Recorded Yet</h3>
+                <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+                  Autonomous agent tool executions, GitHub PR proposals, and policy approvals will be recorded here in real-time.
+                </p>
               </div>
             </div>
           )}
@@ -612,7 +599,7 @@ export default function SettingsWorkspace() {
                     className="w-full accent-secondary cursor-pointer"
                   />
                   <p style={{ fontSize: `${fontScale}px` }} className="p-2 rounded bg-surface-container-low text-on-surface transition-all">
-                    Sample Message Preview: "Tech Lead Agent created GitHub issue #841."
+                    Preview: "The autonomous agent team is ready to collaborate on your engineering tasks."
                   </p>
                 </div>
 
@@ -664,15 +651,15 @@ export default function SettingsWorkspace() {
                   <div>
                     <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Microphone Input</label>
                     <select className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                      <option>Default - MacBook Pro Microphone</option>
-                      <option>External USB Headset</option>
+                      <option>System Default Microphone</option>
+                      <option>External Headset / Input</option>
                     </select>
                   </div>
                   <div>
                     <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Speakers / Headphones</label>
                     <select className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                      <option>Default - MacBook Pro Speakers</option>
-                      <option>External Audio Output</option>
+                      <option>System Default Audio Output</option>
+                      <option>External Speakers / Headset</option>
                     </select>
                   </div>
                 </div>
@@ -697,18 +684,16 @@ export default function SettingsWorkspace() {
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-headline-sm text-label-md text-on-surface font-semibold">Local Storage Usage (4.2 GB of 10 GB)</span>
-                    <span className="font-code-sm text-[12px] text-primary font-bold">42% Used</span>
+                    <span className="font-headline-sm text-label-md text-on-surface font-semibold">Local Storage & Cache State</span>
+                    <span className="font-code-sm text-[12px] text-primary font-bold">Ready</span>
                   </div>
-                  <div className="w-full h-3 rounded-full bg-surface-container-high overflow-hidden flex">
-                    <div className="h-full bg-primary" style={{ width: '25%' }} title="Media & Files (2.5 GB)" />
-                    <div className="h-full bg-secondary" style={{ width: '12%' }} title="Chat Logs (1.2 GB)" />
-                    <div className="h-full bg-tertiary-fixed" style={{ width: '5%' }} title="Cache (0.5 GB)" />
+                  <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden flex">
+                    <div className="h-full bg-primary" style={{ width: '10%' }} title="IndexedDB & Local State" />
+                    <div className="h-full bg-secondary" style={{ width: '5%' }} title="Realtime Cache" />
                   </div>
                   <div className="flex items-center gap-4 mt-2 font-code-sm text-[11px] text-on-surface-variant">
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Media (2.5 GB)</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-secondary" /> Messages (1.2 GB)</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-tertiary-fixed" /> Cache (0.5 GB)</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Persistent Local State</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-secondary" /> Ephemeral Sync Cache</span>
                   </div>
                 </div>
 
@@ -717,7 +702,7 @@ export default function SettingsWorkspace() {
                     <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Clear Local Temporary Cache</h3>
                     <p className="font-body-sm text-body-sm text-on-surface-variant">Frees temporary cached files without affecting conversation history.</p>
                   </div>
-                  <button onClick={() => triggerToast('Local cache cleared (0.5 GB freed)')} className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md">
+                  <button onClick={() => triggerToast('Local temporary cache cleared successfully.')} className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md">
                     Clear Cache
                   </button>
                 </div>

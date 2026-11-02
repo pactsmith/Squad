@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useChatStore } from '../data/chatStore';
 import { authStore } from '../data/authStore';
+import { apiService } from '../data/apiService';
+import { ALL_AGENTS } from '../data/agentRegistry';
 
 export default function CallsWorkspace() {
   const store = useChatStore();
@@ -13,6 +15,25 @@ export default function CallsWorkspace() {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0); // 00:00
   const [inCall, setInCall] = useState(false);
+  const [selectedCallTarget, setSelectedCallTarget] = useState(null);
+  const [directoryUsers, setDirectoryUsers] = useState([]);
+  const [isLoadingContacts, setIsLoadingContacts] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoadingContacts(true);
+    apiService.auth.searchProfiles('')
+      .then(({ data }) => {
+        if (!isMounted) return;
+        setIsLoadingContacts(false);
+        const filtered = (data || []).filter(u => u.id !== currentUser.id && u.id !== currentUser.dbId);
+        setDirectoryUsers(filtered);
+      })
+      .catch(() => {
+        if (isMounted) setIsLoadingContacts(false);
+      });
+    return () => { isMounted = false; };
+  }, [currentUser?.id, currentUser?.dbId]);
 
   useEffect(() => {
     if (!inCall) return;
@@ -210,7 +231,7 @@ export default function CallsWorkspace() {
                 </div>
               </div>
             ) : (
-              /* CONTACTS TAB VIEW */
+              /* CONTACTS TAB VIEW (LIVE SUPABASE DIRECTORY & REGISTERED AGENTS) */
               <div className="flex flex-col gap-space-md">
                 {/* AI Teammates Subsection */}
                 <div className="flex flex-col gap-space-xs">
@@ -218,111 +239,107 @@ export default function CallsWorkspace() {
                     <div className="flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[16px] text-secondary">smart_toy</span>
                       <span className="text-label-sm font-label-sm uppercase tracking-wider text-secondary font-semibold">
-                        AI Teammates
+                        Autonomous AI Teammates
                       </span>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px]">
-                      3 Available
+                    <span className="px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-bold">
+                      {Object.keys(ALL_AGENTS).length} Available
                     </span>
                   </div>
 
-                  {/* Tech Lead Agent */}
-                  <div className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
-                        <span className="material-symbols-outlined text-[20px]">architecture</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-body-md font-body-md text-on-surface font-medium">Tech Lead Agent</span>
-                          <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />
+                  {Object.values(ALL_AGENTS).slice(0, 4).map((agent) => (
+                    <div key={agent.id} className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary flex-shrink-0">
+                          <span className="material-symbols-outlined text-[20px]">{agent.icon}</span>
                         </div>
-                        <span className="text-label-sm font-label-sm text-on-surface-variant truncate max-w-[200px]">
-                          System specs & RFCs
-                        </span>
-                      </div>
-                    </div>
-                    <button className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary" title="Invite to Call">
-                      <span className="material-symbols-outlined text-[18px]">add_call</span>
-                    </button>
-                  </div>
-
-                  {/* QA Agent */}
-                  <div className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-secondary">
-                        <span className="material-symbols-outlined text-[20px]">verified</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-body-md font-body-md text-on-surface font-medium">QA Agent</span>
-                          <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />
-                        </div>
-                        <span className="text-label-sm font-label-sm text-on-surface-variant truncate max-w-[200px]">
-                          Test suites & benchmarks
-                        </span>
-                      </div>
-                    </div>
-                    <button className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary" title="Invite to Call">
-                      <span className="material-symbols-outlined text-[18px]">add_call</span>
-                    </button>
-                  </div>
-
-                  {/* Data Architect Agent */}
-                  <div className="p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-on-surface">
-                        <span className="material-symbols-outlined text-[20px]">database</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-body-md font-body-md text-on-surface font-medium">Data Architect</span>
-                          <span className="w-1.5 h-1.5 rounded-full bg-tertiary-fixed" />
-                        </div>
-                        <span className="text-label-sm font-label-sm text-on-surface-variant truncate max-w-[200px]">
-                          Hypertables & indexes
-                        </span>
-                      </div>
-                    </div>
-                    <button className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary" title="Invite to Call">
-                      <span className="material-symbols-outlined text-[18px]">add_call</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* People Directory */}
-                <div className="flex flex-col gap-space-xs pt-space-xs">
-                  <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline px-1 font-semibold">
-                    People Directory
-                  </span>
-                  {[
-                    { name: 'Aman Sharma', initials: 'AS', status: 'Available', color: 'bg-primary-fixed text-on-primary-fixed' },
-                    { name: 'Anjali Patel', initials: 'AP', status: 'Offline · Last seen 2h ago', color: 'bg-secondary-fixed text-on-secondary-fixed' },
-                    { name: 'Biplab Roy', initials: 'BR', status: 'Available', color: 'bg-surface-container-high text-on-surface' },
-                    { name: 'Rahul Sharma', initials: 'RS', status: 'In Call', inCall: true, color: 'bg-primary text-on-primary' }
-                  ].map((p) => (
-                    <div key={p.name} className="p-space-sm rounded-xl hover:bg-surface-container-low flex items-center justify-between transition-colors">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`w-8 h-8 rounded-full glass-icon-avatar ${p.color} flex items-center justify-center font-label-md font-semibold`}>
-                          {p.initials}
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-body-md font-body-md text-on-surface font-medium">{p.name}</span>
-                          <span className={`text-body-sm font-body-sm ${p.inCall ? 'text-secondary font-semibold' : 'text-on-surface-variant'}`}>
-                            {p.status}
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-body-md font-body-md text-on-surface font-medium truncate">{agent.name}</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          </div>
+                          <span className="text-label-sm font-label-sm text-on-surface-variant truncate max-w-[200px]">
+                            {agent.role}
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary">
-                          <span className="material-symbols-outlined text-[16px]">call</span>
-                        </button>
-                        <button className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-secondary">
-                          <span className="material-symbols-outlined text-[16px]">videocam</span>
-                        </button>
-                      </div>
+                      <button 
+                        onClick={() => {
+                          setSelectedCallTarget({ ...agent, isAgent: true });
+                          setInCall(true);
+                        }}
+                        className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-primary hover:text-secondary flex-shrink-0" 
+                        title={`Connect Voice Call with ${agent.name}`}
+                      >
+                        <span className="material-symbols-outlined text-[18px]">add_call</span>
+                      </button>
                     </div>
                   ))}
+                </div>
+
+                {/* Real Supabase People Directory */}
+                <div className="flex flex-col gap-space-xs pt-space-xs border-t border-surface-container">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
+                      People Directory
+                    </span>
+                    <span className="font-code-sm text-[10px] text-on-surface-variant font-medium">
+                      {directoryUsers.length} Registered
+                    </span>
+                  </div>
+
+                  {isLoadingContacts ? (
+                    <div className="py-6 text-center text-xs text-on-surface-variant flex items-center justify-center gap-2">
+                      <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+                      <span>Loading team directory...</span>
+                    </div>
+                  ) : directoryUsers.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-surface-container-low text-center border border-dashed border-surface-container-high space-y-1">
+                      <span className="material-symbols-outlined text-[22px] text-outline">group_off</span>
+                      <p className="text-xs font-semibold text-on-surface">No other team members yet</p>
+                      <p className="text-[10px] text-outline">Registered accounts will appear here automatically.</p>
+                    </div>
+                  ) : (
+                    directoryUsers.map((p) => (
+                      <div key={p.id} className="p-space-sm rounded-xl hover:bg-surface-container-low flex items-center justify-between transition-colors">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-label-md font-semibold flex-shrink-0">
+                            {p.avatar_initials || (p.full_name || 'U').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-body-md font-body-md text-on-surface font-medium truncate">{p.full_name}</span>
+                            <span className="text-[10px] font-code-sm text-on-surface-variant truncate">
+                              @{p.username || 'user'} · {p.role_title || 'Engineer'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <button 
+                            onClick={() => {
+                              setSelectedCallTarget(p);
+                              setIsVideoOff(true);
+                              setInCall(true);
+                            }}
+                            className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary"
+                            title={`Call ${p.full_name}`}
+                          >
+                            <span className="material-symbols-outlined text-[16px]">call</span>
+                          </button>
+                          <button 
+                            onClick={() => {
+                              setSelectedCallTarget(p);
+                              setIsVideoOff(false);
+                              setInCall(true);
+                            }}
+                            className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-secondary"
+                            title={`Video Call ${p.full_name}`}
+                          >
+                            <span className="material-symbols-outlined text-[16px]">videocam</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}
@@ -340,10 +357,10 @@ export default function CallsWorkspace() {
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="text-headline-md font-headline-md text-on-surface font-semibold">
-                        Accident Detection Sync
+                        {selectedCallTarget ? (selectedCallTarget.isAgent ? `${selectedCallTarget.name} Deliberation` : `Direct Call with ${selectedCallTarget.full_name}`) : 'Team Collaboration Session'}
                       </h2>
                       <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px]">
-                        Direct + AI Specialist
+                        {selectedCallTarget?.isAgent ? 'Autonomous Agent' : 'Encrypted P2P Session'}
                       </span>
                     </div>
                     <p className="text-body-sm font-body-sm text-on-surface-variant">
@@ -392,33 +409,43 @@ export default function CallsWorkspace() {
                     </div>
                   </div>
 
-                  {/* Participant 2: AI Tech Lead Agent */}
+                  {/* Participant 2: Connected Peer / Agent */}
                   <div className="relative bg-surface-container-highest/15 backdrop-blur border border-outline-variant/20 rounded-xl overflow-hidden flex flex-col items-center justify-center p-space-md">
                     <div className="relative flex flex-col items-center gap-space-sm text-center">
                       <div className="w-24 h-24 rounded-2xl bg-primary text-tertiary-fixed flex items-center justify-center shadow-lg relative border border-tertiary-fixed/30">
-                        <span className="material-symbols-outlined text-[48px]">neurology</span>
+                        {selectedCallTarget?.isAgent ? (
+                          <span className="material-symbols-outlined text-[48px]">{selectedCallTarget.icon || 'smart_toy'}</span>
+                        ) : (
+                          <span className="font-headline-md text-2xl font-bold text-white">
+                            {selectedCallTarget?.avatar_initials || (selectedCallTarget?.full_name || 'TM').slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
                         <span className="absolute -top-1 -right-1 flex h-4 w-4">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary-fixed opacity-75" />
-                          <span className="relative inline-flex rounded-full h-4 w-4 bg-tertiary-fixed" />
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500" />
                         </span>
                       </div>
                       <div className="flex flex-col items-center">
-                        <span className="text-headline-sm font-headline-sm text-on-primary font-semibold">Tech Lead AI</span>
-                        <span className="text-label-sm font-label-sm text-tertiary-fixed">Agent Specialist · Active Listener</span>
+                        <span className="text-headline-sm font-headline-sm text-on-primary font-semibold">
+                          {selectedCallTarget ? (selectedCallTarget.isAgent ? selectedCallTarget.name : selectedCallTarget.full_name) : 'Team Channel'}
+                        </span>
+                        <span className="text-label-sm font-label-sm text-tertiary-fixed">
+                          {selectedCallTarget ? (selectedCallTarget.isAgent ? selectedCallTarget.role : `@${selectedCallTarget.username || 'member'}`) : 'Live Channel'}
+                        </span>
                       </div>
 
                       <div className="px-3 py-1.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface text-body-sm font-body-sm max-w-xs text-center border border-outline/30 mt-space-xs">
                         <div className="flex items-center justify-center gap-1 text-[11px] text-tertiary-fixed uppercase font-code-sm mb-0.5">
-                          <span className="material-symbols-outlined text-[13px]">hearing</span>
-                          <span>AI Intelligence Active</span>
+                          <span className="material-symbols-outlined text-[13px]">lock</span>
+                          <span>E2EE Audio/Video Verified</span>
                         </div>
-                        “Listening & ready to capture meeting decisions & tasks...”
+                        Secure session connected via WebRTC signaling.
                       </div>
                     </div>
 
                     <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded bg-inverse-surface/80 backdrop-blur text-inverse-on-surface text-label-sm font-label-sm flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[16px] text-secondary">memory</span>
-                      <span>Autonomous Observer (Listening)</span>
+                      <span className="material-symbols-outlined text-[16px] text-secondary">videocam</span>
+                      <span>Connected</span>
                     </div>
                   </div>
                 </div>
@@ -548,8 +575,8 @@ export default function CallsWorkspace() {
                   <span>{currentUser.name} (Host)</span>
                 </span>
                 <span className="px-2.5 py-1 rounded bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[13px]">smart_toy</span>
-                  <span>Tech Lead AI</span>
+                  <span className="material-symbols-outlined text-[13px]">{selectedCallTarget?.isAgent ? (selectedCallTarget.icon || 'smart_toy') : 'person'}</span>
+                  <span>{selectedCallTarget ? (selectedCallTarget.isAgent ? selectedCallTarget.name : selectedCallTarget.full_name) : 'All Members'}</span>
                 </span>
               </div>
             </div>

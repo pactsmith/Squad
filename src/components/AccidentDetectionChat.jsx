@@ -1256,7 +1256,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   </div>
                   <p className="font-body-md text-body-md text-on-surface-variant mb-3 leading-relaxed">
                     {isResolved 
-                      ? '✅ Arbitrated in favor of PostgreSQL + TimescaleDB with JSONB payload fallback for dynamic vendor telemetry.'
+                      ? (msg.resolutionText || '✅ Decision marked as resolved by engineering lead.')
                       : msg.summary}
                   </p>
                   <div className="flex items-center justify-end gap-2 flex-wrap">
@@ -1336,7 +1336,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       ) : (
                         <span className="px-3 py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold flex items-center gap-1.5">
                           <span className="material-symbols-outlined text-[15px]">check</span>
-                          Issue Created #841
+                          {msg.issueNumber ? `Issue Created #${msg.issueNumber}` : 'Action Approved & Executed'}
                         </span>
                       )}
                     </div>
@@ -1979,7 +1979,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   <span className="material-symbols-outlined text-[20px]">gavel</span>
                 </div>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Consensus Matrix: TimescaleDB vs MongoDB
+                  Consensus Matrix & Architectural Trade-offs
                 </h3>
               </div>
               <button 
@@ -1991,19 +1991,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-body-sm">
               <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <h4 className="font-headline-sm text-primary font-bold mb-1">TimescaleDB</h4>
+                <h4 className="font-headline-sm text-primary font-bold mb-1">Option A: Relational / Time-Series Engine</h4>
                 <ul className="list-disc pl-4 space-y-1 text-on-surface-variant text-[12px]">
-                  <li>ACID transactional safety for crash verification</li>
-                  <li>Native hypertable compression (85% footprint reduction)</li>
-                  <li>Roll-over window aggregation functions</li>
+                  <li>ACID transactional safety for mission-critical telemetry</li>
+                  <li>Native chunk compression and time-bucket indexing</li>
+                  <li>Standard SQL analytics and relational foreign keys</li>
                 </ul>
               </div>
               <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <h4 className="font-headline-sm text-secondary font-bold mb-1">MongoDB</h4>
+                <h4 className="font-headline-sm text-secondary font-bold mb-1">Option B: Document / Key-Value Store</h4>
                 <ul className="list-disc pl-4 space-y-1 text-on-surface-variant text-[12px]">
-                  <li>Dynamic nested document schema</li>
-                  <li>Zero-migration firmware schema evolutions</li>
-                  <li>Native horizontal sharding</li>
+                  <li>Dynamic nested JSON payload schema without pre-migrations</li>
+                  <li>High write concurrency across distributed sensor nodes</li>
+                  <li>Native horizontal scaling and partition sharding</li>
                 </ul>
               </div>
             </div>
@@ -2018,13 +2018,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 onClick={() => {
                   const decisionMsg = (currentChat?.messages || []).find((m) => m?.type === 'decision-card');
                   if (decisionMsg) {
-                    store.updateMessage(selectedChat, decisionMsg.id, { status: 'resolved' });
+                    store.updateMessage(selectedChat, decisionMsg.id, { 
+                      status: 'resolved',
+                      resolutionText: '✅ Option A selected: Relational time-series engine with JSONB fallback approved by engineering lead.'
+                    });
                   }
                   setArbitrateModal(false);
                 }}
                 className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md shadow-xs hover:bg-primary-container transition-colors"
               >
-                Confirm TimescaleDB Choice
+                Confirm Architecture Selection
               </button>
             </div>
           </div>

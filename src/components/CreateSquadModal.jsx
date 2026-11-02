@@ -45,7 +45,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
     { id: 'product-mgr', name: 'Product Manager', role: 'Specs & roadmap' },
     { id: 'security-agent', name: 'Security Sentinel', role: 'Zero-retention enclave' },
     { id: 'ux-designer', name: 'UX Designer', role: 'Design systems & UI' },
-    { id: 'database-arch', name: 'Database Architect', role: 'Postgres & Timescale' }
+    { id: 'database-arch', name: 'Database Architect', role: 'PostgreSQL & Schema Design' }
   ];
 
   const handleAddTag = (e) => {
