@@ -314,6 +314,55 @@ export const chatStore = {
     emitChange();
   },
 
+  // Delete multiple messages
+  deleteMultipleMessages(chatId, messageIds) {
+    if (!storeChats[chatId] || !Array.isArray(messageIds) || messageIds.length === 0) return;
+    const idsSet = new Set(messageIds);
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: (storeChats[chatId].messages || []).filter((m) => !idsSet.has(m.id))
+    };
+    emitChange();
+  },
+
+  // Toggle pin message in squad chat
+  togglePinMessage(chatId, messageId) {
+    if (!storeChats[chatId]) return false;
+    let nextPinned = false;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: (storeChats[chatId].messages || []).map((m) => {
+        if (m.id === messageId) {
+          nextPinned = !m.isPinned;
+          return { ...m, isPinned: nextPinned };
+        }
+        return m;
+      })
+    };
+    emitChange();
+    apiService.messages.togglePinMessage(messageId, !nextPinned).catch(console.warn);
+    return nextPinned;
+  },
+
+  // Toggle star message
+  toggleStarMessage(chatId, messageId) {
+    if (!storeChats[chatId]) return false;
+    let nextStarred = false;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: (storeChats[chatId].messages || []).map((m) => {
+        if (m.id === messageId) {
+          nextStarred = !m.isStarred;
+          return { ...m, isStarred: nextStarred };
+        }
+        return m;
+      })
+    };
+    emitChange();
+    apiService.messages.toggleStarMessage(messageId, !nextStarred).catch(console.warn);
+    return nextStarred;
+  },
+
   // Toggle emoji reaction on a message (Strictly ONE reaction per user per message) & sync to Supabase Realtime
   toggleReaction(chatId, messageId, emoji, userIdentifier, altIdentifiers = []) {
     if (!storeChats[chatId]) return;

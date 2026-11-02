@@ -212,3 +212,4 @@ export default function StartDirectChatModal({ currentUser, onClose, onSelectCha
     </div>
   );
 }
+

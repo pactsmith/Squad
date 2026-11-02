@@ -614,10 +614,15 @@ export const apiService = {
           role: msg.role_title,
           text: msg.text || '',
           isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
+          senderId: msg.sender_id,
           isAgent: Boolean(msg.is_agent),
           agentId: msg.agent_id,
           toolUsed: msg.tool_used,
           reactions: msg.reactions || {},
+          replyTo: msg.reply_to || null,
+          isPinned: Boolean(msg.is_pinned),
+          isStarred: Boolean(msg.is_starred),
+          forwarded: Boolean(msg.forwarded),
           createdAt: msg.created_at
         }));
 
@@ -627,7 +632,7 @@ export const apiService = {
       }
     },
 
-    async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null }) {
+    async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null, replyTo = null, forwarded = false }) {
       if (!squadId || (!text && type === 'message')) {
         return { data: null, error: 'Squad ID and message text required' };
       }
@@ -644,7 +649,11 @@ export const apiService = {
         is_agent: Boolean(isAgent),
         agent_id: agentId,
         tool_used: toolUsed,
-        reactions: {}
+        reactions: {},
+        reply_to: replyTo || null,
+        forwarded: Boolean(forwarded),
+        is_pinned: false,
+        is_starred: false
       };
 
       const { data, error } = await supabase
@@ -663,10 +672,15 @@ export const apiService = {
         role: data.role_title,
         text: data.text || '',
         isSelf: true,
+        senderId: data.sender_id,
         isAgent: Boolean(data.is_agent),
         agentId: data.agent_id,
         toolUsed: data.tool_used,
         reactions: data.reactions || {},
+        replyTo: data.reply_to || null,
+        isPinned: Boolean(data.is_pinned),
+        isStarred: Boolean(data.is_starred),
+        forwarded: Boolean(data.forwarded),
         createdAt: data.created_at
       };
 
@@ -684,12 +698,45 @@ export const apiService = {
       return { data, error };
     },
 
+    async togglePinMessage(messageId, currentPinnedState) {
+      if (!messageId) return { data: null, error: 'Message ID required' };
+      const nextState = !currentPinnedState;
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_pinned: nextState })
+        .eq('id', messageId)
+        .select()
+        .single();
+      return { data, isPinned: nextState, error };
+    },
+
+    async toggleStarMessage(messageId, currentStarredState) {
+      if (!messageId) return { data: null, error: 'Message ID required' };
+      const nextState = !currentStarredState;
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_starred: nextState })
+        .eq('id', messageId)
+        .select()
+        .single();
+      return { data, isStarred: nextState, error };
+    },
+
     async deleteMessage(messageId) {
       if (!messageId) return { data: null, error: 'Message ID required' };
       const { data, error } = await supabase
         .from('messages')
         .delete()
         .eq('id', messageId);
+      return { data, error };
+    },
+
+    async deleteMultipleMessages(messageIds) {
+      if (!messageIds || messageIds.length === 0) return { data: null, error: 'Message IDs required' };
+      const { data, error } = await supabase
+        .from('messages')
+        .delete()
+        .in('id', messageIds);
       return { data, error };
     },
 
@@ -718,10 +765,15 @@ export const apiService = {
               role: raw.role_title,
               text: raw.text || '',
               isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
+              senderId: raw.sender_id,
               isAgent: Boolean(raw.is_agent),
               agentId: raw.agent_id,
               toolUsed: raw.tool_used,
               reactions: raw.reactions || {},
+              replyTo: raw.reply_to || null,
+              isPinned: Boolean(raw.is_pinned),
+              isStarred: Boolean(raw.is_starred),
+              forwarded: Boolean(raw.forwarded),
               createdAt: raw.created_at
             };
             onInsert?.(mapped);
@@ -748,7 +800,11 @@ export const apiService = {
             }
             onUpdate?.({
               ...raw,
-              reactions
+              reactions,
+              replyTo: raw.reply_to || null,
+              isPinned: Boolean(raw.is_pinned),
+              isStarred: Boolean(raw.is_starred),
+              forwarded: Boolean(raw.forwarded)
             });
           }
         )
