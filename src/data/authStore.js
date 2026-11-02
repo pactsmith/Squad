@@ -143,6 +143,7 @@ export const authStore = {
             role: profile.role_title || 'Software Engineer',
             avatar: profile.avatar_initials || profile.full_name?.slice(0, 2).toUpperCase() || 'SV',
             defaultSquadRole: 'owner',
+            preferences: profile.preferences || {},
             tagline: profile.role_title || 'Software Engineer'
           };
         } else {
@@ -216,6 +217,7 @@ export const authStore = {
           role: newProf.role_title,
           avatar: newProf.avatar_initials,
           defaultSquadRole: 'owner',
+          preferences: {},
           isNewUser: true,
           tagline: newProf.role_title
         };
@@ -264,6 +266,41 @@ export const authStore = {
     }
     if (chatStore.loadSquadsFromSupabase) {
       chatStore.loadSquadsFromSupabase(target.id);
+    }
+  },
+
+  async updatePreferences(newPreferences) {
+    if (!authState.user) return;
+    const merged = { ...(authState.user.preferences || {}), ...newPreferences };
+    authState = {
+      ...authState,
+      user: {
+        ...authState.user,
+        preferences: merged
+      }
+    };
+    emitAuthChange();
+    if (authState.user.id) {
+      await apiService.auth.updatePreferences(authState.user.id, merged).catch(console.warn);
+    }
+  },
+
+  handleProfileDelta(payload) {
+    if (!authState.user) return;
+    const { new: newRecord } = payload;
+    if (!newRecord) return;
+    if (newRecord.id === authState.user.id) {
+      authState = {
+        ...authState,
+        user: {
+          ...authState.user,
+          name: newRecord.full_name || authState.user.name,
+          role: newRecord.role_title || authState.user.role,
+          avatar: newRecord.avatar_initials || authState.user.avatar,
+          preferences: newRecord.preferences || authState.user.preferences || {}
+        }
+      };
+      emitAuthChange();
     }
   },
 

@@ -182,7 +182,13 @@ export const chatStore = {
               ? s.connectedTools
               : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : []),
             activities: existingSquad.activities || [],
-            messages: dbMsgs || []
+            messages: dbMsgs || [],
+            isPinned: s.isPinned ?? existingSquad.isPinned ?? false,
+            isArchived: s.isArchived ?? existingSquad.isArchived ?? false,
+            isMuted: s.isMuted ?? existingSquad.isMuted ?? false,
+            isUnread: s.isUnread ?? existingSquad.isUnread ?? false,
+            isFavourite: s.isFavourite ?? existingSquad.isFavourite ?? false,
+            clearedAt: s.clearedAt || existingSquad.clearedAt || null
           };
         }
         storeChats = nextChats;
@@ -327,18 +333,22 @@ export const chatStore = {
     }
   },
 
-  // Toggle pin chat to top of the list
+  // Toggle pin chat to top of the list (Cross-device synced)
   togglePinChat(chatId) {
     if (!storeChats[chatId]) return;
+    const nextVal = !storeChats[chatId].isPinned;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      isPinned: !storeChats[chatId].isPinned
+      isPinned: nextVal
     };
     emitChange();
-    return storeChats[chatId].isPinned;
+    if (activeUserId) {
+      apiService.squads.updateMemberChatState(chatId, activeUserId, { is_pinned: nextVal }).catch(console.warn);
+    }
+    return nextVal;
   },
 
-  // Mute notifications (duration: '8 hours' | '1 week' | 'Always' | false)
+  // Mute notifications (duration: '8 hours' | '1 week' | 'Always' | false) (Cross-device synced)
   muteChat(chatId, duration) {
     if (!storeChats[chatId]) return;
     storeChats[chatId] = {
@@ -346,40 +356,70 @@ export const chatStore = {
       isMuted: duration
     };
     emitChange();
+    if (activeUserId) {
+      apiService.squads.updateMemberChatState(chatId, activeUserId, {
+        is_muted: duration ? String(duration) : null
+      }).catch(console.warn);
+    }
     return duration;
   },
 
-  // Toggle marked as unread
+  // Toggle marked as unread (Cross-device synced)
   toggleUnreadChat(chatId) {
     if (!storeChats[chatId]) return;
+    const nextVal = !storeChats[chatId].isUnread;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      isUnread: !storeChats[chatId].isUnread
+      isUnread: nextVal
     };
     emitChange();
-    return storeChats[chatId].isUnread;
+    if (activeUserId) {
+      apiService.squads.updateMemberChatState(chatId, activeUserId, { is_unread: nextVal }).catch(console.warn);
+    }
+    return nextVal;
   },
 
-  // Toggle favourite
+  // Mark chat as read when opened (Cross-device synced)
+  markChatAsRead(chatId) {
+    if (!storeChats[chatId] || !storeChats[chatId].isUnread) return;
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      isUnread: false
+    };
+    emitChange();
+    if (activeUserId) {
+      apiService.squads.updateMemberChatState(chatId, activeUserId, { is_unread: false }).catch(console.warn);
+    }
+  },
+
+  // Toggle favourite (Cross-device synced)
   toggleFavouriteChat(chatId) {
     if (!storeChats[chatId]) return;
+    const nextVal = !storeChats[chatId].isFavourite;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      isFavourite: !storeChats[chatId].isFavourite
+      isFavourite: nextVal
     };
     emitChange();
-    return storeChats[chatId].isFavourite;
+    if (activeUserId) {
+      apiService.squads.updateMemberChatState(chatId, activeUserId, { is_favourite: nextVal }).catch(console.warn);
+    }
+    return nextVal;
   },
 
-  // Archive / Unarchive chat
+  // Archive / Unarchive chat (Cross-device synced)
   toggleArchiveChat(chatId) {
     if (!storeChats[chatId]) return;
+    const nextVal = !storeChats[chatId].isArchived;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      isArchived: !storeChats[chatId].isArchived
+      isArchived: nextVal
     };
     emitChange();
-    return storeChats[chatId].isArchived;
+    if (activeUserId) {
+      apiService.squads.updateMemberChatState(chatId, activeUserId, { is_archived: nextVal }).catch(console.warn);
+    }
+    return nextVal;
   },
 
   // Add/remove list label tag
@@ -820,6 +860,181 @@ export const chatStore = {
       )
     };
     emitChange();
+  },
+
+  // ==========================================
+  // CROSS-DEVICE REALTIME DELTA HANDLERS
+  // ==========================================
+
+  // Handle Realtime Delta: squad_members updates (pinned, archived, muted, unread, favourite, cleared, squad joined/left)
+  handleMemberDelta(payload) {
+    const { eventType, new: newRecord, old: oldRecord } = payload;
+    const squadId = newRecord?.squad_id || oldRecord?.squad_id;
+    if (!squadId) return;
+
+    if (eventType === 'DELETE') {
+      // User left or was removed from this squad on another device
+      if (storeChats[squadId]) {
+        const copy = { ...storeChats };
+        delete copy[squadId];
+        storeChats = copy;
+        emitChange();
+      }
+      return;
+    }
+
+    if (eventType === 'INSERT') {
+      // User was added to a new squad on another device -> load it
+      if (!storeChats[squadId] && activeUserId) {
+        apiService.squads.getSquadById(squadId, activeUserId).then(({ data }) => {
+          if (data) {
+            storeChats = {
+              ...storeChats,
+              [squadId]: {
+                ...data,
+                router: {
+                  id: 'workspace-router',
+                  name: 'Workspace Router',
+                  role: 'Background orchestration',
+                  status: 'Active'
+                },
+                temporaryAgents: [],
+                activities: [],
+                messages: []
+              }
+            };
+            emitChange();
+          }
+        });
+      }
+      return;
+    }
+
+    if (eventType === 'UPDATE' && newRecord) {
+      if (storeChats[squadId]) {
+        const existing = storeChats[squadId];
+        const nextClearedAt = newRecord.cleared_at || existing.clearedAt;
+        let messages = existing.messages || [];
+
+        // If cleared_at timestamp was set on another device, filter out old messages
+        if (newRecord.cleared_at && newRecord.cleared_at !== existing.clearedAt) {
+          const clearedTime = new Date(newRecord.cleared_at).getTime();
+          messages = messages.filter((m) => {
+            if (!m.createdAt) return false;
+            return new Date(m.createdAt).getTime() > clearedTime;
+          });
+        }
+
+        storeChats[squadId] = {
+          ...existing,
+          isPinned: Boolean(newRecord.is_pinned),
+          isArchived: Boolean(newRecord.is_archived),
+          isMuted: newRecord.is_muted || false,
+          isUnread: Boolean(newRecord.is_unread),
+          isFavourite: Boolean(newRecord.is_favourite),
+          clearedAt: nextClearedAt,
+          messages
+        };
+        emitChange();
+      }
+    }
+  },
+
+  // Handle Realtime Delta: squads table updates (title, icon, governance, agents, mcp tools)
+  handleSquadDelta(payload) {
+    const { eventType, new: newRecord, old: oldRecord } = payload;
+    const squadId = newRecord?.id || oldRecord?.id;
+    if (!squadId) return;
+
+    if (eventType === 'DELETE') {
+      if (storeChats[squadId]) {
+        const copy = { ...storeChats };
+        delete copy[squadId];
+        storeChats = copy;
+        emitChange();
+      }
+      return;
+    }
+
+    if (eventType === 'UPDATE' && newRecord) {
+      if (storeChats[squadId]) {
+        const existing = storeChats[squadId];
+        storeChats[squadId] = {
+          ...existing,
+          title: newRecord.title || existing.title,
+          description: newRecord.description !== undefined ? newRecord.description : existing.description,
+          icon: newRecord.icon || existing.icon,
+          tags: newRecord.tags || existing.tags,
+          governance: newRecord.governance || existing.governance,
+          permanentAgentIds: newRecord.permanent_agent_ids || existing.permanentAgentIds,
+          connectedTools: Array.isArray(newRecord.connected_tools) ? newRecord.connected_tools : existing.connectedTools
+        };
+        emitChange();
+      }
+    }
+  },
+
+  // Handle Realtime Delta: live messages across any conversation
+  handleGlobalMessageDelta(payload, activeChatId = null) {
+    const { eventType, new: raw, old: oldRecord } = payload;
+    if (!raw && !oldRecord) return;
+    const squadId = raw?.squad_id || oldRecord?.squad_id;
+    if (!squadId || !storeChats[squadId]) return;
+
+    const existingChat = storeChats[squadId];
+
+    if (eventType === 'INSERT') {
+      // Check if message should be ignored due to cleared_at
+      if (existingChat.clearedAt && raw.created_at) {
+        if (new Date(raw.created_at).getTime() <= new Date(existingChat.clearedAt).getTime()) {
+          return;
+        }
+      }
+
+      // Check if already in local message list (deduplicate)
+      const currentMsgs = existingChat.messages || [];
+      if (currentMsgs.some((m) => m.id === raw.id)) return;
+
+      const mapped = {
+        id: raw.id,
+        time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: raw.type || 'message',
+        sender: raw.sender_name,
+        role: raw.role_title,
+        text: raw.text || '',
+        isSelf: activeUserId ? (raw.sender_id === activeUserId) : false,
+        isAgent: Boolean(raw.is_agent),
+        agentId: raw.agent_id,
+        toolUsed: raw.tool_used,
+        reactions: raw.reactions || {},
+        createdAt: raw.created_at
+      };
+
+      const isCurrentActive = activeChatId === squadId;
+      storeChats[squadId] = {
+        ...existingChat,
+        messages: [...currentMsgs, mapped],
+        isUnread: isCurrentActive ? false : true
+      };
+      emitChange();
+      return;
+    }
+
+    if (eventType === 'UPDATE' && raw) {
+      let reactions = raw.reactions || {};
+      if (typeof reactions === 'string') {
+        try { reactions = JSON.parse(reactions); } catch (e) { reactions = {}; }
+      }
+      this.updateMessage(squadId, raw.id, {
+        text: raw.text,
+        reactions
+      });
+      return;
+    }
+
+    if (eventType === 'DELETE' && oldRecord?.id) {
+      this.deleteMessage(squadId, oldRecord.id);
+    }
   },
 
   subscribe(listener) {

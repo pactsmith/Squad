@@ -1,9 +1,10 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
 import ErrorBoundary from './components/ErrorBoundary';
 import AuthScreen from './components/AuthScreen';
 import { useAuthStore } from './data/authStore';
+import { syncManager } from './data/syncManager';
 
 // Lazy-load secondary workspaces to enable code splitting and reduce initial bundle size
 const CallsWorkspace = lazy(() => import('./components/CallsWorkspace'));
@@ -31,15 +32,45 @@ export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
+  const currentUser = auth.getCurrentUser();
+  const [syncState, setSyncState] = useState(syncManager.getSnapshot());
+
+  // Initialize unified cross-device sync manager on login
+  useEffect(() => {
+    if (currentUser?.id) {
+      syncManager.init(currentUser.id);
+      const unsub = syncManager.subscribe(() => {
+        setSyncState(syncManager.getSnapshot());
+      });
+      return () => {
+        unsub();
+        syncManager.destroy();
+      };
+    }
+  }, [currentUser?.id]);
 
   if (!isAuthenticated) {
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
   }
 
   return (
-    <div className="flex h-screen w-full max-w-full overflow-hidden bg-surface text-on-surface">
+    <div className="flex h-screen w-full max-w-full overflow-hidden bg-surface text-on-surface relative">
       {/* 1. Global Navigation Rail (Fixed 68px) */}
       <NavigationRail activeView={activeView} setActiveView={setActiveView} />
+
+      {/* Cross-Device Sync Status Notification Banner (Discrete pill) */}
+      {!syncState.isOnline && (
+        <div className="fixed top-2 right-4 z-50 px-3 py-1 rounded-full bg-amber-500/90 text-white font-code-sm text-[11px] font-medium shadow-md flex items-center gap-1.5 backdrop-blur-xs animate-pulse">
+          <span className="material-symbols-outlined text-[14px]">cloud_off</span>
+          <span>Offline · {syncState.pendingCount} change{syncState.pendingCount === 1 ? '' : 's'} queued</span>
+        </div>
+      )}
+      {syncState.isOnline && syncState.status === 'syncing' && (
+        <div className="fixed top-2 right-4 z-50 px-3 py-1 rounded-full bg-primary/90 text-white font-code-sm text-[11px] font-medium shadow-md flex items-center gap-1.5 backdrop-blur-xs animate-pulse">
+          <span className="material-symbols-outlined text-[14px] animate-spin">sync</span>
+          <span>Syncing across devices...</span>
+        </div>
+      )}
 
       {/* 2. Main Content Dynamic Views wrapped in ErrorBoundary and Suspense */}
       <ErrorBoundary onReset={() => setActiveView('chat')}>

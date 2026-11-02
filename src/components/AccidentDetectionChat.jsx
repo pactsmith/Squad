@@ -10,6 +10,7 @@ import ConfirmModal from './ConfirmModal';
 import CreateSquadModal from './CreateSquadModal';
 import { authStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
+import { syncManager } from '../data/syncManager';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -119,7 +120,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // Load conversation messages from Supabase backend & subscribe to Realtime updates
   useEffect(() => {
-    if (!selectedChat) return;
+    if (!selectedChat) {
+      syncManager.setActiveChat(null);
+      return;
+    }
+
+    syncManager.setActiveChat(selectedChat);
+    store.markChatAsRead(selectedChat);
 
     let isMounted = true;
     setIsLoadingMessages(true);
@@ -275,8 +282,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     store.addMessage(selectedChat, optimisticMsg);
     setTimeout(() => scrollToBottom('smooth'), 40);
 
-    // 2. Persist to Supabase backend
-    const { error } = await apiService.messages.sendMessage({
+    const messagePayload = {
       id: clientMsgId,
       squadId: selectedChat,
       senderId: currentUser.id || currentUser.dbId || 'user',
@@ -284,13 +290,22 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       roleTitle,
       text: userText,
       type: 'message'
-    });
+    };
 
-    setIsSending(false);
+    // 2. Persist to Supabase backend or queue if offline
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      syncManager.queueAction('SEND_MESSAGE', messagePayload);
+      showToastFeedback('Offline · Message queued for delivery');
+      setIsSending(false);
+    } else {
+      const { error } = await apiService.messages.sendMessage(messagePayload);
+      setIsSending(false);
 
-    if (error) {
-      console.error('Failed to send message to Supabase:', error);
-      showToastFeedback('Failed to deliver message to server');
+      if (error) {
+        console.error('Failed to send message to Supabase:', error);
+        syncManager.queueAction('SEND_MESSAGE', messagePayload);
+        showToastFeedback('Network interrupted · Message queued to retry');
+      }
     }
 
     // Background multi-agent orchestration telemetry (Invisible orchestration, user speaks normally)

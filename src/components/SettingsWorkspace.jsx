@@ -34,10 +34,12 @@ export default function SettingsWorkspace() {
     };
   }, [isDragging]);
 
+  const prefs = currentUser?.preferences || {};
+
   // AI & Guardrails State
-  const [activeMode, setActiveMode] = useState('multi-agent');
-  const [specialistExpiresIn, setSpecialistExpiresIn] = useState('1h 48m');
-  const [dataResidency, setDataResidency] = useState('in-mumbai');
+  const [activeMode, setActiveMode] = useState(prefs.activeMode || 'multi-agent');
+  const [specialistExpiresIn, setSpecialistExpiresIn] = useState(prefs.specialistExpiresIn || '1h 48m');
+  const [dataResidency, setDataResidency] = useState(prefs.dataResidency || 'in-mumbai');
 
   // Toggle Switches State
   const [toggles, setToggles] = useState({
@@ -54,14 +56,35 @@ export default function SettingsWorkspace() {
     noiseSuppression: true,
     backgroundBlur: false,
     readReceipts: true,
+    ...(prefs.toggles || {})
   });
 
   // Preferences & Customization State
-  const [doodleOpacity, setDoodleOpacity] = useState(0.15);
-  const [fontScale, setFontScale] = useState(14);
-  const [theme, setTheme] = useState('ivory'); // 'ivory' | 'dark' | 'system'
-  const [disappearingTimer, setDisappearingTimer] = useState('off');
-  const [selectedLanguage, setSelectedLanguage] = useState('en');
+  const [doodleOpacity, setDoodleOpacity] = useState(prefs.doodleOpacity ?? 0.15);
+  const [fontScale, setFontScale] = useState(prefs.fontScale ?? 14);
+  const [theme, setTheme] = useState(prefs.theme || 'ivory'); // 'ivory' | 'dark' | 'system'
+  const [disappearingTimer, setDisappearingTimer] = useState(prefs.disappearingTimer || 'off');
+  const [selectedLanguage, setSelectedLanguage] = useState(prefs.selectedLanguage || 'en');
+
+  // Live cross-device sync: listen to authStore changes (which gets updated when other devices update profile preferences)
+  useEffect(() => {
+    const unsub = authStore.subscribe(() => {
+      const u = authStore.getCurrentUser();
+      if (u?.preferences) {
+        const p = u.preferences;
+        if (p.theme !== undefined) setTheme(p.theme);
+        if (p.fontScale !== undefined) setFontScale(p.fontScale);
+        if (p.doodleOpacity !== undefined) setDoodleOpacity(p.doodleOpacity);
+        if (p.selectedLanguage !== undefined) setSelectedLanguage(p.selectedLanguage);
+        if (p.dataResidency !== undefined) setDataResidency(p.dataResidency);
+        if (p.activeMode !== undefined) setActiveMode(p.activeMode);
+        if (p.specialistExpiresIn !== undefined) setSpecialistExpiresIn(p.specialistExpiresIn);
+        if (p.disappearingTimer !== undefined) setDisappearingTimer(p.disappearingTimer);
+        if (p.toggles) setToggles((prev) => ({ ...prev, ...p.toggles }));
+      }
+    });
+    return unsub;
+  }, []);
 
   // Modals & Active Data State
   const [showAddMcpModal, setShowAddMcpModal] = useState(false);
@@ -90,7 +113,11 @@ export default function SettingsWorkspace() {
   ]);
 
   const toggleSwitch = (key) => {
-    setToggles((prev) => ({ ...prev, [key]: !prev[key] }));
+    setToggles((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      authStore.updatePreferences({ toggles: next });
+      return next;
+    });
   };
 
   const triggerToast = (msg) => {
@@ -100,7 +127,19 @@ export default function SettingsWorkspace() {
   };
 
   const handleSave = () => {
-    triggerToast('Settings updated & saved successfully!');
+    const newPrefs = {
+      theme,
+      fontScale,
+      doodleOpacity,
+      selectedLanguage,
+      dataResidency,
+      activeMode,
+      specialistExpiresIn,
+      disappearingTimer,
+      toggles
+    };
+    authStore.updatePreferences(newPrefs);
+    triggerToast('Settings updated & synced across devices!');
   };
 
   // Helper for rendering left menu item
@@ -763,7 +802,11 @@ export default function SettingsWorkspace() {
                     ].map((item) => (
                       <div
                         key={item.id}
-                        onClick={() => { setTheme(item.id); triggerToast(`Theme set to ${item.name}`); }}
+                        onClick={() => {
+                          setTheme(item.id);
+                          authStore.updatePreferences({ theme: item.id });
+                          triggerToast(`Theme set to ${item.name} & synced across devices!`);
+                        }}
                         className={`p-space-sm rounded-xl cursor-pointer border transition-all ${
                           theme === item.id ? 'border-2 border-primary bg-surface-container-low shadow-xs' : 'border-surface-container-high hover:bg-surface-container-low'
                         }`}

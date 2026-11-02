@@ -62,11 +62,36 @@ export const apiService = {
           role_title: profile.role_title || profile.role || 'Software Engineer',
           avatar_initials: profile.avatar_initials || profile.avatar || (profile.name || 'US').slice(0, 2).toUpperCase(),
           is_online: profile.is_online ?? true,
+          preferences: profile.preferences || {},
           updated_at: new Date().toISOString()
         })
         .select()
         .single();
       return { data, error };
+    },
+
+    async updatePreferences(userId, preferences) {
+      if (!userId) return { data: null, error: 'User ID required' };
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: preferences || {},
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', userId)
+        .select()
+        .single();
+      return { data, error };
+    },
+
+    async getPreferences(userId) {
+      if (!userId) return { data: null, error: 'User ID required' };
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('preferences')
+        .eq('id', userId)
+        .maybeSingle();
+      return { data: data?.preferences || null, error };
     }
   },
 
@@ -80,7 +105,7 @@ export const apiService = {
         // Query user's squad memberships joined with squad record
         const { data: memberRows, error: mErr } = await supabase
           .from('squad_members')
-          .select('squad_id, role, cleared_at, squads(*)')
+          .select('squad_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, squads(*)')
           .eq('user_id', userId);
 
         if (mErr) return { data: [], error: mErr };
@@ -130,7 +155,12 @@ export const apiService = {
             permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
-            clearedAt: row.cleared_at || null
+            clearedAt: row.cleared_at || null,
+            isPinned: Boolean(row.is_pinned),
+            isArchived: Boolean(row.is_archived),
+            isMuted: row.is_muted || false,
+            isUnread: Boolean(row.is_unread),
+            isFavourite: Boolean(row.is_favourite)
           });
         }
 
@@ -138,6 +168,80 @@ export const apiService = {
       } catch (err) {
         return { data: [], error: err.message };
       }
+    },
+
+    async getSquadById(squadId, currentUserId = null) {
+      if (!squadId) return { data: null, error: 'Squad ID required' };
+      try {
+        const { data: s, error: sErr } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('id', squadId)
+          .maybeSingle();
+
+        if (sErr || !s) return { data: null, error: sErr || 'Squad not found' };
+
+        // Fetch members
+        const { data: members } = await supabase
+          .from('squad_members')
+          .select('user_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, profiles(id, full_name, username, role_title, avatar_initials, is_online)')
+          .eq('squad_id', squadId);
+
+        const currentMember = (members || []).find((m) => m.user_id === currentUserId);
+
+        const humans = (members || []).map((m) => ({
+          id: m.user_id,
+          dbId: m.user_id,
+          name: m.profiles?.full_name || 'Member',
+          username: m.profiles?.username || '',
+          role: m.profiles?.role_title || (m.role === 'owner' ? 'Squad Owner' : m.role === 'admin' ? 'Squad Admin' : 'Member'),
+          avatar: m.profiles?.avatar_initials || 'ME',
+          isOwner: m.role === 'owner',
+          isAdmin: m.role === 'admin' || m.role === 'owner',
+          isSelf: m.user_id === currentUserId,
+          online: Boolean(m.profiles?.is_online)
+        }));
+
+        return {
+          data: {
+            id: s.id,
+            title: s.title,
+            type: s.type || 'group',
+            icon: s.icon || 'hub',
+            isWarning: Boolean(s.is_warning),
+            description: s.description || '',
+            tags: s.tags || [],
+            ownerId: s.owner_id,
+            governance: s.governance,
+            humans,
+            permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
+            connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
+            createdAt: s.created_at,
+            clearedAt: currentMember?.cleared_at || null,
+            isPinned: Boolean(currentMember?.is_pinned),
+            isArchived: Boolean(currentMember?.is_archived),
+            isMuted: currentMember?.is_muted || false,
+            isUnread: Boolean(currentMember?.is_unread),
+            isFavourite: Boolean(currentMember?.is_favourite)
+          },
+          error: null
+        };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
+    },
+
+    // Persist per-user chat preferences (pinned, archived, muted, unread, favourite) to squad_members
+    async updateMemberChatState(squadId, userId, updates) {
+      const cleanUserId = typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId;
+      if (!squadId || !cleanUserId) return { data: null, error: 'Squad ID and User ID required' };
+      const { data, error } = await supabase
+        .from('squad_members')
+        .update(updates)
+        .eq('squad_id', squadId)
+        .eq('user_id', cleanUserId)
+        .select();
+      return { data, error };
     },
 
     async createSquad({ id, title, description, icon, tags, governance, permanentAgentIds }, creator) {
@@ -527,6 +631,88 @@ export const apiService = {
 
       return () => {
         supabase.removeChannel(channel);
+      };
+    }
+  },
+
+  // ==========================================
+  // 4. CROSS-DEVICE SYNCHRONIZATION (REALTIME & RECOVERY)
+  // ==========================================
+  sync: {
+    // Single consolidated channel for cross-device state synchronization:
+    // Listens to squad memberships, squads, messages, and profile preferences
+    subscribeToAccountSync(userId, {
+      onMemberChange,
+      onSquadChange,
+      onGlobalMessage,
+      onProfileChange,
+      onStatusChange
+    }) {
+      if (!userId) return () => {};
+
+      const channelName = `account-sync-${userId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        // 1. Listen for changes to current user's memberships (pinned, archived, muted, unread, cleared_at, joined/left)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'squad_members',
+            filter: `user_id=eq.${userId}`
+          },
+          (payload) => {
+            onMemberChange?.(payload);
+          }
+        )
+        // 2. Listen for changes to squad identity, governance, permanent agents, or connected tools
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'squads'
+          },
+          (payload) => {
+            onSquadChange?.(payload);
+          }
+        )
+        // 3. Listen for live messages across all conversations
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'messages'
+          },
+          (payload) => {
+            onGlobalMessage?.(payload);
+          }
+        )
+        // 4. Listen for user profile & preferences updates across devices
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'profiles',
+            filter: `id=eq.${userId}`
+          },
+          (payload) => {
+            onProfileChange?.(payload);
+          }
+        )
+        .subscribe((status) => {
+          onStatusChange?.(status);
+        });
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing sync channel:', e);
+        }
       };
     }
   }
