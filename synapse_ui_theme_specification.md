@@ -1,7 +1,7 @@
 # Synapse — UI Theme & Color System Specification
 
 > **Specification Type:** Production UI Theme & Design System Source of Truth  
-> **Repository Target:** [d:/SquadChat](file:///d:/SquadChat)  
+> **Repository Target:** [Squad](./)  
 > **Primary Design Foundation:** Anthropic Ivory Light / Cream Canvas (`#FAF9F5`)  
 > **Scope:** Theme Tokens, Surfaces, Typography, Agent Color Identities, Borders, Elevation, Interactive States, Accessibility & Component Mapping.
 
@@ -30,12 +30,12 @@ graph TD
 
 | Scope | Active Token / Value | Source File | Current Role |
 | :--- | :--- | :--- | :--- |
-| **Global Page Background** | `#fff8f5` | [index.css](file:///d:/SquadChat/src/index.css#L9) | Defined on `html, body`. Governs overall viewport backdrop. |
-| **Tailwind Root `surface`** | `#fff8f5` | [tailwind.config.js](file:///d:/SquadChat/tailwind.config.js#L22) | Mapped to `bg-surface`. Used on top container in [App.jsx](file:///d:/SquadChat/src/App.jsx#L11). |
-| **Tailwind `background`** | `#fff8f5` | [tailwind.config.js](file:///d:/SquadChat/tailwind.config.js#L28) | Alias for base canvas. |
-| **Chat Column Background** | `bg-surface` (`#fff8f5`) | [AccidentDetectionChat.jsx](file:///d:/SquadChat/src/components/AccidentDetectionChat.jsx#L342) | Main conversation scrollable column. |
-| **Navigation Logo Accent** | `#FAF9F5` (Hex literal) | [NavigationRail.jsx](file:///d:/SquadChat/src/components/NavigationRail.jsx#L26-L29) | SVG node circles and connection lines. |
-| **Agent Identity Backdrop** | `#FAF9F5` (Reference) | [agentRegistry.js](file:///d:/SquadChat/src/data/agentRegistry.js#L4) | Benchmark background against which agent tints and contrast ratios are calibrated. |
+| **Global Page Background** | `#fff8f5` | [index.css](./src/index.css#L9) | Defined on `html, body`. Governs overall viewport backdrop. |
+| **Tailwind Root `surface`** | `#fff8f5` | [tailwind.config.js](./tailwind.config.js#L22) | Mapped to `bg-surface`. Used on top container in [App.jsx](./src/App.jsx#L11). |
+| **Tailwind `background`** | `#fff8f5` | [tailwind.config.js](./tailwind.config.js#L28) | Alias for base canvas. |
+| **Chat Column Background** | `bg-surface` (`#fff8f5`) | [AccidentDetectionChat.jsx](./src/components/AccidentDetectionChat.jsx#L342) | Main conversation scrollable column. |
+| **Navigation Logo Accent** | `#FAF9F5` (Hex literal) | [NavigationRail.jsx](./src/components/NavigationRail.jsx#L26-L29) | SVG node circles and connection lines. |
+| **Agent Identity Backdrop** | `#FAF9F5` (Reference) | [agentRegistry.js](./src/data/agentRegistry.js#L4) | Benchmark background against which agent tints and contrast ratios are calibrated. |
 
 > [!NOTE]
 > The Ivory Canvas (`#FAF9F5` / `#fff8f5`) represents the **lowest visual surface** (Level 0). Cards, chat bubbles, headers, and contextual panels do not share this raw canvas color; instead, they sit as Level 1 surfaces (`#ffffff` / `surface-container-lowest`) or Level 1.5 tinted surfaces (`surface-container-low` / `#faf2ee`) over this warm foundation.
@@ -250,7 +250,7 @@ Stripe: #4338ca | Tint: rgba(238, 242, 255, 0.5) | Badge: #eef2ff
 
 ## 10. Agent Color System (Master Agent Identity Matrix)
 
-Every agent in Synapse possesses a **strictly mapped, stable visual identity** defined in [agentRegistry.js](file:///d:/SquadChat/src/data/agentRegistry.js):
+Every agent in Synapse possesses a **strictly mapped, stable visual identity** defined in [agentRegistry.js](./src/data/agentRegistry.js):
 
 | Agent Key | Agent Name | Role / Function | Type | Accent (`accentColor`) | Border (`cardBorder`) | Background (`bgTint`) | Avatar Bg / Text | Dot Color | Badge Label |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -408,10 +408,10 @@ stateDiagram-v2
 
 ## 20. Dark / Light Theme Support Analysis
 
-* **Tailwind Configuration:** `darkMode: "class"` is declared in [tailwind.config.js](file:///d:/SquadChat/tailwind.config.js#L7).
+* **Tailwind Configuration:** `darkMode: "class"` is declared in [tailwind.config.js](./tailwind.config.js#L7).
 * **Current App Implementation:** **Light Theme Only** (`Anthropic Ivory Light / Cream Canvas`).
 * **Dark Mode Status:** **Dark theme is NOT currently implemented** across the primary interface (no global theme toggle, no `dark:` classes in chat, sidebar, navigation, or contextual panel).
-* **Multimedia Exception:** [GroupVideoCallStage.jsx](file:///d:/SquadChat/src/components/GroupVideoCallStage.jsx) intentionally implements a localized dark environment (`bg-stone-900`, `text-white`, `border-stone-800`, `bg-stone-950/80`) to provide cinema-style immersion for video conferences and picture-in-picture mode.
+* **Multimedia Exception:** [GroupVideoCallStage.jsx](./src/components/GroupVideoCallStage.jsx) intentionally implements a localized dark environment (`bg-stone-900`, `text-white`, `border-stone-800`, `bg-stone-950/80`) to provide cinema-style immersion for video conferences and picture-in-picture mode.
 
 ---
 
@@ -464,7 +464,7 @@ stateDiagram-v2
    * Logo SVG & Specification specify `#FAF9F5` (true Anthropic Ivory cream).
 2. **Online Status Dot Inconsistency:**
    * Members in chat list & drawer use `bg-emerald-500` (`#10b981`).
-   * User profile indicator in [NavigationRail.jsx](file:///d:/SquadChat/src/components/NavigationRail.jsx#L90) uses `bg-tertiary-fixed` (`#adf3b8`).
+   * User profile indicator in [NavigationRail.jsx](./src/components/NavigationRail.jsx#L90) uses `bg-tertiary-fixed` (`#adf3b8`).
 3. **Muted Text Opacities:**
    * In different components, muted text alternates between `text-on-surface-variant`, `text-on-surface-variant/80`, `text-on-surface-variant/70`, and `text-on-surface-variant/60`.
 4. **Tailwind Config `borderRadius.full` Override:**
