@@ -619,6 +619,7 @@ function loadInitialChats() {
 }
 
 let activeUserId = 'h-sachin';
+let customActiveUser = null;
 let storeChats = loadInitialChats();
 let listeners = new Set();
 
@@ -1129,7 +1130,18 @@ export const chatStore = {
     emitChange();
   },
 
+  setActiveUser(userId, customUser = null) {
+    activeUserId = userId;
+    if (customUser) {
+      customActiveUser = customUser;
+    }
+    emitChange();
+  },
+
   getActiveUser() {
+    if (customActiveUser && customActiveUser.id === activeUserId) {
+      return customActiveUser;
+    }
     if (activeUserId === 'h-aman') {
       return {
         id: 'h-aman',
@@ -1150,6 +1162,26 @@ export const chatStore = {
         isOwner: false
       };
     }
+    if (activeUserId === 'h-priya') {
+      return {
+        id: 'h-priya',
+        name: 'Priya Shah',
+        role: 'Staff Product Manager',
+        avatar: 'PS',
+        isAdmin: false,
+        isOwner: false
+      };
+    }
+    if (activeUserId === 'h-neha') {
+      return {
+        id: 'h-neha',
+        name: 'Neha Kapoor',
+        role: 'Staff Systems Architect',
+        avatar: 'NK',
+        isAdmin: false,
+        isOwner: false
+      };
+    }
     return {
       id: 'h-sachin',
       name: 'Sachin Varma',
@@ -1158,6 +1190,98 @@ export const chatStore = {
       isAdmin: true,
       isOwner: true
     };
+  },
+
+  // Create a brand new Squad
+  createSquad({ title, description, icon = 'e911_emergency', tags = [], permanentAgentIds = ['backend-eng', 'qa-agent'], governance = {} }) {
+    const user = this.getActiveUser();
+    const id = (title || 'squad')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') + '-' + Math.random().toString(36).substring(2, 6);
+
+    const newSquad = {
+      id,
+      title: title || 'New Squad',
+      type: 'group',
+      icon: icon || 'hub',
+      isWarning: false,
+      description: description || 'Collaborative engineering squad with autonomous AI agents.',
+      tags: tags.length > 0 ? tags : ['General', 'Engineering'],
+      createdBy: user.name,
+      createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      ownerId: user.id,
+      governance: {
+        membersCanInvite: true,
+        adminOnlyMessaging: false,
+        requireAdminApprovalForTasks: true,
+        aiRecordingConsentRequired: true,
+        allowMemberAgentInvoking: true,
+        ...governance
+      },
+      humans: [
+        {
+          id: user.id,
+          name: user.name,
+          role: user.role,
+          isSelf: true,
+          isOwner: true,
+          isAdmin: true,
+          online: true,
+          avatar: user.avatar
+        }
+      ],
+      router: {
+        id: 'workspace-router',
+        name: 'Workspace Router',
+        role: 'Background orchestration',
+        status: 'Active'
+      },
+      permanentAgentIds: permanentAgentIds.length > 0 ? permanentAgentIds : ['backend-eng', 'qa-agent'],
+      temporaryAgents: [],
+      connectedTools: [
+        { id: 't-github', name: 'GitHub MCP Server', desc: 'Issues, PRs, Tree inspection', status: 'Connected', icon: 'code_blocks' },
+        { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Read-only Schema & EXPLAIN', status: 'Connected', icon: 'database' }
+      ],
+      activities: [
+        {
+          id: `act-${Date.now()}`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          agentId: 'workspace-router',
+          agentName: 'Workspace Router',
+          type: 'router_analyze',
+          summary: `Squad initialized: "${title}". Workspace Router standing by.`
+        }
+      ],
+      messages: [
+        {
+          id: `msg-${Date.now()}`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'inline-event',
+          icon: '✦',
+          text: `Squad "${title}" created by ${user.name} (👑 Squad Owner)`,
+          badge: 'Initialized',
+          eventColor: '#152434'
+        },
+        {
+          id: `msg-${Date.now() + 1}`,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: 'message',
+          sender: 'Workspace Router',
+          agentId: 'workspace-router',
+          role: 'Background orchestration',
+          isAgent: true,
+          text: `Welcome to the ${title} workspace! I am your invisible Workspace Router. Converse naturally with your squad members; I will coordinate your permanent agents and summon specialized on-demand agents whenever deep technical tasks arise.`
+        }
+      ]
+    };
+
+    storeChats = {
+      ...storeChats,
+      [id]: newSquad
+    };
+    emitChange();
+    return newSquad;
   },
 
   // Get current user's role in a specific squad: 'owner' | 'admin' | 'member' | null (null for direct 1-on-1 chats)

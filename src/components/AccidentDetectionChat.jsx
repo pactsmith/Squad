@@ -7,6 +7,8 @@ import ManageAgentPoolModal from './ManageAgentPoolModal';
 import SquadGovernanceModal from './SquadGovernanceModal';
 import ChatContextMenu from './ChatContextMenu';
 import ConfirmModal from './ConfirmModal';
+import CreateSquadModal from './CreateSquadModal';
+import { authStore } from '../data/authStore';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -43,6 +45,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [newMemberRole, setNewMemberRole] = useState('Software Engineer');
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
+  const [showCreateSquadModal, setShowCreateSquadModal] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({
     isOpen: false,
     title: '',
@@ -588,10 +591,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 <span className="material-symbols-outlined text-[18px]">tune</span>
               </button>
               <button 
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
-                title="New conversation"
+                type="button"
+                onClick={() => setShowCreateSquadModal(true)}
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-on-surface" 
+                title="Create New Squad (👑 Become Owner)"
               >
-                <span className="material-symbols-outlined text-[18px]">edit_square</span>
+                <span className="material-symbols-outlined text-[18px]">add</span>
               </button>
             </div>
           </div>
@@ -798,7 +803,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   return (
                     <button
                       key={p.id}
-                      onClick={() => store.setActiveUserId(p.id)}
+                      onClick={() => {
+                        store.setActiveUserId(p.id);
+                        authStore.switchPersona(p.id);
+                      }}
                       className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
                         isActive
                           ? 'bg-primary text-on-primary shadow-xs'
@@ -1751,6 +1759,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <SquadGovernanceModal
           chat={currentChat}
           onClose={() => setShowGovernanceModal(false)}
+        />
+      )}
+
+      {/* MODAL: CREATE NEW SQUAD (BECOME 👑 OWNER) */}
+      {showCreateSquadModal && (
+        <CreateSquadModal
+          isOpen={showCreateSquadModal}
+          onClose={() => setShowCreateSquadModal(false)}
+          onSquadCreated={(newId) => {
+            setSelectedChat(newId);
+            showToastFeedback('Squad created successfully! You are the 👑 Owner.');
+          }}
         />
       )}
 

@@ -2,6 +2,8 @@ import { useState, lazy, Suspense } from 'react';
 import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
 import ErrorBoundary from './components/ErrorBoundary';
+import AuthScreen from './components/AuthScreen';
+import { useAuthStore } from './data/authStore';
 
 // Lazy-load secondary workspaces to enable code splitting and reduce initial bundle size
 const CallsWorkspace = lazy(() => import('./components/CallsWorkspace'));
@@ -27,6 +29,12 @@ function WorkspaceLoadingFallback() {
 
 export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
+  const auth = useAuthStore();
+  const isAuthenticated = auth.isAuthenticated();
+
+  if (!isAuthenticated) {
+    return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
+  }
 
   return (
     <div className="flex h-screen w-full max-w-full overflow-hidden bg-surface text-on-surface">
