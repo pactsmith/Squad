@@ -18,6 +18,28 @@ export const apiService = {
       return { data, error };
     },
 
+    async getProfileByUsernameOrEmail(identifier) {
+      if (!identifier) return { data: null, error: 'Identifier required' };
+      const clean = identifier.trim().toLowerCase().replace(/^@/, '');
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .or(`email.ilike.${clean},username.ilike.${clean}`)
+        .maybeSingle();
+      return { data, error };
+    },
+
+    async searchProfiles(query) {
+      if (!query || !query.trim()) return { data: [], error: null };
+      const clean = query.trim().toLowerCase().replace(/^@/, '');
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, username, email, role_title, avatar_initials, is_online')
+        .or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%,email.ilike.%${clean}%`)
+        .limit(10);
+      return { data: data || [], error };
+    },
+
     async getProfileById(id) {
       if (!id) return { data: null, error: 'User ID required' };
       const { data, error } = await supabase
@@ -29,13 +51,16 @@ export const apiService = {
     },
 
     async upsertProfile(profile) {
+      const email = (profile.email || '').trim().toLowerCase();
+      const username = (profile.username || email.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '');
       const { data, error } = await supabase
         .from('profiles')
         .upsert({
-          email: profile.email.trim().toLowerCase(),
+          email,
+          username,
           full_name: profile.full_name || profile.name,
           role_title: profile.role_title || profile.role || 'Software Engineer',
-          avatar_initials: profile.avatar_initials || profile.avatar || 'US',
+          avatar_initials: profile.avatar_initials || profile.avatar || (profile.name || 'US').slice(0, 2).toUpperCase(),
           is_online: profile.is_online ?? true,
           updated_at: new Date().toISOString()
         })
@@ -69,13 +94,14 @@ export const apiService = {
           // Fetch all human members for this squad
           const { data: members } = await supabase
             .from('squad_members')
-            .select('user_id, role, profiles(id, full_name, role_title, avatar_initials, is_online)')
+            .select('user_id, role, profiles(id, full_name, username, role_title, avatar_initials, is_online)')
             .eq('squad_id', s.id);
 
           const humans = (members || []).map((m) => ({
             id: m.user_id,
             dbId: m.user_id,
             name: m.profiles?.full_name || 'Member',
+            username: m.profiles?.username || '',
             role: m.profiles?.role_title || (m.role === 'owner' ? 'Squad Owner' : m.role === 'admin' ? 'Squad Admin' : 'Member'),
             avatar: m.profiles?.avatar_initials || 'ME',
             isOwner: m.role === 'owner',
@@ -185,6 +211,58 @@ export const apiService = {
         .select()
         .single();
       return { data, error };
+    },
+
+    async addMemberByUsername(squadId, usernameOrEmail, role = 'member') {
+      if (!squadId || !usernameOrEmail) return { data: null, error: 'Squad ID and username required' };
+      const clean = usernameOrEmail.trim().toLowerCase().replace(/^@/, '');
+
+      // 1. Look up profile by username or email
+      const { data: profile, error: pErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .or(`username.ilike.${clean},email.ilike.${clean}`)
+        .maybeSingle();
+
+      if (pErr || !profile) {
+        return { data: null, error: `User "@${clean}" not found. Verify their username.` };
+      }
+
+      // 2. Insert or update squad_members
+      const { error: mErr } = await supabase
+        .from('squad_members')
+        .upsert({
+          squad_id: squadId,
+          user_id: profile.id,
+          role
+        });
+
+      if (mErr) return { data: null, error: mErr.message };
+
+      const member = {
+        id: profile.id,
+        dbId: profile.id,
+        name: profile.full_name,
+        username: profile.username || clean,
+        role: profile.role_title || (role === 'owner' ? 'Squad Owner' : role === 'admin' ? 'Squad Admin' : 'Member'),
+        avatar: profile.avatar_initials || (profile.full_name || clean).slice(0, 2).toUpperCase(),
+        isOwner: role === 'owner',
+        isAdmin: role === 'admin' || role === 'owner',
+        isSelf: false,
+        online: Boolean(profile.is_online)
+      };
+
+      return { data: member, error: null };
+    },
+
+    async removeMember(squadId, userId) {
+      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const { error } = await supabase
+        .from('squad_members')
+        .delete()
+        .eq('squad_id', squadId)
+        .eq('user_id', userId);
+      return { error };
     },
 
     async deleteSquad(squadId) {

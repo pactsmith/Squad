@@ -51,8 +51,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [pendingCallType, setPendingCallType] = useState('video'); // 'voice' | 'video'
   const [selectedCallMembers, setSelectedCallMembers] = useState([]);
   const [addMemberModal, setAddMemberModal] = useState(false);
-  const [newMemberName, setNewMemberName] = useState('');
-  const [newMemberRole, setNewMemberRole] = useState('Software Engineer');
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
+  const [memberSearchResults, setMemberSearchResults] = useState([]);
+  const [selectedProfileToAdd, setSelectedProfileToAdd] = useState(null);
+  const [isSearchingUser, setIsSearchingUser] = useState(false);
+  const [addMemberRole, setAddMemberRole] = useState('member');
+  const [addMemberError, setAddMemberError] = useState('');
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
   const [showCreateSquadModal, setShowCreateSquadModal] = useState(false);
@@ -358,13 +362,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // GROUP_CALL: Initiated with explicitly selected group members (caller + selected ONLY)
   const startGroupCall = (type = 'voice', selectedMemberIds = []) => {
+    if (!currentChat) return;
     // Validation: Must have at least 1 explicitly selected participant
     if (!selectedMemberIds || selectedMemberIds.length === 0) {
       console.warn('Cannot start GROUP_CALL: No participants selected');
       return;
     }
 
-    const selectedHumans = currentChat.humans.filter(
+    const selectedHumans = (currentChat.humans || []).filter(
       (h) => !h.isSelf && selectedMemberIds.includes(h.id)
     );
 
@@ -427,6 +432,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // Initiation of call: explicitly distinguishes DIRECT_CALL vs GROUP_CALL
   const handleInitiateCall = (type = 'voice', specificTarget = null) => {
+    if (!currentChat) return;
     // Reset participant selection state to guarantee fresh call context
     setSelectedCallMembers([]);
     setPendingCallType(type);
@@ -491,24 +497,46 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setSelectedCallMembers([]);
   };
 
-  // Member management (Squad groups only)
-  const handleAddMemberSubmit = (e) => {
+  // Member search by unique username
+  const handleMemberSearchChange = async (val) => {
+    setMemberSearchQuery(val);
+    setSelectedProfileToAdd(null);
+    setAddMemberError('');
+    const clean = val.trim().toLowerCase().replace(/^@/, '');
+    if (clean.length >= 1) {
+      const { data } = await apiService.auth.searchProfiles(clean);
+      setMemberSearchResults(data || []);
+    } else {
+      setMemberSearchResults([]);
+    }
+  };
+
+  // Member management by unique username (Squad groups only)
+  const handleAddMemberSubmit = async (e) => {
     e?.preventDefault();
-    if (currentChat.type !== 'group' || !newMemberName.trim()) return;
+    if (!currentChat || currentChat.type !== 'group') return;
 
-    const newMember = {
-      id: `h-${Date.now()}`,
-      name: newMemberName.trim(),
-      role: newMemberRole,
-      isSelf: false,
-      isAdmin: false,
-      online: true,
-      avatar: newMemberName.trim().slice(0, 2).toUpperCase()
-    };
+    const targetUsername = (selectedProfileToAdd?.username || memberSearchQuery).trim();
+    if (!targetUsername) {
+      setAddMemberError('Please enter a valid @username.');
+      return;
+    }
 
-    store.addHumanMember(selectedChat, newMember);
-    setNewMemberName('');
-    setAddMemberModal(false);
+    setAddMemberError('');
+    setIsSearchingUser(true);
+
+    const res = await store.addMemberByUsername(selectedChat, targetUsername, addMemberRole);
+    setIsSearchingUser(false);
+
+    if (res.success) {
+      showToastFeedback(`Added @${res.member.username || targetUsername} to ${currentChat.title}!`);
+      setMemberSearchQuery('');
+      setSelectedProfileToAdd(null);
+      setMemberSearchResults([]);
+      setAddMemberModal(false);
+    } else {
+      setAddMemberError(res.error || `User "@${targetUsername}" not found. Verify their username.`);
+    }
   };
 
   // WhatsApp-style context menu triggers and handlers
@@ -903,11 +931,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               {/* Dynamic member count */}
               <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant truncate">
                 <span>
-                  {currentChat.type === 'direct'
-                    ? (currentChat.online ? 'Online' : 'Offline')
-                    : `${currentChat.humans.length + currentChat.agents.length} members (${currentChat.humans.length} Humans, ${currentChat.agents.length} AI)`}
+                  {currentChat?.type === 'direct'
+                    ? (currentChat?.online ? 'Online' : 'Offline')
+                    : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
                 </span>
-                {currentChat.agents.length > 0 && (
+                {(currentChat?.agents || []).length > 0 && (
                   <>
                     <span>·</span>
                     <button
@@ -1014,7 +1042,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             )}
 
             {/* AI Activity Button (if agents exist) */}
-            {currentChat.agents.length > 0 && (
+            {(currentChat?.agents || []).length > 0 && (
               <button
                 onClick={() => {
                   if (isDrawerOpen && drawerTab === 'activity') {
@@ -1680,13 +1708,15 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
             {/* Scoped Member Checkbox List (Eligible non-self group members) */}
             <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
-              {currentChat.humans
-                .filter((member) => !member.isSelf)
+              {(currentChat?.humans || [])
+                .filter(Boolean)
+                .filter((member) => !member?.isSelf)
                 .map((member) => {
-                  const isSelected = selectedCallMembers.includes(member.id);
+                  const memberId = member?.id || member?.username || member?.name;
+                  const isSelected = selectedCallMembers.includes(memberId);
                   return (
                     <label 
-                      key={member.id}
+                      key={memberId}
                       className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
                         isSelected 
                           ? 'bg-primary-container/10 border-primary text-on-surface' 
@@ -1707,9 +1737,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         checked={isSelected}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedCallMembers((prev) => [...prev, member.id]);
+                            setSelectedCallMembers((prev) => [...prev, memberId]);
                           } else {
-                            setSelectedCallMembers((prev) => prev.filter((id) => id !== member.id));
+                            setSelectedCallMembers((prev) => prev.filter((id) => id !== memberId));
                           }
                         }}
                         className="w-4 h-4 rounded text-primary focus:ring-primary"
@@ -1743,81 +1773,201 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: ADD MEMBER TO GROUP (Squad groups only) */}
+      {/* MODAL: ADD MEMBER TO GROUP BY @USERNAME (Squad groups only) */}
       {addMemberModal && currentChat?.type === 'group' && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <form 
             onSubmit={handleAddMemberSubmit}
-            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md"
+            className="bg-surface-container-lowest rounded-3xl max-w-md w-full p-6 shadow-2xl border border-surface-container-high space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between border-b border-surface-container pb-3">
+              <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-[20px]">person_add</span>
                 </div>
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Add Member to Group
-                </h3>
+                <div>
+                  <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
+                    Add Member to Squad
+                  </h3>
+                  <p className="text-[11px] text-on-surface-variant font-code-sm">
+                    {currentChat.title}
+                  </p>
+                </div>
               </div>
               <button 
-                type="button"
-                onClick={() => setAddMemberModal(false)}
+                type="button" 
+                onClick={() => {
+                  setAddMemberModal(false);
+                  setMemberSearchQuery('');
+                  setSelectedProfileToAdd(null);
+                  setMemberSearchResults([]);
+                  setAddMemberError('');
+                }}
                 className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
             </div>
 
+            {addMemberError && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px]">error</span>
+                <span>{addMemberError}</span>
+              </div>
+            )}
+
             <div className="space-y-3">
               <div>
-                <label className="font-label-md text-label-sm text-on-surface-variant block mb-1">
-                  Full Name
+                <label className="font-label-md text-xs font-semibold text-on-surface block mb-1">
+                  Unique Username or Email *
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={newMemberName}
-                  onChange={(e) => setNewMemberName(e.target.value)}
-                  placeholder="e.g. Maya Chen"
-                  className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-primary">
+                    alternate_email
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={memberSearchQuery}
+                    onChange={(e) => handleMemberSearchChange(e.target.value)}
+                    placeholder="Search by @username (e.g. raghav, sachin)..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 font-code-sm"
+                  />
+                </div>
+
+                {/* Live Search Suggestions Dropdown */}
+                {memberSearchResults.length > 0 && !selectedProfileToAdd && (
+                  <div className="mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-surface-container-high bg-surface-container-lowest shadow-lg divide-y divide-surface-container-low">
+                    {memberSearchResults.map((prof) => (
+                      <button
+                        key={prof.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedProfileToAdd(prof);
+                          setMemberSearchQuery(prof.username || prof.email);
+                          setMemberSearchResults([]);
+                        }}
+                        className="w-full p-2 text-left hover:bg-surface-container-low flex items-center justify-between transition-colors group"
+                      >
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
+                            {prof.avatar_initials || 'ME'}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-on-surface group-hover:text-primary">
+                              {prof.full_name}
+                            </p>
+                            <p className="text-[10px] text-on-surface-variant font-code-sm">
+                              @{prof.username || prof.email} · {prof.role_title}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="material-symbols-outlined text-[16px] text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                          check_circle
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Selected Profile Card */}
+                {selectedProfileToAdd && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center">
+                        {selectedProfileToAdd.avatar_initials || 'ME'}
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-on-surface">
+                          {selectedProfileToAdd.full_name}
+                        </p>
+                        <p className="text-[10px] text-primary font-code-sm font-semibold">
+                          @{selectedProfileToAdd.username} · {selectedProfileToAdd.role_title}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProfileToAdd(null);
+                        setMemberSearchQuery('');
+                      }}
+                      className="text-on-surface-variant hover:text-red-600 p-1"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">cancel</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="font-label-md text-label-sm text-on-surface-variant block mb-1">
-                  Engineering Role
+                <label className="font-label-md text-xs font-semibold text-on-surface block mb-1">
+                  Squad Role & Permissions
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={newMemberRole}
-                  onChange={(e) => setNewMemberRole(e.target.value)}
-                  placeholder="e.g. Sensor Pipeline Engineer"
-                  className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddMemberRole('member')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      addMemberRole === 'member'
+                        ? 'border-2 border-primary bg-primary/5 shadow-2xs'
+                        : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-on-surface">👤 Member</p>
+                    <p className="text-[10px] text-on-surface-variant mt-0.5">Chat, video calls & reactions</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddMemberRole('admin')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      addMemberRole === 'admin'
+                        ? 'border-2 border-primary bg-primary/5 shadow-2xs'
+                        : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-on-surface">🛡️ Admin</p>
+                    <p className="text-[10px] text-on-surface-variant mt-0.5">Manage members & AI agent pool</p>
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-surface-container">
+            <div className="flex justify-end gap-2 pt-3 border-t border-surface-container">
               <button
                 type="button"
-                onClick={() => setAddMemberModal(false)}
-                className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md"
+                onClick={() => {
+                  setAddMemberModal(false);
+                  setMemberSearchQuery('');
+                  setSelectedProfileToAdd(null);
+                  setMemberSearchResults([]);
+                  setAddMemberError('');
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors"
+                disabled={isSearchingUser}
+                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-xs font-semibold shadow-xs hover:bg-primary-container transition-colors flex items-center gap-1.5"
               >
-                Add to Squad
+                {isSearchingUser ? (
+                  <>
+                    <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
+                    <span>Adding...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[15px]">person_add</span>
+                    <span>Add to Squad</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
         </div>
       )}
-
-
 
       {/* MODAL: ARBITRATE ARCHITECTURE */}
       {arbitrateModal && (
@@ -1866,7 +2016,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </button>
               <button 
                 onClick={() => {
-                  const decisionMsg = currentChat.messages.find((m) => m.type === 'decision-card');
+                  const decisionMsg = (currentChat?.messages || []).find((m) => m?.type === 'decision-card');
                   if (decisionMsg) {
                     store.updateMessage(selectedChat, decisionMsg.id, { status: 'resolved' });
                   }

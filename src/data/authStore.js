@@ -112,17 +112,18 @@ export const authStore = {
   },
 
   // Log in with credentials, verifying against Supabase profiles via centralized apiService
-  async login(email, password) {
-    const normalizedEmail = (email || '').trim().toLowerCase();
-    if (!normalizedEmail) {
-      return { success: false, error: 'Email is required' };
+  async login(identifier, password) {
+    const rawInput = (identifier || '').trim();
+    if (!rawInput) {
+      return { success: false, error: 'Email or Username is required' };
     }
+    const cleanIdentifier = rawInput.toLowerCase().replace(/^@/, '');
 
     let loggedInUser = null;
 
-    // 1. Check seeded demo personas first
+    // 1. Check seeded demo personas first (by email or username)
     const foundPersona = DEFAULT_PERSONAS.find(
-      (p) => p.email.toLowerCase() === normalizedEmail
+      (p) => p.email.toLowerCase() === cleanIdentifier || (p.username && p.username.toLowerCase() === cleanIdentifier)
     );
 
     if (foundPersona) {
@@ -130,13 +131,14 @@ export const authStore = {
     } else {
       // 2. Query Supabase profiles table via centralized apiService
       try {
-        const { data: profile } = await apiService.auth.getProfileByEmail(normalizedEmail);
+        const { data: profile } = await apiService.auth.getProfileByUsernameOrEmail(cleanIdentifier);
 
         if (profile) {
           loggedInUser = {
             id: profile.id,
             dbId: profile.id,
             email: profile.email,
+            username: profile.username || cleanIdentifier,
             name: profile.full_name,
             role: profile.role_title || 'Software Engineer',
             avatar: profile.avatar_initials || profile.full_name?.slice(0, 2).toUpperCase() || 'SV',
@@ -144,56 +146,11 @@ export const authStore = {
             tagline: profile.role_title || 'Software Engineer'
           };
         } else {
-          // 3. User does not exist in profiles yet: create new Supabase profile
-          const namePart = normalizedEmail.split('@')[0];
-          const derivedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-          const derivedInitials = namePart.slice(0, 2).toUpperCase();
-
-          const { data: newProfile } = await apiService.auth.upsertProfile({
-            email: normalizedEmail,
-            name: derivedName,
-            role: 'Software Engineer',
-            avatar: derivedInitials
-          });
-
-          if (newProfile) {
-            loggedInUser = {
-              id: newProfile.id,
-              dbId: newProfile.id,
-              email: newProfile.email,
-              name: newProfile.full_name,
-              role: newProfile.role_title,
-              avatar: newProfile.avatar_initials,
-              defaultSquadRole: 'owner',
-              tagline: newProfile.role_title
-            };
-          } else {
-            // Local fallback if insert fails
-            loggedInUser = {
-              id: `fc28af04-4b74-4d36-94ee-${Date.now().toString().slice(-12)}`,
-              dbId: `fc28af04-4b74-4d36-94ee-${Date.now().toString().slice(-12)}`,
-              email: normalizedEmail,
-              name: derivedName,
-              role: 'Software Engineer',
-              avatar: derivedInitials,
-              defaultSquadRole: 'owner',
-              tagline: 'Software Engineer'
-            };
-          }
+          return { success: false, error: `Account "${rawInput}" not found. Please register a new account.` };
         }
       } catch (err) {
         console.warn('apiService auth login error:', err);
-        const namePart = normalizedEmail.split('@')[0];
-        loggedInUser = {
-          id: `c${Date.now()}`,
-          dbId: `c${Date.now()}`,
-          email: normalizedEmail,
-          name: namePart.charAt(0).toUpperCase() + namePart.slice(1),
-          role: 'Software Engineer',
-          avatar: namePart.slice(0, 2).toUpperCase(),
-          defaultSquadRole: 'owner',
-          tagline: 'Software Engineer'
-        };
+        return { success: false, error: 'Unable to connect to authentication service.' };
       }
     }
 
@@ -215,68 +172,61 @@ export const authStore = {
   },
 
   // Register a new user and create their Supabase profile via centralized apiService
-  async register({ email, password, name, roleTitle }) {
+  async register({ email, username, password, name, roleTitle }) {
     const trimmedEmail = (email || '').trim().toLowerCase();
-    const trimmedName = (name || '').trim() || trimmedEmail.split('@')[0];
+    const cleanUsername = (username || trimmedEmail.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '');
+    const trimmedName = (name || '').trim() || cleanUsername;
     const words = trimmedName.split(' ');
     const initials = words.length > 1
       ? (words[0][0] + words[1][0]).toUpperCase()
       : trimmedName.slice(0, 2).toUpperCase();
 
+    if (!cleanUsername) {
+      return { success: false, error: 'Please choose a valid unique username.' };
+    }
+
     let createdUser = null;
 
     try {
-      const { data: existing } = await apiService.auth.getProfileByEmail(trimmedEmail);
+      // Check if username is already taken
+      const { data: userConflict } = await apiService.auth.getProfileByUsernameOrEmail(cleanUsername);
+      if (userConflict && userConflict.email.toLowerCase() !== trimmedEmail) {
+        return { success: false, error: `Username "@${cleanUsername}" is already taken. Please choose another.` };
+      }
 
-      if (existing) {
+      const { data: newProf, error: regError } = await apiService.auth.upsertProfile({
+        email: trimmedEmail,
+        username: cleanUsername,
+        full_name: trimmedName,
+        role_title: (roleTitle || '').trim() || 'Software Engineer',
+        avatar_initials: initials
+      });
+
+      if (regError) {
+        return { success: false, error: regError.message || 'Registration failed.' };
+      }
+
+      if (newProf) {
         createdUser = {
-          id: existing.id,
-          dbId: existing.id,
-          email: existing.email,
-          name: existing.full_name || trimmedName,
-          role: (roleTitle || '').trim() || existing.role_title || 'Software Engineer',
-          avatar: existing.avatar_initials || initials,
+          id: newProf.id,
+          dbId: newProf.id,
+          email: newProf.email,
+          username: newProf.username || cleanUsername,
+          name: newProf.full_name,
+          role: newProf.role_title,
+          avatar: newProf.avatar_initials,
           defaultSquadRole: 'owner',
-          tagline: (roleTitle || '').trim() || existing.role_title || 'Software Engineer'
+          isNewUser: true,
+          tagline: newProf.role_title
         };
-      } else {
-        const { data: newProf } = await apiService.auth.upsertProfile({
-          email: trimmedEmail,
-          name: trimmedName,
-          role: (roleTitle || '').trim() || 'Software Engineer',
-          avatar: initials
-        });
-
-        if (newProf) {
-          createdUser = {
-            id: newProf.id,
-            dbId: newProf.id,
-            email: newProf.email,
-            name: newProf.full_name,
-            role: newProf.role_title,
-            avatar: newProf.avatar_initials,
-            defaultSquadRole: 'owner',
-            isNewUser: true,
-            tagline: newProf.role_title
-          };
-        }
       }
     } catch (e) {
       console.warn('apiService auth register error:', e);
+      return { success: false, error: e.message || 'Registration failed' };
     }
 
     if (!createdUser) {
-      createdUser = {
-        id: `user-${Date.now()}`,
-        dbId: `user-${Date.now()}`,
-        email: trimmedEmail,
-        name: trimmedName,
-        role: (roleTitle || '').trim() || 'Software Engineer',
-        avatar: initials,
-        defaultSquadRole: 'owner',
-        isNewUser: true,
-        tagline: (roleTitle || '').trim() || 'Software Engineer'
-      };
+      return { success: false, error: 'Could not create account.' };
     }
 
     authState = {

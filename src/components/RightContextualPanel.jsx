@@ -226,11 +226,11 @@ export default function RightContextualPanel({
               </div>
 
               <div className="space-y-2">
-                {chat.humans.map((member) => {
-                  const isMemberOwner = member.id === chat.ownerId || member.isOwner || member.name === chat.createdBy;
+                {(chat.humans || []).filter(Boolean).map((member) => {
+                  const isMemberOwner = member?.id === chat.ownerId || member?.isOwner || member?.name === chat.createdBy;
                   return (
                     <div
-                      key={member.id}
+                      key={member?.id || member?.name}
                       className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2 relative"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -295,14 +295,14 @@ export default function RightContextualPanel({
                         {chat.type === 'group' && isAdminOrOwner && !member.isSelf && (
                           <div className="relative">
                             <button
-                              onClick={() => setActiveMemberMenuId(activeMemberMenuId === member.id ? null : member.id)}
+                              onClick={() => setActiveMemberMenuId(activeMemberMenuId === member?.id ? null : member?.id)}
                               className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
                               title="Member management options"
                             >
                               <span className="material-symbols-outlined text-[16px]">more_vert</span>
                             </button>
 
-                            {activeMemberMenuId === member.id && (
+                            {activeMemberMenuId === member?.id && (
                               <div
                                 className="absolute right-0 top-8 z-30 w-48 bg-surface-container-lowest rounded-xl shadow-xl border border-surface-container-high p-1 text-body-sm font-label-md space-y-0.5"
                                 onClick={(e) => e.stopPropagation()}

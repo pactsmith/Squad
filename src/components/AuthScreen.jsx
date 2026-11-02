@@ -4,15 +4,17 @@ import { authStore, DEFAULT_PERSONAS } from '../data/authStore';
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'register'
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [roleTitle, setRoleTitle] = useState('Staff Systems Eng');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showDemoLogins, setShowDemoLogins] = useState(false);
 
   const handleFillDemo = (persona) => {
-    setEmail(persona.email);
+    setEmail(persona.username || persona.email);
     setPassword('synapse2026!');
     setErrorMsg('');
   };
@@ -21,42 +23,66 @@ export default function AuthScreen({ onAuthenticated }) {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!email.trim()) {
-      setErrorMsg('Please enter your work email.');
-      return;
-    }
-    if (!password.trim()) {
-      setErrorMsg('Please enter your password.');
-      return;
-    }
+    if (mode === 'signin') {
+      if (!email.trim()) {
+        setErrorMsg('Please enter your work email or @username.');
+        return;
+      }
+      if (!password.trim()) {
+        setErrorMsg('Please enter your password.');
+        return;
+      }
 
-    setIsLoading(true);
-    try {
-      if (mode === 'signin') {
-        const res = await authStore.login(email, password);
+      setIsLoading(true);
+      try {
+        const res = await authStore.login(email.trim(), password);
         setIsLoading(false);
         if (res.success) {
           onAuthenticated?.(res.user);
         } else {
           setErrorMsg(res.error || 'Invalid credentials or user not found.');
         }
-      } else {
-        if (!name.trim()) {
-          setIsLoading(false);
-          setErrorMsg('Please enter your full name.');
-          return;
-        }
-        const res = await authStore.register({ email, password, name, roleTitle });
+      } catch (err) {
+        setIsLoading(false);
+        setErrorMsg('An unexpected error occurred. Please try again.');
+      }
+    } else {
+      if (!name.trim()) {
+        setErrorMsg('Please enter your full name.');
+        return;
+      }
+      if (!username.trim()) {
+        setErrorMsg('Please choose a unique @username.');
+        return;
+      }
+      if (!email.trim()) {
+        setErrorMsg('Please enter your work email.');
+        return;
+      }
+      if (!password.trim()) {
+        setErrorMsg('Please choose a secure password.');
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const res = await authStore.register({
+          email: email.trim(),
+          username: username.trim(),
+          password,
+          name: name.trim(),
+          roleTitle: roleTitle.trim()
+        });
         setIsLoading(false);
         if (res.success) {
           onAuthenticated?.(res.user);
         } else {
           setErrorMsg(res.error || 'Registration failed.');
         }
+      } catch (err) {
+        setIsLoading(false);
+        setErrorMsg('An unexpected error occurred. Please try again.');
       }
-    } catch (err) {
-      setIsLoading(false);
-      setErrorMsg('An unexpected error occurred. Please try again.');
     }
   };
 
@@ -226,8 +252,27 @@ export default function AuthScreen({ onAuthenticated }) {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Priya Shah"
+                      placeholder="e.g. Raghav Patidar"
                       className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface mb-1">
+                    Unique Username * <span className="text-[10px] text-on-surface-variant font-normal">(Used by teammates to add you to squads)</span>
+                  </label>
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-primary">
+                      alternate_email
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                      placeholder="e.g. raghav"
+                      className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all font-code-sm"
                     />
                   </div>
                 </div>
@@ -244,7 +289,7 @@ export default function AuthScreen({ onAuthenticated }) {
                       type="text"
                       value={roleTitle}
                       onChange={(e) => setRoleTitle(e.target.value)}
-                      placeholder="e.g. Staff Systems Architect"
+                      placeholder="e.g. Full Stack Engineer"
                       className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
                     />
                   </div>
@@ -255,7 +300,7 @@ export default function AuthScreen({ onAuthenticated }) {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-xs font-semibold text-on-surface">
-                  Work Email *
+                  {mode === 'signin' ? 'Email or @Username *' : 'Work Email *'}
                 </label>
                 {mode === 'signin' && (
                   <button
@@ -269,14 +314,14 @@ export default function AuthScreen({ onAuthenticated }) {
               </div>
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-on-surface-variant">
-                  alternate_email
+                  {mode === 'signin' ? 'person' : 'mail'}
                 </span>
                 <input
-                  type="email"
+                  type={mode === 'signin' ? 'text' : 'email'}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="sachin@synapse.ai"
+                  placeholder={mode === 'signin' ? 'raghav or raghav@synapse.ai' : 'name@company.com'}
                   className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
                 />
               </div>
@@ -331,60 +376,67 @@ export default function AuthScreen({ onAuthenticated }) {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-surface-container-high/90 w-full" />
-            <span className="bg-white/90 px-3 text-[10px] font-bold text-on-surface-variant uppercase tracking-wider">
-              Or 1-Click Fast Access (RBAC Personas)
-            </span>
-          </div>
+          {/* Collapsible Developer Demo Accounts */}
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setShowDemoLogins(!showDemoLogins)}
+              className="w-full py-1.5 text-center text-[11px] text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1 font-medium"
+            >
+              <span>{showDemoLogins ? 'Hide Seeded Demo Personas' : 'Explore with Seeded Demo Accounts'}</span>
+              <span className="material-symbols-outlined text-[14px]">
+                {showDemoLogins ? 'expand_less' : 'expand_more'}
+              </span>
+            </button>
 
-          {/* 1-Click Persona Quick-Switch Grid */}
-          <div className="space-y-2">
-            <div className="grid grid-cols-1 gap-2">
-              {DEFAULT_PERSONAS.slice(0, 3).map((persona) => {
-                const isOwner = persona.defaultSquadRole === 'owner';
-                const isAdmin = persona.defaultSquadRole === 'admin';
-                return (
-                  <button
-                    key={persona.id}
-                    type="button"
-                    onClick={() => handleSelectPersona(persona)}
-                    className="w-full p-2.5 rounded-xl border border-surface-container-high bg-surface-container-lowest hover:border-primary/40 hover:shadow-xs transition-all flex items-center justify-between text-left group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
-                        {persona.avatar}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-semibold text-on-surface group-hover:text-primary transition-colors">
-                            {persona.name}
-                          </span>
-                          <span
-                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
-                              isOwner
-                                ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                : isAdmin
-                                ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
-                                : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                            }`}
-                          >
-                            {isOwner ? '👑 Owner' : isAdmin ? '🛡️ Admin' : '👤 Member'}
-                          </span>
+            {showDemoLogins && (
+              <div className="mt-2.5 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
+                <div className="grid grid-cols-1 gap-1.5">
+                  {DEFAULT_PERSONAS.slice(0, 3).map((persona) => {
+                    const isOwner = persona.defaultSquadRole === 'owner';
+                    const isAdmin = persona.defaultSquadRole === 'admin';
+                    return (
+                      <button
+                        key={persona.id}
+                        type="button"
+                        onClick={() => handleSelectPersona(persona)}
+                        className="w-full p-2 rounded-xl border border-surface-container-high bg-surface-container-lowest hover:border-primary/40 hover:shadow-xs transition-all flex items-center justify-between text-left group"
+                      >
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
+                            {persona.avatar}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-semibold text-on-surface group-hover:text-primary transition-colors">
+                                {persona.name}
+                              </span>
+                              <span className="text-[10px] text-on-surface-variant font-code-sm">
+                                @{persona.username || persona.name.toLowerCase().split(' ')[0]}
+                              </span>
+                              <span
+                                className={`text-[8px] font-bold px-1.5 py-0.5 rounded ${
+                                  isOwner
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : isAdmin
+                                    ? 'bg-indigo-100 text-indigo-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {isOwner ? 'Owner' : isAdmin ? 'Admin' : 'Member'}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <p className="text-[10px] text-on-surface-variant">
-                          {persona.role} · {persona.tagline}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="material-symbols-outlined text-[16px] text-on-surface-variant group-hover:text-primary group-hover:translate-x-0.5 transition-all">
-                      login
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                        <span className="material-symbols-outlined text-[15px] text-on-surface-variant group-hover:text-primary transition-all">
+                          login
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer Security Notice */}

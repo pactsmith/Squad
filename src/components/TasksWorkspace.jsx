@@ -28,81 +28,38 @@ export default function TasksWorkspace() {
     setTimeout(() => setShowToast(false), 3000);
   };
 
-  // Mock initial tasks
-  const [tasks, setTasks] = useState([
-    {
-      id: 'task-101',
-      title: 'Fix video packet drop anomaly in WebRTC pipeline',
-      description: 'Patch jitter buffer sizing and add packet recovery fallback for low-bandwidth connections.',
-      agent: 'Tech Lead Agent',
-      agentIcon: 'terminal',
-      category: 'code',
-      priority: 'urgent',
-      status: 'pending',
-      actionType: 'GitHub PR #842',
-      createdAt: '12m ago',
-      payload: 'diff --git a/webrtc/buffer.go b/webrtc/buffer.go\n+ func AdaptiveJitterBuffer(ms int) bool {\n+   return ms > 40\n+ }'
-    },
-    {
-      id: 'task-102',
-      title: 'Execute TimescaleDB hypertable partition migration',
-      description: 'Apply monthly table partitioning for real-time telemetry events table (accident_detection_events).',
-      agent: 'Data Architect Agent',
-      agentIcon: 'schema',
-      category: 'database',
-      priority: 'high',
-      status: 'pending',
-      actionType: 'SQL Migration',
-      createdAt: '34m ago',
-      payload: 'SELECT create_hypertable("telemetry_logs", "time", chunk_time_interval => INTERVAL "1 day");'
-    },
-    {
-      id: 'task-103',
-      title: 'Run automated regression spec across all chat streams',
-      description: 'Execute 142 end-to-end integration tests to verify vector pattern rendering and socket reconnects.',
-      agent: 'QA Verification Agent',
-      agentIcon: 'flaky',
-      category: 'qa',
-      priority: 'medium',
-      status: 'in_progress',
-      actionType: 'Test Suite Execution',
-      createdAt: '1h ago',
-      progress: 68
-    },
-    {
-      id: 'task-104',
-      title: 'Deploy zero-retention cryptographic key rotation',
-      description: 'Automated 24-hour ephemeral session key refresh for India Mumbai Central enclave nodes.',
-      agent: 'System Sentinel',
-      agentIcon: 'security',
-      category: 'security',
-      priority: 'medium',
-      status: 'completed',
-      actionType: 'Security Enclave Sync',
-      createdAt: '3h ago',
-      completedAt: '2h ago'
-    },
-    {
-      id: 'task-105',
-      title: 'Auto-prune unindexed raw media payloads',
-      description: 'Remove uncompressed video buffer frames older than 48 hours to save local cache space.',
-      agent: 'System Sentinel',
-      agentIcon: 'security',
-      category: 'maintenance',
-      priority: 'low',
-      status: 'completed',
-      actionType: 'Cache Cleanup',
-      createdAt: '5h ago',
-      completedAt: '4h ago'
+  // Persistent tasks store (Default empty for production accounts)
+  const [tasks, setTasks] = useState(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = localStorage.getItem('synapse_tasks_v2');
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.warn('Could not read tasks from localStorage:', e);
     }
-  ]);
+    return [];
+  });
+
+  const updateTasks = (newTasksOrUpdater) => {
+    setTasks((prev) => {
+      const next = typeof newTasksOrUpdater === 'function' ? newTasksOrUpdater(prev) : newTasksOrUpdater;
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('synapse_tasks_v2', JSON.stringify(next));
+        } catch (e) {
+          console.warn('Could not persist tasks:', e);
+        }
+      }
+      return next;
+    });
+  };
 
   const handleApprove = (taskId) => {
     if (requireAdminApproval && !isAdminOrOwner) {
       triggerToast('Restricted: Only Squad Admins or Owner can approve & execute tasks.');
       return;
     }
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'completed', completedAt: 'Just now' } : t));
+    updateTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'completed', completedAt: 'Just now' } : t));
     triggerToast(`Task ${taskId} approved & executed on GitHub!`);
     if (selectedTask?.id === taskId) setSelectedTask(null);
   };
@@ -112,7 +69,7 @@ export default function TasksWorkspace() {
       triggerToast('Restricted: Only Squad Admins or Owner can reject tasks.');
       return;
     }
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'rejected' } : t));
+    updateTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: 'rejected' } : t));
     triggerToast(`Task ${taskId} rejected by engineer.`);
     if (selectedTask?.id === taskId) setSelectedTask(null);
   };
@@ -134,7 +91,7 @@ export default function TasksWorkspace() {
       createdAt: 'Just now'
     };
 
-    setTasks(prev => [newTask, ...prev]);
+    updateTasks(prev => [newTask, ...prev]);
     setNewTaskTitle('');
     setShowNewTaskModal(false);
     triggerToast('New task dispatched to AI agent pool!');

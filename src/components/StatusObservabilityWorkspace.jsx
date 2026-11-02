@@ -60,11 +60,8 @@ export default function StatusObservabilityWorkspace() {
   ]);
 
   const [traces, setTraces] = useState([
-    { id: 1, time: '15:48:12', agent: 'Tech Lead Agent', message: 'Analyzed WebRTC jitter buffer packet anomaly in stream context.', level: 'INFO', latency: '12ms' },
-    { id: 2, time: '15:47:50', agent: 'Data Architect Agent', message: 'Generated hypertable SQL schema for telemetry partitioning.', level: 'SUCCESS', latency: '44ms' },
-    { id: 3, time: '15:46:18', agent: 'System Sentinel', message: 'Enclave memory handshake refreshed with zero-retention verification.', level: 'SECURE', latency: '8ms' },
-    { id: 4, time: '15:45:02', agent: 'Tech Lead Agent', message: 'Dispatched task-101 for human sign-off on GitHub pull request.', level: 'ACTION', latency: '19ms' },
-    { id: 5, time: '15:42:30', agent: 'QA Verification Agent', message: 'Regression test spec #14 completed: 142 checks passed cleanly.', level: 'INFO', latency: '110ms' }
+    { id: 1, time: '12:00:00', agent: 'System Sentinel', message: 'Enclave memory handshake initialized with zero-retention verification.', level: 'SECURE', latency: '8ms' },
+    { id: 2, time: '12:00:05', agent: 'QA Verification Agent', message: 'System readiness verification completed: All agent nodes standby.', level: 'INFO', latency: '24ms' }
   ]);
 
   // Periodic simulated live trace event stream

@@ -47,183 +47,12 @@ const INITIAL_CHATS = {
     activities: [],
     messages: []
   },
-  'product-launch': {
-    id: 'product-launch',
-    title: 'Product Launch Squad',
-    type: 'group',
-    icon: 'rocket_launch',
-    isWarning: false,
-    description: 'Q4 GA release coordination, enterprise self-serve tier, and competitive positioning.',
-    createdBy: 'Priya Shah',
-    createdAt: 'Sep 28, 2026',
-    ownerId: 'c4444444-4444-4444-4444-444444444444',
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: false, online: true, avatar: 'SV' },
-      { id: 'c4444444-4444-4444-4444-444444444444', dbId: 'c4444444-4444-4444-4444-444444444444', name: 'Priya Shah', role: 'Staff Product Manager', isSelf: false, isAdmin: true, online: true, avatar: 'PS' },
-      { id: 'h-carlos', dbId: null, name: 'Carlos Mendez', role: 'Staff UI Architect', isSelf: false, isAdmin: false, online: true, avatar: 'CM' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: ['product-mgr', 'research-agent', 'content-strat'],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-notion', name: 'Notion MCP', desc: 'PRDs, Launch briefs & GTM plans', status: 'Connected', icon: 'description' },
-      { id: 't-github', name: 'GitHub MCP', desc: 'Milestones & Release tags', status: 'Connected', icon: 'code_blocks' }
-    ],
-    activities: [],
-    messages: []
-  },
-  'core-platform': {
-    id: 'core-platform',
-    title: 'Core Platform Squad',
-    type: 'group',
-    icon: 'dns',
-    isWarning: false,
-    description: 'Core multi-tenant infrastructure, cluster scaling, and database migrations.',
-    createdBy: 'Elena Rostova',
-    createdAt: 'Aug 04, 2026',
-    ownerId: 'h-elena',
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isAdmin: false, online: true, avatar: 'SV' },
-      { id: 'h-elena', dbId: null, name: 'Elena Rostova', role: 'Lead Architect', isSelf: false, isAdmin: true, online: true, avatar: 'ER' },
-      { id: 'h-vikram', dbId: null, name: 'Vikram Patel', role: 'DevOps Lead', isSelf: false, isAdmin: false, online: true, avatar: 'VP' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: ['backend-eng', 'frontend-eng', 'qa-agent'],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-k8s', name: 'Kubernetes MCP', desc: 'Pod autoscaling & node telemetry', status: 'Connected', icon: 'hub' },
-      { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Query plans and index health', status: 'Connected', icon: 'database' }
-    ],
-    activities: [],
-    messages: []
-  },
-  'security-room': {
-    id: 'security-room',
-    title: 'Security & Compliance Room',
-    type: 'group',
-    icon: 'lock',
-    isWarning: false,
-    description: 'Zero-trust governance, SOC2 compliance audit logs, and credential rotation.',
-    createdBy: 'Maya Lin',
-    createdAt: 'Jun 10, 2026',
-    ownerId: 'h-maya',
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng', isSelf: true, isAdmin: false, online: true, avatar: 'SV' },
-      { id: 'h-maya', dbId: null, name: 'Maya Lin', role: 'Chief Infosec Officer', isSelf: false, isAdmin: true, online: true, avatar: 'ML' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: ['security-agent', 'compliance-agent'],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-vault', name: 'Vault KMS MCP', desc: 'Hardware security keys', status: 'Connected', icon: 'key' },
-      { id: 't-audit', name: 'Audit Vault MCP', desc: 'Immutable compliance trail', status: 'Connected', icon: 'verified' }
-    ],
-    activities: [],
-    messages: []
-  },
-  'frontend-arch': {
-    id: 'frontend-arch',
-    title: 'Frontend Architecture',
-    type: 'group',
-    icon: 'devices',
-    isWarning: false,
-    description: 'Design system tokens, web performance benchmarks, and micro-frontend federation.',
-    createdBy: 'Carlos Mendez',
-    createdAt: 'Sep 19, 2026',
-    ownerId: 'h-carlos',
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng', isSelf: true, isAdmin: false, online: true, avatar: 'SV' },
-      { id: 'h-carlos', dbId: null, name: 'Carlos Mendez', role: 'Staff UI Architect', isSelf: false, isAdmin: true, online: true, avatar: 'CM' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: ['ux-designer', 'design-systems'],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-figma', name: 'Figma MCP Server', desc: 'Token extraction & asset sync', status: 'Connected', icon: 'palette' }
-    ],
-    activities: [],
-    messages: []
-  },
-  'rahul-ai': {
-    id: 'rahul-ai',
-    title: 'Rahul Sharma',
-    type: 'direct',
-    icon: 'account_circle',
-    online: true,
-    description: 'Direct message channel with Rahul Sharma (Staff AI Systems Researcher).',
-    createdBy: 'Direct conversation',
-    createdAt: 'Jul 15, 2026',
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, online: true, avatar: 'SV' },
-      { id: 'c3333333-3333-3333-3333-333333333333', dbId: 'c3333333-3333-3333-3333-333333333333', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, online: true, avatar: 'RS' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: [],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-code', name: 'Workspace Code MCP', desc: 'Repo diff & search', status: 'Connected', icon: 'terminal' }
-    ],
-    activities: [],
-    messages: []
-  },
-  'neha-direct': {
-    id: 'neha-direct',
-    title: 'Neha Kapoor',
-    type: 'direct',
-    icon: 'account_circle',
-    online: true,
-    description: 'Direct message channel with Neha Kapoor (Staff Systems Architect).',
-    createdBy: 'Direct conversation',
-    createdAt: 'Jul 20, 2026',
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, online: true, avatar: 'SV' },
-      { id: 'c5555555-5555-5555-5555-555555555555', dbId: 'c5555555-5555-5555-5555-555555555555', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, online: true, avatar: 'NK' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: [],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-code', name: 'Workspace Code MCP', desc: 'Repo diff & search', status: 'Connected', icon: 'terminal' }
-    ],
-    activities: [],
-    messages: []
-  }
 };
 
 // Global consolidated call records
 let globalCalls = [];
 
-// Helper to hydrate chat with derived agents array
+  // Helper to hydrate chat with derived agents array
 function hydrateChat(chat) {
   if (!chat) return null;
   const permanentAgents = (chat.permanentAgentIds || []).map((id) => {
@@ -241,9 +70,9 @@ function hydrateChat(chat) {
     aiRecordingConsentRequired: true,
     allowMemberAgentInvoking: true
   });
-  const humans = (chat.humans || []).map((h) => ({
+  const humans = (chat.humans || []).filter(Boolean).map((h) => ({
     ...h,
-    isSelf: h.id === activeUserId || h.dbId === activeUserId
+    isSelf: h?.id === activeUserId || h?.dbId === activeUserId
   }));
   return {
     ...chat,
@@ -269,7 +98,7 @@ function getInitialActiveUserId() {
   return null;
 }
 
-// Cleanly initialize store, ensuring no obsolete mock messages leak
+// Cleanly initialize store, ensuring no obsolete mock squads or messages leak
 function loadInitialChats() {
   if (typeof window === 'undefined') return { ...INITIAL_CHATS };
   try {
@@ -277,15 +106,31 @@ function loadInitialChats() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        // Strip legacy mock messages if any exist
-        for (const chat of Object.values(parsed)) {
-          if (chat && Array.isArray(chat.messages)) {
+        const LEGACY_MOCK_SQUADS = new Set([
+          'product-launch',
+          'core-platform',
+          'security-room',
+          'frontend-arch',
+          'rahul-ai',
+          'neha-direct',
+          'design-system',
+          'security-incident',
+          'hypertable-bench',
+          'fleet-firmware',
+          'edge-telemetry'
+        ]);
+
+        const cleaned = {};
+        for (const [id, chat] of Object.entries(parsed)) {
+          if (!chat || LEGACY_MOCK_SQUADS.has(id)) continue;
+          if (Array.isArray(chat.messages)) {
             chat.messages = chat.messages.filter(
               (m) => m && !m.id?.startsWith('msg-1') && !m.id?.startsWith('msg-2') && !m.id?.startsWith('msg-3') && !m.id?.startsWith('msg-4') && !m.id?.startsWith('msg-5') && !m.id?.startsWith('msg-6') && !m.id?.startsWith('msg-pl-') && !m.id?.startsWith('msg-sec-') && !m.id?.startsWith('msg-fa-') && !m.id?.startsWith('msg-cp-') && !m.id?.startsWith('msg-rh-') && !m.id?.startsWith('msg-nk-')
             );
           }
+          cleaned[id] = chat;
         }
-        return parsed;
+        return cleaned;
       }
     }
   } catch (e) {
@@ -320,7 +165,7 @@ export const chatStore = {
     for (const [id, chat] of Object.entries(storeChats)) {
       if (chat.type === 'direct') {
         // Direct messages are strictly private to participants
-        const isParticipant = (chat.humans || []).some((h) => h.id === userId || h.dbId === userId);
+        const isParticipant = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId));
         if (isParticipant) {
           result[id] = hydrateChat(chat);
         }
@@ -328,7 +173,7 @@ export const chatStore = {
       }
 
       // Group squads: visible only if user is member or creator/owner
-      const isMember = (chat.humans || []).some((h) => h.id === userId || h.dbId === userId) || chat.ownerId === userId;
+      const isMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) || chat.ownerId === userId;
       if (isMember) {
         result[id] = hydrateChat(chat);
       }
@@ -341,7 +186,7 @@ export const chatStore = {
     const result = [];
     for (const [id, chat] of Object.entries(storeChats)) {
       if (chat.type === 'group') {
-        const isMember = (chat.humans || []).some((h) => h.id === userId || h.dbId === userId) || chat.ownerId === userId;
+        const isMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) || chat.ownerId === userId;
         if (!isMember) {
           result.push(hydrateChat(chat));
         }
@@ -360,13 +205,14 @@ export const chatStore = {
         return;
       }
 
-      if (dbSquads && dbSquads.length > 0) {
+      if (dbSquads) {
+        const nextChats = {};
         for (const s of dbSquads) {
           // Fetch messages for this squad from backend
           const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId);
 
           const existingSquad = storeChats[s.id] || {};
-          storeChats[s.id] = {
+          nextChats[s.id] = {
             id: s.id,
             title: s.title,
             type: s.type || 'group',
@@ -399,6 +245,7 @@ export const chatStore = {
             messages: dbMsgs || []
           };
         }
+        storeChats = nextChats;
         emitChange();
       }
     } catch (err) {
@@ -860,7 +707,7 @@ export const chatStore = {
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct' || !chat.humans) return null;
     if (chat.ownerId === userId) return 'owner';
-    const member = chat.humans.find((h) => h.id === userId || h.dbId === userId);
+    const member = (chat.humans || []).find((h) => h && (h.id === userId || h.dbId === userId));
     if (member?.isOwner || chat.createdBy === member?.name) return 'owner';
     if (member?.isAdmin) return 'admin';
     return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : 'member';
@@ -904,6 +751,29 @@ export const chatStore = {
   },
 
   // Member management (Squad groups only)
+  async addMemberByUsername(chatId, username, role = 'member') {
+    const chat = storeChats[chatId];
+    if (!chat || chat.type === 'direct') {
+      return { success: false, error: 'Cannot add member to this conversation.' };
+    }
+
+    const { data: member, error } = await apiService.squads.addMemberByUsername(chatId, username, role);
+    if (error || !member) {
+      return { success: false, error: error || 'User not found' };
+    }
+
+    const alreadyIn = (chat.humans || []).some((h) => h.id === member.id || h.dbId === member.id);
+    if (!alreadyIn) {
+      storeChats[chatId] = {
+        ...chat,
+        humans: [...(chat.humans || []), member]
+      };
+      emitChange();
+    }
+
+    return { success: true, member };
+  },
+
   addHumanMember(chatId, member) {
     if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
@@ -921,6 +791,7 @@ export const chatStore = {
       humans: storeChats[chatId].humans.filter((h) => h.id !== memberId)
     };
     emitChange();
+    apiService.squads.removeMember(chatId, memberId).catch(console.warn);
   },
 
   // Toggle member admin privileges
