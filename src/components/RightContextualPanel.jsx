@@ -407,7 +407,7 @@ export default function RightContextualPanel({
           const totalEventsCount = activities.length;
           const routerEventsCount = activities.filter((a) => a.type === 'router_analyze').length;
           const toolEventsCount = activities.filter((a) => a.type === 'tool_use' || !!a.toolName).length;
-          const invokeEventsCount = activities.filter((a) => a.type === 'invoke' || a.type === 'temporary_invoke').length;
+          const invokeEventsCount = activities.filter((a) => a.type === 'invoke' || a.type === 'temporary_invoke' || a.type === 'handoff').length;
           const completeEventsCount = activities.filter((a) => a.type === 'task_complete' || a.type === 'session_end' || a.type === 'pool_update').length;
 
           // Unique agents extracted from activity history
@@ -425,7 +425,7 @@ export default function RightContextualPanel({
           const filteredActivities = activities.filter((act) => {
             if (activityTypeFilter === 'router' && act.type !== 'router_analyze') return false;
             if (activityTypeFilter === 'tools' && !(act.type === 'tool_use' || act.toolName)) return false;
-            if (activityTypeFilter === 'invocations' && !(act.type === 'invoke' || act.type === 'temporary_invoke')) return false;
+            if (activityTypeFilter === 'invocations' && !(act.type === 'invoke' || act.type === 'temporary_invoke' || act.type === 'handoff')) return false;
             if (activityTypeFilter === 'completions' && !(act.type === 'task_complete' || act.type === 'session_end' || act.type === 'pool_update')) return false;
 
             if (selectedAgentFilter !== 'all' && act.agentId !== selectedAgentFilter) return false;
@@ -667,7 +667,7 @@ export default function RightContextualPanel({
                                     color: identity.badgeText
                                   }}
                                 >
-                                  {isRouter ? 'ROUTER' : isSpecialist ? 'SPECIALIST' : 'PERMANENT'}
+                                  {isRouter ? 'ROUTER' : act.type === 'handoff' ? 'HANDOFF' : isSpecialist ? 'SPECIALIST' : 'PERMANENT'}
                                 </span>
                               </div>
 

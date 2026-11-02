@@ -1,6 +1,7 @@
 // Synapse Workspace Conversational Intelligence & Router Engine
 // Implements Router-controlled orchestration model per Synapse Product Specification
 import { ALL_AGENTS } from './agentRegistry.js';
+import { resolveWorkflowChain, MULTI_AGENT_WORKFLOW_TEMPLATES } from './orchestrationEngine.js';
 
 export const ROUTING_MODES = {
   SILENT: 'MODE_SILENT',
@@ -40,17 +41,32 @@ const DIRECT_ROUTER_PATTERNS = [
  * Multi-agent trigger keywords (tasks requiring combined verification or cross-functional output).
  */
 const MULTI_AGENT_PAIRS = [
+  // 3-step Flagship Workflow: Tech Lead -> Database Architect -> QA Agent
   {
+    workflowId: 'ARCHITECTURE_DATA_QA',
+    triggers: [
+      /(architecture|system design|pipeline|telemetry|compress).*(partition|database|schema|hypertable).*(test|qa|simulation|failure|edge\s*case|resilien)/i,
+      /(partition|database|schema|hypertable).*(architecture|system design|telemetry).*(test|qa|simulation|failure|edge\s*case)/i,
+      /(architecture|design).*(test|qa|simulation|validation|resilien)/i,
+      /(tech\s*lead|lead).*(database|data\s*arch).*(qa|test)/i
+    ],
+    primary: 'tech-lead',
+    secondary: 'database-arch',
+    tertiary: 'qa-agent',
+    description: 'End-to-End Architecture, Partitioning & Resilience Consensus'
+  },
+  {
+    workflowId: 'BACKEND_QA',
     triggers: [
       /(backend|ingest|throughput|api).*(test|qa|verify|edge\s*case)/i,
-      /(test|qa|verify).*(backend|ingest|throughput|api)/i,
-      /(architecture|design).*(test|qa|simulation|validation)/i
+      /(test|qa|verify).*(backend|ingest|throughput|api)/i
     ],
     primary: 'backend-eng',
     secondary: 'qa-agent',
     description: 'API Ingest & Edge-Case QA Regression Analysis'
   },
   {
+    workflowId: 'BACKEND_SECURITY',
     triggers: [
       /(security|auth|token|credential).*(backend|api|database)/i,
       /(backend|api|database).*(security|auth|token|credential)/i
@@ -60,6 +76,7 @@ const MULTI_AGENT_PAIRS = [
     description: 'Backend Implementation & Security Boundary Audit'
   },
   {
+    workflowId: 'DATABASE_PERFORMANCE',
     triggers: [
       /(schema|partition|database).*(benchmark|latency|performance)/i,
       /(performance|latency).*(database|timescale|postgres|schema)/i
@@ -199,17 +216,23 @@ export function evaluateMessageIntent(message, workspaceContext = {}, permanentP
   for (const pair of MULTI_AGENT_PAIRS) {
     const matched = pair.triggers.some((regex) => regex.test(lowerText));
     if (matched) {
-      const primaryAgent = ALL_AGENTS[pair.primary] || { name: pair.primary };
-      const secondaryAgent = ALL_AGENTS[pair.secondary] || { name: pair.secondary };
+      const template = pair.workflowId && MULTI_AGENT_WORKFLOW_TEMPLATES[pair.workflowId]
+        ? MULTI_AGENT_WORKFLOW_TEMPLATES[pair.workflowId]
+        : resolveWorkflowChain(cleanText);
+
+      const primaryAgent = ALL_AGENTS[template.primaryAgentId] || { name: template.primaryAgentId };
+      const chainNames = template.agentChain.map((s) => (ALL_AGENTS[s.agentId]?.name || s.agentId)).join(' → ');
 
       return {
         mode: ROUTING_MODES.MULTI_AGENT,
-        intent: pair.description,
-        primaryAgentId: pair.primary,
-        secondaryAgentId: pair.secondary,
-        confidence: 0.88,
-        suggestedTools: [...(primaryAgent.supportedTools || []), ...(secondaryAgent.supportedTools || [])],
-        statusText: `${primaryAgent.name} & ${secondaryAgent.name} are collaborating in background...`
+        intent: template.title || pair.description,
+        workflowId: template.id,
+        agentChain: template.agentChain,
+        primaryAgentId: template.primaryAgentId,
+        consensusSummary: template.consensusSummary,
+        confidence: 0.92,
+        suggestedTools: template.agentChain.map((s) => s.toolName).filter(Boolean),
+        statusText: `Workspace Router coordinating [${chainNames}] in background...`
       };
     }
   }

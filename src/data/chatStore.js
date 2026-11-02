@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry.js';
 import { evaluateMessageIntent, ROUTING_MODES } from './routerEngine.js';
+import { runMultiAgentWorkflow, resolveWorkflowChain } from './orchestrationEngine.js';
 
 // Initial Multi-Workspace Mock Data
 const INITIAL_CHATS = {
@@ -873,6 +874,17 @@ export const chatStore = {
     emitChange();
   },
 
+  // Programmatic trigger for background multi-agent collaboration workflow
+  runMultiAgentWorkflow(chatId, taskId, agentChain, options = {}) {
+    if (!storeChats[chatId]) return null;
+    return runMultiAgentWorkflow(taskId, agentChain, {
+      chatId,
+      store: this,
+      chat: storeChats[chatId],
+      ...options
+    });
+  },
+
   // Record an operational activity event in the AI Activity audit pipeline
   recordActivityEvent(chatId, event) {
     if (!storeChats[chatId]) return null;
@@ -1297,95 +1309,22 @@ export const chatStore = {
     // MODE 3: MULTI_AGENT (Coordinated background multi-agent execution)
     // -----------------------------------------------------------------
     if (decision.mode === ROUTING_MODES.MULTI_AGENT) {
-      const primaryDef = ALL_AGENTS[decision.primaryAgentId] || ALL_AGENTS['backend-eng'];
-      const secondaryDef = ALL_AGENTS[decision.secondaryAgentId] || ALL_AGENTS['qa-agent'];
+      const template = decision.agentChain
+        ? decision
+        : resolveWorkflowChain(userText);
 
-      // Update transient indicator
-      this.setOrchestrationStatus(chatId, {
-        isWorking: true,
-        mode: decision.mode,
-        agentName: `${primaryDef.name} & ${secondaryDef.name}`,
-        statusText: `${primaryDef.name} & ${secondaryDef.name} are collaborating in background...`,
-        icon: 'hub'
-      });
-
-      // Step 1: Primary agent analysis
-      this.recordActivityEvent(chatId, {
-        time: timeStr,
-        agentId: primaryDef.id,
-        agentName: primaryDef.name,
-        type: 'invoke',
-        latency: '42ms',
-        summary: 'Step 1: Invoked for throughput & pipeline capacity review'
-      });
-
-      setTimeout(() => {
-        const step2Time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-        this.recordActivityEvent(chatId, {
-          time: step2Time,
-          agentId: primaryDef.id,
-          agentName: primaryDef.name,
-          type: 'tool_use',
-          latency: '240ms',
-          summary: 'Executed PostgreSQL MCP (explain_analyze_buffer_pool)',
-          toolName: 'PostgreSQL MCP'
-        });
-
-        // Step 2: Handoff to secondary agent
-        this.recordActivityEvent(chatId, {
-          time: step2Time,
-          agentId: secondaryDef.id,
-          agentName: secondaryDef.name,
-          type: 'invoke',
-          latency: '55ms',
-          summary: `Step 2: Internal handoff to ${secondaryDef.name} for failure mode simulation`
-        });
-
-        setTimeout(() => {
-          const finalTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-          this.recordActivityEvent(chatId, {
-            time: finalTime,
-            agentId: secondaryDef.id,
-            agentName: secondaryDef.name,
-            type: 'tool_use',
-            latency: '185ms',
-            summary: 'Executed Test Runner MCP (simulate_packet_dropouts)',
-            toolName: 'Test Runner MCP'
-          });
-
-          // Single cohesive final response delivered to the chat
-          const consolidatedText = `**Unified Multi-Agent Assessment**\n\n` +
-            `**1. Telemetry Ingest Pipeline (${primaryDef.name}):**\n` +
-            `Evaluated worker concurrency and buffer capacity. The batch ingestion workers sustain up to 18,500 pkg/sec under 50ms batching without buffer degradation.\n\n` +
-            `**2. Verification & Edge Cases (${secondaryDef.name}):**\n` +
-            `Simulated sudden vehicle disconnection during rapid deceleration and corrupt CAN bus sensor payloads. Ingest remains resilient provided the strict fallback envelope is maintained.`;
-
-          this.addMessage(chatId, {
-            type: 'message',
-            sender: primaryDef.name,
-            agentId: primaryDef.id,
-            agentType: 'permanent',
-            role: `${primaryDef.role} · Coordinated with ${secondaryDef.name}`,
-            isAgent: true,
-            text: consolidatedText,
-            toolUsed: 'Multi-Agent Consensus (PostgreSQL MCP + Test Runner MCP)'
-          });
-
-          this.recordActivityEvent(chatId, {
-            time: finalTime,
-            agentId: 'workspace-router',
-            agentName: 'Workspace Router',
-            type: 'task_complete',
-            latency: '480ms',
-            summary: 'Multi-agent workflow completed: consolidated output delivered to chat'
-          });
-
-          this.clearOrchestrationStatus(chatId);
-        }, 1200);
-
-      }, 1000);
+      runMultiAgentWorkflow(
+        decision.workflowId || template.id || 'workflow-multi-agent',
+        template.agentChain,
+        {
+          chatId,
+          userText,
+          store: this,
+          chat,
+          consensusSummary: decision.consensusSummary || template.consensusSummary,
+          primaryAgentId: decision.primaryAgentId || template.primaryAgentId
+        }
+      );
 
       return;
     }
