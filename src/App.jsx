@@ -28,11 +28,11 @@ function WorkspaceLoadingFallback() {
 }
 
 export default function App() {
-  const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
+  const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations' | 'auth'
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || activeView === 'auth') {
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
   }
 

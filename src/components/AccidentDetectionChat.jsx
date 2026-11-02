@@ -821,6 +821,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </div>
             )}
 
+            {/* Direct Logout / Login Screen Shortcut */}
+            <button
+              type="button"
+              onClick={() => authStore.logout()}
+              className="h-8 px-2.5 rounded-full font-label-sm text-[11px] font-semibold flex items-center gap-1 transition-all text-on-surface-variant hover:text-red-700 hover:bg-red-50/80 mr-1 border border-surface-container-high/80"
+              title="Sign Out to Login Screen"
+            >
+              <span className="material-symbols-outlined text-[15px]">logout</span>
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+
             {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
             {currentChat.type === 'group' && isAdminOrOwner && (
               <button

@@ -322,3 +322,4 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
     </div>
   );
 }
+

@@ -60,20 +60,19 @@ export const DEFAULT_PERSONAS = [
 ];
 
 function loadInitialAuth() {
-  if (typeof window === 'undefined') return { user: DEFAULT_PERSONAS[0], isAuthenticated: true };
+  if (typeof window === 'undefined') return { user: null, isAuthenticated: false };
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.user) {
+      if (parsed && parsed.user && parsed.isAuthenticated) {
         return parsed;
       }
     }
   } catch (e) {
     console.warn('Could not load auth from localStorage:', e);
   }
-  // Default to Sachin (Owner) for instant dev friendliness
-  return { user: DEFAULT_PERSONAS[0], isAuthenticated: true };
+  return { user: null, isAuthenticated: false };
 }
 
 let authState = loadInitialAuth();
@@ -201,6 +200,13 @@ export const authStore = {
       user: null,
       isAuthenticated: false
     };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      } catch (e) {
+        console.warn('Could not remove auth session:', e);
+      }
+    }
     emitAuthChange();
   },
 
@@ -221,3 +227,4 @@ export function useAuthStore(selector = (s) => s) {
 
   return selector(authStore);
 }
+

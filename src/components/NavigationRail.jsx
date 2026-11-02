@@ -91,6 +91,18 @@ export default function NavigationRail({ activeView, setActiveView }) {
       {/* Bottom Settings & User Profile with Glassmorphism */}
       <div className="relative flex flex-col items-center gap-space-sm w-full" ref={menuRef}>
         <button
+          onClick={() => setActiveView('auth')}
+          title="Login & Persona Screen"
+          className={`relative w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+            activeView === 'auth'
+              ? 'glass-icon-btn-active text-primary'
+              : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[20px] drop-shadow-xs">lock_open</span>
+        </button>
+
+        <button
           onClick={() => setActiveView('settings')}
           title="System Settings"
           className={`relative w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${

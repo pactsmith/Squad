@@ -770,7 +770,7 @@ export default function SettingsWorkspace() {
                   <label className="font-headline-sm text-label-md text-on-surface font-semibold block mb-2">Color Palette Theme</label>
                   <div className="grid grid-cols-3 gap-space-sm">
                     {[
-                      { id: 'ivory', name: 'Ivory Light (#FCF2FF)', icon: 'light_mode', desc: 'Active soft pastel ivory surface' },
+                      { id: 'ivory', name: 'Ivory Light (#FAF9F5)', icon: 'light_mode', desc: 'Active Anthropic Ivory Canvas' },
                       { id: 'dark', name: 'Dark Slate', icon: 'dark_mode', desc: 'High contrast dark mode' },
                       { id: 'system', name: 'System Default', icon: 'desktop_windows', desc: 'Match OS preference' }
                     ].map((item) => (
