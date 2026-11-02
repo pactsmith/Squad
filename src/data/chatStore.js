@@ -178,10 +178,9 @@ export const chatStore = {
             },
             permanentAgentIds: s.permanentAgentIds || existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'],
             temporaryAgents: existingSquad.temporaryAgents || [],
-            connectedTools: existingSquad.connectedTools || [
-              { id: 't-github', name: 'GitHub MCP Server', desc: 'Issues, PRs, Tree inspection', status: 'Connected', icon: 'code_blocks' },
-              { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Read-only Schema & EXPLAIN', status: 'Connected', icon: 'database' }
-            ],
+            connectedTools: Array.isArray(s.connectedTools)
+              ? s.connectedTools
+              : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : []),
             activities: existingSquad.activities || [],
             messages: dbMsgs || []
           };
@@ -472,6 +471,20 @@ export const chatStore = {
       permanentAgentIds: newAgentIds
     };
     emitChange();
+    apiService.squads.updatePermanentAgents(chatId, newAgentIds).catch(console.warn);
+  },
+
+  // Remove a permanent agent from squad (Admin & Owner)
+  removePermanentAgent(chatId, agentId) {
+    if (!storeChats[chatId]) return;
+    const current = storeChats[chatId].permanentAgentIds || [];
+    const updated = current.filter((id) => id !== agentId);
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      permanentAgentIds: updated
+    };
+    emitChange();
+    apiService.squads.updatePermanentAgents(chatId, updated).catch(console.warn);
   },
 
   // Add a temporary specialist to the chat
@@ -643,10 +656,7 @@ export const chatStore = {
       },
       permanentAgentIds: permanentAgentIds.length > 0 ? permanentAgentIds : ['backend-eng', 'qa-agent'],
       temporaryAgents: [],
-      connectedTools: [
-        { id: 't-github', name: 'GitHub MCP Server', desc: 'Issues, PRs, Tree inspection', status: 'Connected', icon: 'code_blocks' },
-        { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Read-only Schema & EXPLAIN', status: 'Connected', icon: 'database' }
-      ],
+      connectedTools: [],
       activities: [],
       messages: []
     };
@@ -747,14 +757,57 @@ export const chatStore = {
   },
 
   // Remove member from group (Squad groups only)
-  removeHumanMember(chatId, memberId) {
+  async removeHumanMember(chatId, memberId) {
     if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
+    const targetId = typeof memberId === 'object' ? (memberId?.id || memberId?.dbId) : memberId;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      humans: storeChats[chatId].humans.filter((h) => h.id !== memberId)
+      humans: (storeChats[chatId].humans || []).filter(
+        (h) => h && h.id !== targetId && h.dbId !== targetId
+      )
     };
     emitChange();
-    apiService.squads.removeMember(chatId, memberId).catch(console.warn);
+    const res = await apiService.squads.removeMember(chatId, targetId);
+    if (res?.error) {
+      console.warn('Failed to remove member in Supabase:', res.error);
+    }
+    return res;
+  },
+
+  // Connect an MCP platform tool to a squad
+  connectMcpTool(chatId, tool) {
+    if (!storeChats[chatId]) return;
+    const current = storeChats[chatId].connectedTools || [];
+    const toolId = tool.id || `mcp-${Date.now()}`;
+    const newTool = {
+      id: toolId,
+      name: tool.name,
+      platform: tool.platform || tool.name,
+      desc: tool.desc || tool.description || 'MCP protocol gateway',
+      icon: tool.icon || 'extension',
+      status: 'Connected',
+      connectedAt: new Date().toISOString()
+    };
+    const updated = [...current.filter((t) => t.id !== toolId), newTool];
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      connectedTools: updated
+    };
+    emitChange();
+    apiService.squads.updateConnectedTools(chatId, updated).catch(console.warn);
+  },
+
+  // Disconnect / remove an MCP tool from a squad
+  disconnectMcpTool(chatId, toolId) {
+    if (!storeChats[chatId]) return;
+    const current = storeChats[chatId].connectedTools || [];
+    const updated = current.filter((t) => t.id !== toolId);
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      connectedTools: updated
+    };
+    emitChange();
+    apiService.squads.updateConnectedTools(chatId, updated).catch(console.warn);
   },
 
   // Toggle member admin privileges

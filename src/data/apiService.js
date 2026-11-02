@@ -128,6 +128,7 @@ export const apiService = {
             },
             humans,
             permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
+            connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: row.cleared_at || null
           });
@@ -164,6 +165,7 @@ export const apiService = {
               allowMemberAgentInvoking: true
             },
             permanent_agent_ids: permanentAgentIds || ['backend-eng', 'qa-agent'],
+            connected_tools: [],
             is_warning: false
           })
           .select()
@@ -257,13 +259,36 @@ export const apiService = {
     },
 
     async removeMember(squadId, userId) {
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const cleanUserId = typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId;
+      if (!squadId || !cleanUserId) return { data: null, error: 'Squad ID and User ID required' };
       const { error } = await supabase
         .from('squad_members')
         .delete()
         .eq('squad_id', squadId)
-        .eq('user_id', userId);
+        .eq('user_id', cleanUserId);
       return { error };
+    },
+
+    async updatePermanentAgents(squadId, permanentAgentIds) {
+      if (!squadId) return { data: null, error: 'Squad ID required' };
+      const { data, error } = await supabase
+        .from('squads')
+        .update({ permanent_agent_ids: permanentAgentIds || [] })
+        .eq('id', squadId)
+        .select()
+        .single();
+      return { data, error };
+    },
+
+    async updateConnectedTools(squadId, connectedTools) {
+      if (!squadId) return { data: null, error: 'Squad ID required' };
+      const { data, error } = await supabase
+        .from('squads')
+        .update({ connected_tools: connectedTools || [] })
+        .eq('id', squadId)
+        .select()
+        .single();
+      return { data, error };
     },
 
     async deleteSquad(squadId) {

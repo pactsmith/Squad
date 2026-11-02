@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
 import { useChatStore } from '../data/chatStore';
 import SquadGovernanceModal from './SquadGovernanceModal';
+import ConnectMcpPlatformModal from './ConnectMcpPlatformModal';
 import ConfirmModal from './ConfirmModal';
 
 export default function RightContextualPanel({
@@ -22,6 +23,7 @@ export default function RightContextualPanel({
   const [rightDrawerWidth, setRightDrawerWidth] = useState(380);
   const [isDraggingRight, setIsDraggingRight] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
+  const [showConnectMcpModal, setShowConnectMcpModal] = useState(false);
   const [activeMemberMenuId, setActiveMemberMenuId] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState({
     isOpen: false,
@@ -291,6 +293,30 @@ export default function RightContextualPanel({
                           <span className="material-symbols-outlined text-[16px]">videocam</span>
                         </button>
 
+                        {/* Self Member Action: Leave Squad (Non-owner members only) */}
+                        {chat.type === 'group' && member.isSelf && !isMemberOwner && (
+                          <button
+                            onClick={() => {
+                              setConfirmDialog({
+                                isOpen: true,
+                                title: 'Leave Squad',
+                                message: `Are you sure you want to leave "${chat.title}"?`,
+                                confirmLabel: 'Leave Squad',
+                                isDanger: true,
+                                onConfirm: () => {
+                                  store.removeHumanMember(chat.id, member.id || member.dbId);
+                                  setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+                                  onClose?.();
+                                }
+                              });
+                            }}
+                            className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-error transition-colors"
+                            title="Leave squad"
+                          >
+                            <span className="material-symbols-outlined text-[15px]">logout</span>
+                          </button>
+                        )}
+
                         {/* Member Action Options Menu (Admins & Owner only): Strictly for group squads */}
                         {chat.type === 'group' && isAdminOrOwner && !member.isSelf && (
                           <div className="relative">
@@ -310,7 +336,7 @@ export default function RightContextualPanel({
                                 {!isMemberOwner && (
                                   <button
                                     onClick={() => {
-                                      store.setMemberAdmin(chat.id, member.id, !member.isAdmin);
+                                      store.setMemberAdmin(chat.id, member.id || member.dbId, !member.isAdmin);
                                       setActiveMemberMenuId(null);
                                     }}
                                     className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-surface-container text-on-surface text-[12px] flex items-center gap-2"
@@ -333,7 +359,7 @@ export default function RightContextualPanel({
                                         confirmLabel: 'Transfer Ownership',
                                         isDanger: false,
                                         onConfirm: () => {
-                                          store.transferOwnership(chat.id, member.id);
+                                          store.transferOwnership(chat.id, member.id || member.dbId);
                                           setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                                         }
                                       });
@@ -356,7 +382,7 @@ export default function RightContextualPanel({
                                         confirmLabel: 'Remove Member',
                                         isDanger: true,
                                         onConfirm: () => {
-                                          store.removeHumanMember(chat.id, member.id);
+                                          store.removeHumanMember(chat.id, member.id || member.dbId);
                                           setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                                         }
                                       });
@@ -379,41 +405,83 @@ export default function RightContextualPanel({
             </div>
 
             {/* WORKSPACE MCP CAPABILITIES & CONNECTIONS */}
-            {connectedTools.length > 0 && (
+            {chat.type === 'group' && (
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                    Connections & Capabilities ({connectedTools.length})
+                    MCP Gateways ({connectedTools.length})
                   </h4>
-                  <span className="font-code-sm text-[10px] text-on-surface-variant">MCP Protocols</span>
+                  <button
+                    onClick={() => setShowConnectMcpModal(true)}
+                    className="glass-icon-btn px-2.5 py-1 rounded-xl text-primary font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shadow-xs"
+                    title="Connect MCP Platform"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">add_link</span>
+                    <span>Connect MCP</span>
+                  </button>
                 </div>
-                <div className="space-y-2">
-                  {connectedTools.filter(Boolean).map((tool) => (
-                    <div
-                      key={tool.id || tool.name}
-                      className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container flex flex-col gap-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center text-primary shadow-xs">
-                            <span className="material-symbols-outlined text-[16px]">{tool.icon}</span>
-                          </div>
-                          <p className="font-medium text-body-sm text-on-surface truncate">
-                            {tool.name}
-                          </p>
-                        </div>
-                        <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                          <span>Connected</span>
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-code-sm text-[10px] text-on-surface-variant pt-1 border-t border-surface-container/60">
-                        <span>{tool.desc}</span>
-                        <span className="text-outline">Read-only Scope</span>
-                      </div>
+
+                {connectedTools.length === 0 ? (
+                  <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-2">
+                    <div className="w-8 h-8 rounded-xl glass-icon-badge mx-auto text-primary flex items-center justify-center shadow-xs">
+                      <span className="material-symbols-outlined text-[18px]">extension</span>
                     </div>
-                  ))}
-                </div>
+                    <div>
+                      <p className="font-headline-sm text-body-sm font-semibold text-on-surface text-[12px]">
+                        No MCP Gateways Connected
+                      </p>
+                      <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                        Connect external tools (GitHub, PostgreSQL, Slack, etc.) for autonomous agents.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setShowConnectMcpModal(true)}
+                      className="px-3 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-1.5 mx-auto shadow-xs"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">add_link</span>
+                      <span>Connect MCP</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {connectedTools.filter(Boolean).map((tool) => (
+                      <div
+                        key={tool.id || tool.name}
+                        className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container flex flex-col gap-1.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center text-primary shadow-xs">
+                              <span className="material-symbols-outlined text-[16px]">{tool.icon || 'extension'}</span>
+                            </div>
+                            <p className="font-medium text-body-sm text-on-surface truncate">
+                              {tool.name}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-code-sm text-[10px] font-semibold flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                              <span>Connected</span>
+                            </span>
+                            {isAdminOrOwner && (
+                              <button
+                                onClick={() => store.disconnectMcpTool(chat.id, tool.id)}
+                                className="w-6 h-6 rounded-md glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-error transition-colors"
+                                title={`Disconnect ${tool.name}`}
+                              >
+                                <span className="material-symbols-outlined text-[14px]">close</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between text-code-sm text-[10px] text-on-surface-variant pt-1 border-t border-surface-container/60">
+                          <span className="truncate">{tool.desc || tool.description}</span>
+                          <span className="text-outline flex-shrink-0">{tool.scope || 'MCP Protocol'}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -515,30 +583,54 @@ export default function RightContextualPanel({
 
             {/* Connected Tools Available to Agents */}
             <div className="pt-2 border-t border-surface-container">
-              <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider mb-2">
-                Connected Tools (MCP)
-              </h4>
+              <div className="flex items-center justify-between mb-1.5">
+                <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+                  Connected Tools (MCP)
+                </h4>
+                <button
+                  onClick={() => setShowConnectMcpModal(true)}
+                  className="font-code-sm text-[11px] text-primary hover:underline flex items-center gap-1"
+                >
+                  <span className="material-symbols-outlined text-[13px]">add</span>
+                  <span>Connect</span>
+                </button>
+              </div>
               <p className="font-body-sm text-[11px] text-on-surface-variant mb-2">
                 Tools operate autonomously in the background when invoked by agents.
               </p>
-              <div className="space-y-1.5">
-                {connectedTools.filter(Boolean).map((tool) => (
-                  <div
-                    key={tool.id || tool.name}
-                    className="p-2 rounded-lg bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm"
+              {connectedTools.length === 0 ? (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-1.5">
+                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                    No MCP tools connected yet for agents in this squad.
+                  </p>
+                  <button
+                    onClick={() => setShowConnectMcpModal(true)}
+                    className="px-2.5 py-1 rounded-lg glass-icon-btn-active text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-primary text-[17px]">
-                        {tool.icon}
+                    <span className="material-symbols-outlined text-[13px]">add_link</span>
+                    <span>Connect MCP</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {connectedTools.filter(Boolean).map((tool) => (
+                    <div
+                      key={tool.id || tool.name}
+                      className="p-2 rounded-lg bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-primary text-[17px]">
+                          {tool.icon || 'extension'}
+                        </span>
+                        <span className="font-medium text-on-surface text-[12px]">{tool.name}</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-code-sm text-[10px] font-semibold">
+                        Connected
                       </span>
-                      <span className="font-medium text-on-surface text-[12px]">{tool.name}</span>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold">
-                      Connected
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -634,24 +726,49 @@ export default function RightContextualPanel({
                         </div>
                       </div>
 
-                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                        <span
-                          className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1"
-                          style={{
-                            backgroundColor: identity.badgeBg,
-                            color: identity.badgeText,
-                            border: `1px solid ${identity.badgeBorder}`
-                          }}
-                        >
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex flex-col items-end gap-1">
                           <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: identity.dotColor }}
-                          />
-                          SELECTED
-                        </span>
-                        <span className="font-code-sm text-[10px] text-on-surface-variant">
-                          ● Available
-                        </span>
+                            className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1"
+                            style={{
+                              backgroundColor: identity.badgeBg,
+                              color: identity.badgeText,
+                              border: `1px solid ${identity.badgeBorder}`
+                            }}
+                          >
+                            <span
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: identity.dotColor }}
+                            />
+                            SELECTED
+                          </span>
+                          <span className="font-code-sm text-[10px] text-on-surface-variant">
+                            ● Available
+                          </span>
+                        </div>
+                        {isAdminOrOwner && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDialog({
+                                isOpen: true,
+                                title: 'Remove Agent from Squad',
+                                message: `Are you sure you want to remove ${agent?.name || identity.name} from "${chat.title}"?`,
+                                confirmLabel: 'Remove Agent',
+                                isDanger: true,
+                                onConfirm: () => {
+                                  store.removePermanentAgent(chat.id, agentId);
+                                  setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+                                }
+                              });
+                            }}
+                            className="w-7 h-7 rounded-lg glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-error transition-colors"
+                            title={`Remove ${agent?.name || identity.name}`}
+                          >
+                            <span className="material-symbols-outlined text-[16px]">close</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -763,6 +880,14 @@ export default function RightContextualPanel({
           </div>
         )}
       </aside>
+
+      {/* CONNECT MCP PLATFORM MODAL (Squad groups only) */}
+      {showConnectMcpModal && chat.type === 'group' && (
+        <ConnectMcpPlatformModal
+          chat={chat}
+          onClose={() => setShowConnectMcpModal(false)}
+        />
+      )}
 
       {/* SQUAD GOVERNANCE & POLICIES MODAL (Squad groups only) */}
       {showGovernanceModal && chat.type === 'group' && (
