@@ -8,6 +8,7 @@ import SquadGovernanceModal from './SquadGovernanceModal';
 import ChatContextMenu from './ChatContextMenu';
 import ConfirmModal from './ConfirmModal';
 import CreateSquadModal from './CreateSquadModal';
+import StartDirectChatModal from './StartDirectChatModal';
 import { authStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
@@ -61,6 +62,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
   const [showCreateSquadModal, setShowCreateSquadModal] = useState(false);
+  const [showDirectChatModal, setShowDirectChatModal] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({
     isOpen: false,
     title: '',
@@ -682,8 +684,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   };
 
   const chatsList = Object.values(chatsMap);
+  const archivedChats = chatsList.filter((c) => c && c.isArchived);
+  const archivedCount = archivedChats.length;
+  const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || c.isWarning)).length;
+
   const filteredChats = chatsList
     .filter((c) => {
+      if (!c || !c.id) return false;
+      if (activeTab === 'archived') return Boolean(c.isArchived);
       if (c.isArchived && activeTab !== 'archived') return false;
       if (activeTab === 'unread') return c.isUnread || c.isWarning;
       if (activeTab === 'favourites') return c.isFavourite;
@@ -721,18 +729,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             <span className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">Messages</span>
             <div className="flex items-center gap-1.5">
               <button 
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
-                title="Filter conversations"
+                onClick={() => setShowDirectChatModal(true)}
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-on-surface" 
+                title="Start Personal Chat (Direct Message)"
               >
-                <span className="material-symbols-outlined text-[18px]">tune</span>
+                <span className="material-symbols-outlined text-[18px]">chat</span>
               </button>
               <button 
                 type="button"
                 onClick={() => setShowCreateSquadModal(true)}
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-on-surface" 
-                title="Create New Squad (👑 Become Owner)"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
+                title="Create New Squad (Group)"
               >
-                <span className="material-symbols-outlined text-[18px]">add</span>
+                <span className="material-symbols-outlined text-[18px]">group_add</span>
               </button>
             </div>
           </div>
@@ -747,38 +756,108 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             />
           </div>
 
-          {/* Category Tabs (All, Unread, Favourites, Groups, Direct) */}
+          {/* Category Tabs (All, Unread, Favourites, Groups, Direct, Archived) */}
           <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar">
-            {['all', 'unread', 'favourites', 'groups', 'direct'].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap capitalize transition-all ${
-                  activeTab === tab
-                    ? 'bg-primary text-on-primary font-medium shadow-xs'
-                    : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+            {['all', 'unread', 'favourites', 'groups', 'direct', 'archived'].map((tab) => {
+              const isArchived = tab === 'archived';
+              const countBadge = isArchived ? archivedCount : (tab === 'unread' ? unreadCount : null);
+              return (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap capitalize transition-all flex items-center gap-1.5 ${
+                    activeTab === tab
+                      ? 'bg-primary text-on-primary font-medium shadow-xs'
+                      : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                  }`}
+                >
+                  <span>{tab}</span>
+                  {countBadge > 0 && (
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      activeTab === tab ? 'bg-white/20 text-white' : 'bg-primary/15 text-primary'
+                    }`}>
+                      {countBadge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
+
+          {/* WhatsApp-style Archived Row entry when archived chats exist */}
+          {archivedCount > 0 && activeTab !== 'archived' && (
+            <button
+              onClick={() => setActiveTab('archived')}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high/40 text-on-surface transition-all group"
+            >
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg glass-icon-badge text-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[15px]">archive</span>
+                </div>
+                <span className="font-headline-sm text-xs font-semibold group-hover:text-primary transition-colors">
+                  Archived Chats
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold font-code-sm">
+                {archivedCount}
+              </span>
+            </button>
+          )}
+
+          {/* Banner when viewing Archived tab */}
+          {activeTab === 'archived' && (
+            <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="material-symbols-outlined text-primary text-[18px]">inventory_2</span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-on-surface">Archived ({archivedCount})</p>
+                  <p className="text-[10px] text-on-surface-variant truncate">Hidden from main chats</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setActiveTab('all')}
+                className="px-2 py-1 rounded-lg glass-icon-btn text-[11px] font-medium text-primary hover:text-on-surface whitespace-nowrap"
+              >
+                ← All Chats
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Chat List */}
         <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
           {filteredChats.length === 0 ? (
             <div className="py-8 px-4 text-center space-y-2">
-              <span className="material-symbols-outlined text-3xl text-on-surface-variant/40">forum</span>
-              <p className="text-xs font-semibold text-on-surface">No conversations yet</p>
-              <p className="text-[11px] text-on-surface-variant">Create a squad or join a demo squad to get started.</p>
-              <button
-                type="button"
-                onClick={() => setShowCreateSquadModal(true)}
-                className="mt-2 text-xs font-semibold text-primary hover:underline block mx-auto"
-              >
-                + Create Squad
-              </button>
+              <span className="material-symbols-outlined text-3xl text-on-surface-variant/40">
+                {activeTab === 'archived' ? 'inventory_2' : 'forum'}
+              </span>
+              <p className="text-xs font-semibold text-on-surface">
+                {activeTab === 'archived' ? 'No archived chats' : 'No conversations yet'}
+              </p>
+              <p className="text-[11px] text-on-surface-variant">
+                {activeTab === 'archived' 
+                  ? 'Right-click any conversation and select "Archive" to move it here.' 
+                  : 'Start a personal chat or create a squad to get started.'}
+              </p>
+              {activeTab !== 'archived' && (
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDirectChatModal(true)}
+                    className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-xs hover:bg-primary/90 transition-all flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">chat</span>
+                    <span>Start Personal Chat</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateSquadModal(true)}
+                    className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface text-xs font-medium hover:text-primary transition-all"
+                  >
+                    + Create Squad
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             filteredChats.filter((c) => c && c.id).map((chat) => {
@@ -803,15 +882,27 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 }`}
               >
                 <div className="relative flex-shrink-0">
-                  <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      chat.isWarning
-                        ? 'glass-icon-btn-active text-on-primary'
-                        : 'glass-icon-btn text-primary'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
-                  </div>
+                  {chat.type === 'direct' && chat.avatarUrl ? (
+                    <img 
+                      src={chat.avatarUrl} 
+                      alt={chat.title} 
+                      className="w-10 h-10 rounded-full object-cover ring-1 ring-surface-container-high" 
+                    />
+                  ) : chat.type === 'direct' ? (
+                    <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                      {chat.avatar || chat.title.slice(0, 2).toUpperCase()}
+                    </div>
+                  ) : (
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                        chat.isWarning
+                          ? 'glass-icon-btn-active text-on-primary'
+                          : 'glass-icon-btn text-primary'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
+                    </div>
+                  )}
                   {chat.online && (
                     <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
                   )}
@@ -840,6 +931,20 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   <div className="flex items-center justify-between gap-1">
                     <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {chat.isArchived && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const isArch = store.toggleArchiveChat(chat.id);
+                            showToastFeedback(isArch ? `Archived "${chat.title}"` : `Unarchived "${chat.title}"`);
+                          }}
+                          className="px-2 py-0.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 transition-all"
+                          title="Unarchive chat"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">unarchive</span>
+                          <span>Unarchive</span>
+                        </button>
+                      )}
                       {chat.isMuted && (
                         <span className="material-symbols-outlined text-[14px] text-on-surface-variant/70" title={`Muted (${chat.isMuted})`}>
                           notifications_off
@@ -898,11 +1003,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowCreateSquadModal(true)}
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
+                  onClick={() => setShowDirectChatModal(true)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
                 >
-                  <span className="material-symbols-outlined text-[18px]">add</span>
-                  <span>Create First Squad</span>
+                  <span className="material-symbols-outlined text-[18px]">chat</span>
+                  <span>Start Personal Chat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateSquadModal(true)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl glass-icon-btn text-on-surface text-xs font-semibold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-[18px]">group_add</span>
+                  <span>Create Squad</span>
                 </button>
               </div>
             </div>
@@ -913,10 +1026,24 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <header className="flex-shrink-0 bg-surface-container-lowest px-4 sm:px-space-md py-space-sm border-b border-surface-container-high/60 shadow-[0_1px_3px_rgba(0,0,0,0.02)] z-20 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative flex-shrink-0">
-              <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
-                <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
-              </div>
-              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Active conversation" />
+              {currentChat.type === 'direct' && currentChat.avatarUrl ? (
+                <img 
+                  src={currentChat.avatarUrl} 
+                  alt={currentChat.title} 
+                  className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/20 shadow-xs" 
+                />
+              ) : currentChat.type === 'direct' ? (
+                <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                  {currentChat.avatar || currentChat.title.slice(0, 2).toUpperCase()}
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
+                  <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
+                </div>
+              )}
+              {currentChat.online && (
+                <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Online" />
+              )}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -1068,6 +1195,26 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             </button>
           </div>
         </header>
+
+        {/* ARCHIVED CHAT NOTICE BANNER */}
+        {currentChat?.isArchived && (
+          <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between gap-3 text-xs text-on-surface z-20">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-amber-600 text-[18px]">archive</span>
+              <span>This conversation is in your archives.</span>
+            </div>
+            <button
+              onClick={() => {
+                const isArch = store.toggleArchiveChat(currentChat.id);
+                showToastFeedback(isArch ? `Archived "${currentChat.title}"` : `Unarchived "${currentChat.title}"`);
+              }}
+              className="px-3 py-1 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all flex items-center gap-1 shadow-xs"
+            >
+              <span className="material-symbols-outlined text-[14px]">unarchive</span>
+              <span>Unarchive Chat</span>
+            </button>
+          </div>
+        )}
 
         {/* ACTIVE IN-CHAT AUDIO CALL FLOATING DOCK (If voice call is active in this chat) */}
         {activeCall && activeCall.type === 'voice' && (
@@ -1472,14 +1619,15 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                       {Object.entries(msg.reactions).map(([emoji, users]) => {
-                        const userIdentifier = currentUser.name || currentUser.username || 'User';
+                        const userIdentifier = currentUser?.username || currentUser?.name || 'User';
+                        const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
                         const hasReacted = (users || []).some(
-                          (u) => u === userIdentifier || u === currentUser.name || (currentUser.username && u === currentUser.username)
+                          (u) => userAlts.includes(u)
                         );
                         return (
                           <button
                             key={emoji}
-                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier)}
+                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
                             className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
                               hasReacted
                                 ? 'bg-primary/15 text-primary border border-primary/30 font-semibold shadow-2xs'
@@ -1497,16 +1645,20 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
                   {/* Hover Quick Reaction Toolbar */}
                   <div className="absolute -top-3 right-3 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
-                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
-                      <button
-                        key={emoji}
-                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name || currentUser.username || 'User')}
-                        className="hover:scale-125 transition-transform p-1 text-xs"
-                        title={`React with ${emoji}`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
+                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => {
+                      const userIdentifier = currentUser?.username || currentUser?.name || 'User';
+                      const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
+                      return (
+                        <button
+                          key={emoji}
+                          onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
+                          className="hover:scale-125 transition-transform p-1 text-xs"
+                          title={`React with ${emoji}`}
+                        >
+                          {emoji}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {msg.isSelf && (
@@ -2082,6 +2234,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           onSquadCreated={(newId) => {
             setSelectedChat(newId);
             showToastFeedback('Squad created successfully! You are the 👑 Owner.');
+          }}
+        />
+      )}
+
+      {/* MODAL: START PERSONAL / DIRECT CHAT */}
+      {showDirectChatModal && (
+        <StartDirectChatModal
+          currentUser={currentUser}
+          onClose={() => setShowDirectChatModal(false)}
+          onSelectChat={(chatId) => {
+            setSelectedChat(chatId);
+            showToastFeedback('Personal chat ready!');
           }}
         />
       )}

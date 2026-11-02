@@ -29,15 +29,28 @@ export const apiService = {
       return { data, error };
     },
 
-    async searchProfiles(query) {
-      if (!query || !query.trim()) return { data: [], error: null };
-      const clean = query.trim().toLowerCase().replace(/^@/, '');
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online')
-        .or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%,email.ilike.%${clean}%`)
-        .limit(10);
-      return { data: data || [], error };
+    async searchProfiles(query = '', excludeUserId = null) {
+      try {
+        let req = supabase
+          .from('profiles')
+          .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online')
+          .order('full_name', { ascending: true })
+          .limit(25);
+
+        if (excludeUserId) {
+          req = req.neq('id', excludeUserId);
+        }
+
+        const clean = (query || '').trim().toLowerCase().replace(/^@/, '');
+        if (clean) {
+          req = req.or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%,email.ilike.%${clean}%`);
+        }
+
+        const { data, error } = await req;
+        return { data: data || [], error };
+      } catch (err) {
+        return { data: [], error: err.message };
+      }
     },
 
     async getProfileById(id) {
@@ -367,6 +380,70 @@ export const apiService = {
         .select()
         .single();
       return { data, error };
+    },
+
+    async getOrCreateDirectChat(currentUser, targetUser) {
+      const currentUid = currentUser?.id || currentUser?.dbId;
+      const targetUid = targetUser?.id || targetUser?.dbId;
+      if (!currentUid || !targetUid) {
+        return { data: null, error: 'Both users required to start a direct chat' };
+      }
+
+      // Consistent deterministic ID for direct conversation between two users
+      const sortedIds = [currentUid, targetUid].sort();
+      const directId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
+
+      try {
+        // 1. Check if direct chat already exists
+        const { data: existing, error: findErr } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('id', directId)
+          .maybeSingle();
+
+        if (existing) {
+          // Ensure both users are members
+          await supabase.from('squad_members').upsert([
+            { squad_id: directId, user_id: currentUid, role: 'member' },
+            { squad_id: directId, user_id: targetUid, role: 'member' }
+          ], { onConflict: 'squad_id,user_id' });
+
+          return { data: existing, error: null };
+        }
+
+        // 2. Create new direct chat squad
+        const targetName = targetUser.full_name || targetUser.name || 'Personal Chat';
+        const { data: createdSquad, error: createErr } = await supabase
+          .from('squads')
+          .insert({
+            id: directId,
+            title: targetName,
+            type: 'direct',
+            description: `Direct conversation`,
+            icon: 'person',
+            tags: ['Direct'],
+            owner_id: currentUid,
+            permanent_agent_ids: [],
+            connected_tools: [],
+            is_warning: false
+          })
+          .select()
+          .maybeSingle();
+
+        if (createErr && createErr.code !== '23505') {
+          console.warn('Error inserting direct squad:', createErr);
+        }
+
+        // 3. Insert both users into squad_members
+        await supabase.from('squad_members').upsert([
+          { squad_id: directId, user_id: currentUid, role: 'member' },
+          { squad_id: directId, user_id: targetUid, role: 'member' }
+        ], { onConflict: 'squad_id,user_id' });
+
+        return { data: createdSquad || { id: directId, type: 'direct', title: targetName }, error: null };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     },
 
     async updateSquadGovernance(squadId, governance) {

@@ -4,7 +4,7 @@ import { authStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { ALL_AGENTS } from '../data/agentRegistry';
 
-export default function CallsWorkspace() {
+export default function CallsWorkspace({ onNavigateChat }) {
   const store = useChatStore();
   const currentUser = authStore.getCurrentUser() || store.getActiveUser() || { name: 'Engineer', role: 'Staff Systems Engineer', avatar: 'SV' };
   const globalCalls = store.getAllCalls();
@@ -315,6 +315,18 @@ export default function CallsWorkspace() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0">
+                          <button 
+                            onClick={async () => {
+                              const directChat = await store.getOrCreateDirectChat(currentUser, p);
+                              if (directChat?.id && onNavigateChat) {
+                                onNavigateChat(directChat.id);
+                              }
+                            }}
+                            className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary transition-all"
+                            title={`Chat with ${p.full_name}`}
+                          >
+                            <span className="material-symbols-outlined text-[16px]">chat</span>
+                          </button>
                           <button 
                             onClick={() => {
                               setSelectedCallTarget(p);

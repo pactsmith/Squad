@@ -34,11 +34,23 @@ function hydrateChat(chat) {
     ...h,
     isSelf: h?.id === activeUserId || h?.dbId === activeUserId
   }));
+
+  const otherHuman = humans.find((h) => !h.isSelf) || humans[0];
+  const directTitle = otherHuman ? (otherHuman.name || otherHuman.username || chat.title) : chat.title;
+  const directAvatar = otherHuman ? (otherHuman.avatar || (otherHuman.name || 'U').slice(0, 2).toUpperCase()) : 'U';
+  const directAvatarUrl = otherHuman?.avatarUrl || null;
+  const directOnline = Boolean(otherHuman?.online);
+
   return {
     ...chat,
+    title: chat.type === 'direct' ? directTitle : chat.title,
+    icon: chat.type === 'direct' ? 'person' : (chat.icon || 'hub'),
+    avatar: chat.type === 'direct' ? directAvatar : chat.avatar,
+    avatarUrl: chat.type === 'direct' ? directAvatarUrl : chat.avatarUrl,
+    online: chat.type === 'direct' ? directOnline : chat.online,
     governance,
     humans,
-    agents: [...permanentAgents, ...tempAgents]
+    agents: chat.type === 'direct' ? [] : [...permanentAgents, ...tempAgents]
   };
 }
 
@@ -302,26 +314,44 @@ export const chatStore = {
     emitChange();
   },
 
-  // Toggle emoji reaction on a message & sync to Supabase Realtime
-  toggleReaction(chatId, messageId, emoji, userName) {
+  // Toggle emoji reaction on a message (Strictly ONE reaction per user per message) & sync to Supabase Realtime
+  toggleReaction(chatId, messageId, emoji, userIdentifier, altIdentifiers = []) {
     if (!storeChats[chatId]) return;
+    const allUserIds = [userIdentifier, ...altIdentifiers].filter(Boolean);
+    const isUserMatch = (u) => allUserIds.includes(u);
+
     let nextReactions = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
         if (m.id !== messageId) return m;
-        const reactions = { ...(m.reactions || {}) };
-        const users = reactions[emoji] ? [...reactions[emoji]] : [];
-        if (users.includes(userName)) {
-          const filtered = users.filter((u) => u !== userName);
-          if (filtered.length > 0) {
-            reactions[emoji] = filtered;
-          } else {
-            delete reactions[emoji];
+        const currentReactions = { ...(m.reactions || {}) };
+        const reactions = {};
+        let userWasAlreadyOnThisEmoji = false;
+
+        // 1. Remove this user from ALL existing reaction arrays
+        for (const [em, usersList] of Object.entries(currentReactions)) {
+          const list = Array.isArray(usersList) ? usersList : [];
+          const hasUser = list.some(isUserMatch);
+          if (hasUser) {
+            if (em === emoji) {
+              userWasAlreadyOnThisEmoji = true;
+            }
+            const filtered = list.filter((u) => !isUserMatch(u));
+            if (filtered.length > 0) {
+              reactions[em] = filtered;
+            }
+          } else if (list.length > 0) {
+            reactions[em] = list;
           }
-        } else {
-          reactions[emoji] = [...users, userName];
         }
+
+        // 2. If the user was NOT already reacting with this exact emoji, add them
+        // (If they were on this emoji, this click toggles off their reaction)
+        if (!userWasAlreadyOnThisEmoji) {
+          reactions[emoji] = [...(reactions[emoji] || []), userIdentifier];
+        }
+
         nextReactions = reactions;
         return { ...m, reactions };
       })
@@ -713,6 +743,101 @@ export const chatStore = {
     apiService.squads.createSquad(newSquad, user).catch(console.warn);
 
     return newSquad;
+  },
+
+  // Get existing or create a new 1-on-1 Direct / Personal Chat with another user
+  async getOrCreateDirectChat(currentUser, targetUser) {
+    const user = currentUser || this.getActiveUser();
+    const currentUid = user?.id || user?.dbId;
+    const targetUid = targetUser?.id || targetUser?.dbId;
+    if (!currentUid || !targetUid) return null;
+
+    const sortedIds = [currentUid, targetUid].sort();
+    const directChatId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
+
+    const contactName = targetUser.full_name || targetUser.name || 'Team Member';
+    const contactAvatar = targetUser.avatar_initials || targetUser.avatar || (contactName || 'TM').slice(0, 2).toUpperCase();
+    const contactAvatarUrl = targetUser.avatar_url || targetUser.avatarUrl || null;
+
+    // Check if already in storeChats
+    if (storeChats[directChatId]) {
+      return storeChats[directChatId];
+    }
+
+    // Check if any existing direct chat between these two users exists
+    for (const [id, c] of Object.entries(storeChats)) {
+      if (c && c.type === 'direct') {
+        const hasSelf = (c.humans || []).some((h) => h && (h.id === currentUid || h.dbId === currentUid));
+        const hasTarget = (c.humans || []).some((h) => h && (h.id === targetUid || h.dbId === targetUid));
+        if (hasSelf && hasTarget) {
+          return c;
+        }
+      }
+    }
+
+    const newDirectChat = {
+      id: directChatId,
+      title: contactName,
+      type: 'direct',
+      icon: 'person',
+      isWarning: false,
+      description: `Direct conversation with ${contactName}`,
+      tags: ['Direct'],
+      createdBy: user.name,
+      createdAt: 'Just now',
+      ownerId: currentUid,
+      governance: null,
+      humans: [
+        {
+          id: currentUid,
+          dbId: currentUid,
+          name: user.name || 'You',
+          username: user.username || '',
+          role: user.role || 'Software Engineer',
+          isSelf: true,
+          isOwner: false,
+          isAdmin: false,
+          online: true,
+          avatar: user.avatar || 'ME',
+          avatarUrl: user.avatarUrl || null
+        },
+        {
+          id: targetUid,
+          dbId: targetUid,
+          name: contactName,
+          username: targetUser.username || '',
+          role: targetUser.role_title || targetUser.role || 'Member',
+          isSelf: false,
+          isOwner: false,
+          isAdmin: false,
+          online: Boolean(targetUser.is_online),
+          avatar: contactAvatar,
+          avatarUrl: contactAvatarUrl
+        }
+      ],
+      router: null,
+      permanentAgentIds: [],
+      temporaryAgents: [],
+      connectedTools: [],
+      activities: [],
+      messages: [],
+      isPinned: false,
+      isArchived: false,
+      isMuted: false,
+      isUnread: false,
+      isFavourite: false
+    };
+
+    storeChats = {
+      ...storeChats,
+      [directChatId]: newDirectChat
+    };
+    emitChange();
+
+    // Persist to Supabase
+    apiService.squads.getOrCreateDirectChat(user, targetUser).catch(console.warn);
+
+    return newDirectChat;
   },
 
   // Get current user's role in a specific squad: 'owner' | 'admin' | 'member' | null

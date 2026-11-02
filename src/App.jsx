@@ -81,7 +81,7 @@ export default function App() {
           )}
 
           {activeView === 'calls' && (
-            <CallsWorkspace />
+            <CallsWorkspace onNavigateChat={() => setActiveView('chat')} />
           )}
 
           {activeView === 'settings' && (
