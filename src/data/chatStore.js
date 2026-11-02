@@ -372,13 +372,25 @@ export const chatStore = {
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
-        if (!m || m.isSelf || m.senderId === userId) return m;
+        if (!m || m.isSelf || m.senderId === userId || m.sender === userName) return m;
         const readBy = Array.isArray(m.readBy) ? [...m.readBy] : [];
+        const deliveredTo = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : [];
         const alreadyRead = readBy.some((r) => r.user_id === userId);
+        const alreadyDelivered = deliveredTo.some((d) => d.user_id === userId);
+
+        let changed = false;
+        if (!alreadyDelivered) {
+          hasChanges = true;
+          changed = true;
+          deliveredTo.push({ user_id: userId, user_name: userName, delivered_at: nowIso });
+        }
         if (!alreadyRead) {
           hasChanges = true;
+          changed = true;
           readBy.push({ user_id: userId, user_name: userName, read_at: nowIso });
-          return { ...m, readBy };
+        }
+        if (changed) {
+          return { ...m, readBy, deliveredTo };
         }
         return m;
       })
@@ -386,8 +398,8 @@ export const chatStore = {
 
     if (hasChanges) {
       emitChange();
-      apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
       apiService.messages.markMessagesAsDelivered(chatId, userId, userName).catch(console.warn);
+      apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
     }
   },
 

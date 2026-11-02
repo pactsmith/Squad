@@ -313,11 +313,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'message',
       sender: currentUser.name,
+      senderId: currentUser.id || currentUser.dbId || 'user',
       role: roleTitle,
       text: userText,
       replyTo: activeReplyTo,
       readBy: [],
       deliveredTo: [],
+      createdAt: new Date().toISOString(),
       isSelf: true
     };
 
