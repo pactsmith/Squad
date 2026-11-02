@@ -2,7 +2,7 @@
 // Provides authentication state, Supabase profiles synchronization, and RBAC session persistence
 import { useState, useEffect } from 'react';
 import { chatStore } from './chatStore';
-import { supabase } from './supabaseClient';
+import { apiService } from './apiService';
 
 const AUTH_STORAGE_KEY = 'synapse_auth_session_v1';
 
@@ -111,7 +111,7 @@ export const authStore = {
     return Boolean(authState.isAuthenticated && authState.user);
   },
 
-  // Log in with credentials, verifying against Supabase profiles
+  // Log in with credentials, verifying against Supabase profiles via centralized apiService
   async login(email, password) {
     const normalizedEmail = (email || '').trim().toLowerCase();
     if (!normalizedEmail) {
@@ -128,13 +128,9 @@ export const authStore = {
     if (foundPersona) {
       loggedInUser = { ...foundPersona };
     } else {
-      // 2. Query Supabase profiles table
+      // 2. Query Supabase profiles table via centralized apiService
       try {
-        const { data: profile, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .ilike('email', normalizedEmail)
-          .maybeSingle();
+        const { data: profile } = await apiService.auth.getProfileByEmail(normalizedEmail);
 
         if (profile) {
           loggedInUser = {
@@ -153,17 +149,12 @@ export const authStore = {
           const derivedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
           const derivedInitials = namePart.slice(0, 2).toUpperCase();
 
-          const { data: newProfile, error: insertErr } = await supabase
-            .from('profiles')
-            .insert({
-              email: normalizedEmail,
-              full_name: derivedName,
-              role_title: 'Software Engineer',
-              avatar_initials: derivedInitials,
-              is_online: true
-            })
-            .select()
-            .single();
+          const { data: newProfile } = await apiService.auth.upsertProfile({
+            email: normalizedEmail,
+            name: derivedName,
+            role: 'Software Engineer',
+            avatar: derivedInitials
+          });
 
           if (newProfile) {
             loggedInUser = {
@@ -177,7 +168,7 @@ export const authStore = {
               tagline: newProfile.role_title
             };
           } else {
-            // Local fallback if Supabase insert fails
+            // Local fallback if insert fails
             loggedInUser = {
               id: `fc28af04-4b74-4d36-94ee-${Date.now().toString().slice(-12)}`,
               dbId: `fc28af04-4b74-4d36-94ee-${Date.now().toString().slice(-12)}`,
@@ -191,7 +182,7 @@ export const authStore = {
           }
         }
       } catch (err) {
-        console.warn('Supabase profile login error:', err);
+        console.warn('apiService auth login error:', err);
         const namePart = normalizedEmail.split('@')[0];
         loggedInUser = {
           id: `c${Date.now()}`,
@@ -223,7 +214,7 @@ export const authStore = {
     return { success: true, user: loggedInUser };
   },
 
-  // Register a new user and create their Supabase profile
+  // Register a new user and create their Supabase profile via centralized apiService
   async register({ email, password, name, roleTitle }) {
     const trimmedEmail = (email || '').trim().toLowerCase();
     const trimmedName = (name || '').trim() || trimmedEmail.split('@')[0];
@@ -235,12 +226,7 @@ export const authStore = {
     let createdUser = null;
 
     try {
-      // Check if profile exists
-      const { data: existing } = await supabase
-        .from('profiles')
-        .select('*')
-        .ilike('email', trimmedEmail)
-        .maybeSingle();
+      const { data: existing } = await apiService.auth.getProfileByEmail(trimmedEmail);
 
       if (existing) {
         createdUser = {
@@ -254,17 +240,12 @@ export const authStore = {
           tagline: (roleTitle || '').trim() || existing.role_title || 'Software Engineer'
         };
       } else {
-        const { data: newProf, error: insErr } = await supabase
-          .from('profiles')
-          .insert({
-            email: trimmedEmail,
-            full_name: trimmedName,
-            role_title: (roleTitle || '').trim() || 'Software Engineer',
-            avatar_initials: initials,
-            is_online: true
-          })
-          .select()
-          .single();
+        const { data: newProf } = await apiService.auth.upsertProfile({
+          email: trimmedEmail,
+          name: trimmedName,
+          role: (roleTitle || '').trim() || 'Software Engineer',
+          avatar: initials
+        });
 
         if (newProf) {
           createdUser = {
@@ -281,7 +262,7 @@ export const authStore = {
         }
       }
     } catch (e) {
-      console.warn('Supabase register error:', e);
+      console.warn('apiService auth register error:', e);
     }
 
     if (!createdUser) {

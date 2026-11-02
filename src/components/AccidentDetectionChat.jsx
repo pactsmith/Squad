@@ -9,6 +9,7 @@ import ChatContextMenu from './ChatContextMenu';
 import ConfirmModal from './ConfirmModal';
 import CreateSquadModal from './CreateSquadModal';
 import { authStore } from '../data/authStore';
+import { apiService } from '../data/apiService';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -39,6 +40,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
   const [isAiWorking, setIsAiWorking] = useState(false);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [chatError, setChatError] = useState(null);
 
   // Modals & Panels
   const [showSecurityModal, setShowSecurityModal] = useState(false);
@@ -109,6 +113,64 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     }
   }, [chatsMap, selectedChat]);
 
+  // Load conversation messages from Supabase backend & subscribe to Realtime updates
+  useEffect(() => {
+    if (!selectedChat) return;
+
+    let isMounted = true;
+    setIsLoadingMessages(true);
+    setChatError(null);
+
+    // 1. Fetch conversation history from Supabase
+    apiService.messages.getMessages(selectedChat, currentUser.id)
+      .then(({ data, error }) => {
+        if (!isMounted) return;
+        setIsLoadingMessages(false);
+        if (error) {
+          console.warn('Could not fetch messages from Supabase:', error);
+          if (!currentChat?.messages || currentChat.messages.length === 0) {
+            setChatError('Could not load latest messages from server.');
+          }
+        } else if (data) {
+          store.setSquadMessages(selectedChat, data);
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        setIsLoadingMessages(false);
+        console.error('Error fetching messages:', err);
+      });
+
+    // 2. Realtime Postgres subscription for squad messages
+    const unsubscribe = apiService.messages.subscribeToSquadMessages(
+      selectedChat,
+      {
+        onInsert: (newMsg) => {
+          store.addMessage(selectedChat, newMsg);
+        },
+        onUpdate: (updated) => {
+          if (updated && updated.id) {
+            store.updateMessage(selectedChat, updated.id, {
+              text: updated.text,
+              reactions: updated.reactions || {}
+            });
+          }
+        },
+        onDelete: (deletedId) => {
+          if (deletedId) {
+            store.deleteMessage(selectedChat, deletedId);
+          }
+        }
+      },
+      currentUser.id
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [selectedChat, currentUser.id]);
+
   // Active call timer effect
   useEffect(() => {
     if (!activeCall) return;
@@ -176,37 +238,63 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const isAdminOrOwner = isGroup && (isOwner || isAdmin);
 
   // Handle message sending
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e?.preventDefault();
-    if (!messageInput.trim()) return;
+    if (!messageInput.trim() || isSending) return;
 
     // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
-    if (currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner) {
+    if (currentChat?.type === 'group' && currentChat?.governance?.adminOnlyMessaging && !isAdminOrOwner) {
+      showToastFeedback('Only Admins or the Squad Owner can send messages in this squad.');
       return;
     }
 
     const userText = messageInput.trim();
     setMessageInput('');
+    setIsSending(true);
 
-    const newMsg = {
+    const clientMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const roleTitle = currentChat?.type === 'direct'
+      ? currentUser.role
+      : (currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member'));
+
+    const optimisticMsg = {
+      id: clientMsgId,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'message',
       sender: currentUser.name,
-      role: currentChat.type === 'direct'
-        ? currentUser.role
-        : (currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member')),
+      role: roleTitle,
       text: userText,
       isSelf: true
     };
 
-    store.addMessage(selectedChat, newMsg);
+    // 1. Optimistic local update
+    store.addMessage(selectedChat, optimisticMsg);
     setTimeout(() => scrollToBottom('smooth'), 40);
 
-    // Background multi-agent orchestration (Invisible orchestration, user speaks normally)
-    if (currentChat.type === 'group') {
+    // 2. Persist to Supabase backend
+    const { error } = await apiService.messages.sendMessage({
+      id: clientMsgId,
+      squadId: selectedChat,
+      senderId: currentUser.id || currentUser.dbId || 'user',
+      senderName: currentUser.name,
+      roleTitle,
+      text: userText,
+      type: 'message'
+    });
+
+    setIsSending(false);
+
+    if (error) {
+      console.error('Failed to send message to Supabase:', error);
+      showToastFeedback('Failed to deliver message to server');
+    }
+
+    // Background multi-agent orchestration telemetry (Invisible orchestration, user speaks normally)
+    if (currentChat?.type === 'group') {
       setIsAiWorking(true);
       setTimeout(() => {
         setIsAiWorking(false);
-      }, 1500);
+      }, 1200);
       store.triggerBackgroundOrchestration(selectedChat, userText);
     }
   };
@@ -1029,8 +1117,43 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
         >
+          {/* LOADING STATE */}
+          {isLoadingMessages && messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center min-h-[300px] text-center p-space-lg text-on-surface-variant space-y-3">
+              <span className="material-symbols-outlined text-[36px] text-primary animate-spin">
+                progress_activity
+              </span>
+              <p className="font-body-sm text-body-sm text-on-surface-variant font-medium">
+                Loading messages...
+              </p>
+            </div>
+          )}
+
+          {/* ERROR BANNER */}
+          {chatError && (
+            <div className="flex items-center justify-between gap-3 bg-error-container/40 border border-error/30 text-on-surface px-4 py-2.5 rounded-xl text-body-sm mb-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-error text-[20px]">error_outline</span>
+                <span>{chatError}</span>
+              </div>
+              <button
+                onClick={() => {
+                  setIsLoadingMessages(true);
+                  setChatError(null);
+                  apiService.messages.getMessages(selectedChat, currentUser.id).then(({ data, error }) => {
+                    setIsLoadingMessages(false);
+                    if (!error && data) store.setSquadMessages(selectedChat, data);
+                  });
+                }}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {/* EMPTY MESSAGES STATE */}
-          {messages.length === 0 && (
+          {!isLoadingMessages && messages.length === 0 && (
             <div className="flex flex-col items-center justify-center min-h-[360px] text-center p-space-lg text-on-surface-variant space-y-space-sm">
               <div className="w-14 h-14 rounded-2xl bg-surface-container-high text-primary flex items-center justify-center shadow-xs">
                 <span className="material-symbols-outlined text-[32px]">chat_bubble_outline</span>
@@ -1038,7 +1161,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <div className="max-w-md space-y-1">
                 <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">No messages in this chat</h3>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Start the conversation with <span className="font-medium text-on-surface">{currentChat.title}</span>. Send a message, share files, or start a call using the buttons above.
+                  Start the conversation with <span className="font-medium text-on-surface">{currentChat?.title || 'this squad'}</span>. Send a message, share files, or start a call using the buttons above.
                 </p>
               </div>
             </div>
@@ -1469,15 +1592,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               {/* Send Button */}
               <button 
                 type="submit" 
-                disabled={!messageInput.trim()}
+                disabled={!messageInput.trim() || isSending}
                 className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                  messageInput.trim()
+                  messageInput.trim() && !isSending
                     ? 'glass-icon-btn-active cursor-pointer'
                     : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
                 }`}
                 title="Send message (Enter)"
               >
-                <span className="material-symbols-outlined text-[18px]">send</span>
+                {isSending ? (
+                  <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                ) : (
+                  <span className="material-symbols-outlined text-[18px]">send</span>
+                )}
               </button>
             </form>
           )}
