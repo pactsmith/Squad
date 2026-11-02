@@ -139,3 +139,4 @@ export default function MessageInfoModal({ message, currentChat, onClose }) {
     </div>
   );
 }
+

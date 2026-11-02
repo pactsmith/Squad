@@ -596,12 +596,21 @@ export const apiService = {
 
         if (error) return { data: [], error };
 
-        // Exclude messages created before user's cleared_at timestamp
+        // Exclude messages created before user's cleared_at timestamp OR deleted for this user
         const visibleMessages = (dbMessages || []).filter((msg) => {
           if (!msg) return false;
           if (clearedAtTimestamp > 0) {
             const msgTime = new Date(msg.created_at).getTime();
             if (msgTime <= clearedAtTimestamp) return false;
+          }
+          if (currentUserId && msg.deleted_for) {
+            let delList = msg.deleted_for;
+            if (typeof delList === 'string') {
+              try { delList = JSON.parse(delList); } catch (e) { delList = []; }
+            }
+            if (Array.isArray(delList) && delList.includes(currentUserId)) {
+              return false;
+            }
           }
           return true;
         });
@@ -740,6 +749,55 @@ export const apiService = {
       return { data, error };
     },
 
+    // Delete message ONLY for a specific user (Other participants continue to see it)
+    async deleteMessageForUser(messageId, userId) {
+      if (!messageId || !userId) return { data: null, error: 'Message ID and User ID required' };
+      try {
+        const { error: rpcErr } = await supabase.rpc('delete_message_for_user', {
+          p_message_id: messageId,
+          p_user_id: userId
+        });
+        if (rpcErr) {
+          const { data: curr } = await supabase
+            .from('messages')
+            .select('deleted_for')
+            .eq('id', messageId)
+            .maybeSingle();
+          let list = curr?.deleted_for || [];
+          if (typeof list === 'string') {
+            try { list = JSON.parse(list); } catch (e) { list = []; }
+          }
+          if (!Array.isArray(list)) list = [];
+          if (!list.includes(userId)) {
+            list.push(userId);
+            await supabase.from('messages').update({ deleted_for: list }).eq('id', messageId);
+          }
+        }
+        return { error: null };
+      } catch (err) {
+        return { error: err.message };
+      }
+    },
+
+    // Delete multiple messages ONLY for a specific user
+    async deleteMultipleMessagesForUser(messageIds, userId) {
+      if (!messageIds || messageIds.length === 0 || !userId) return { data: null, error: 'Message IDs and User ID required' };
+      try {
+        const { error: rpcErr } = await supabase.rpc('delete_multiple_messages_for_user', {
+          p_message_ids: messageIds,
+          p_user_id: userId
+        });
+        if (rpcErr) {
+          for (const mId of messageIds) {
+            await this.deleteMessageForUser(mId, userId);
+          }
+        }
+        return { error: null };
+      } catch (err) {
+        return { error: err.message };
+      }
+    },
+
     // Realtime PostgreSQL Channel Subscription for Squad Messages
     subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
       if (!squadId) return () => {};
@@ -790,6 +848,19 @@ export const apiService = {
           (payload) => {
             const raw = payload.new;
             if (!raw) return;
+
+            // If message was marked deleted for this user, remove it locally
+            if (currentUserId && raw.deleted_for) {
+              let delList = raw.deleted_for;
+              if (typeof delList === 'string') {
+                try { delList = JSON.parse(delList); } catch (e) { delList = []; }
+              }
+              if (Array.isArray(delList) && delList.includes(currentUserId)) {
+                onDelete?.(raw.id);
+                return;
+              }
+            }
+
             let reactions = raw.reactions || {};
             if (typeof reactions === 'string') {
               try {

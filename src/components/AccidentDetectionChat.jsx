@@ -13,6 +13,7 @@ import MessageContextMenu from './MessageContextMenu';
 import MessageInfoModal from './MessageInfoModal';
 import ForwardMessageModal from './ForwardMessageModal';
 import AskAiModal from './AskAiModal';
+import DeleteMessageModal from './DeleteMessageModal';
 import { authStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
@@ -55,6 +56,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [messageInfoModal, setMessageInfoModal] = useState(null); // message | null
   const [forwardModal, setForwardModal] = useState(null); // message | null
   const [askAiModal, setAskAiModal] = useState(null); // message | null
+  const [deleteMessageModalState, setDeleteMessageModalState] = useState(null); // message | null
   const [replyingTo, setReplyingTo] = useState(null); // { id, sender, text } | null
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState(new Set());
@@ -393,23 +395,30 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
 
       case 'delete':
-        setConfirmDialog({
-          isOpen: true,
-          title: 'Delete Message',
-          message: 'Are you sure you want to delete this message? This action will remove it from the chat.',
-          confirmLabel: 'Delete',
-          isDanger: true,
-          onConfirm: async () => {
-            store.deleteMessage(selectedChat, msg.id);
-            await apiService.messages.deleteMessage(msg.id);
-            showToastFeedback('Message deleted');
-          }
-        });
+        setDeleteMessageModalState(msg);
         break;
 
       default:
         break;
     }
+  };
+
+  // WhatsApp-style Delete Message Handlers:
+  // 1. Delete for Me: Message disappears ONLY for current user; stays for other users!
+  const handleDeleteForMe = async (msg) => {
+    if (!msg || !selectedChat) return;
+    store.deleteMessage(selectedChat, msg.id);
+    const uid = currentUser?.id || currentUser?.dbId || 'user';
+    await apiService.messages.deleteMessageForUser(msg.id, uid);
+    showToastFeedback('Message deleted for you');
+  };
+
+  // 2. Delete for Everyone: Message removed globally from Supabase
+  const handleDeleteForEveryone = async (msg) => {
+    if (!msg || !selectedChat) return;
+    store.deleteMessage(selectedChat, msg.id);
+    await apiService.messages.deleteMessage(msg.id);
+    showToastFeedback('Message deleted for everyone');
   };
 
   // Multi-message selection toggle
@@ -2131,14 +2140,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     setConfirmDialog({
                       isOpen: true,
                       title: `Delete ${selectedMessageIds.size} Messages`,
-                      message: `Are you sure you want to delete ${selectedMessageIds.size} selected messages? This action will remove them permanently.`,
-                      confirmLabel: 'Delete',
+                      message: `Delete ${selectedMessageIds.size} selected messages from your chat? Other participants will still be able to see them.`,
+                      confirmLabel: 'Delete for me',
                       isDanger: true,
                       onConfirm: async () => {
+                        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                         const idsArray = Array.from(selectedMessageIds);
                         store.deleteMultipleMessages(selectedChat, idsArray);
-                        await apiService.messages.deleteMultipleMessages(idsArray);
-                        showToastFeedback(`Deleted ${idsArray.length} messages`);
+                        const uid = currentUser?.id || currentUser?.dbId || 'user';
+                        await apiService.messages.deleteMultipleMessagesForUser(idsArray, uid);
+                        showToastFeedback(`Deleted ${idsArray.length} messages for you`);
                         setSelectionMode(false);
                         setSelectedMessageIds(new Set());
                       }
@@ -2786,6 +2797,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             setTimeout(() => messageInputRef.current?.focus(), 60);
           }}
           onSendAiResponse={handleSendAiResponse}
+        />
+      )}
+
+      {/* WHATSAPP-STYLE DELETE MESSAGE MODAL */}
+      {deleteMessageModalState && (
+        <DeleteMessageModal
+          isOpen={Boolean(deleteMessageModalState)}
+          message={deleteMessageModalState}
+          currentUser={currentUser}
+          isAdminOrOwner={isAdminOrOwner}
+          onDeleteForMe={handleDeleteForMe}
+          onDeleteForEveryone={handleDeleteForEveryone}
+          onClose={() => setDeleteMessageModalState(null)}
         />
       )}
 
