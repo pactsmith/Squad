@@ -3,9 +3,8 @@ import { useChatStore } from '../data/chatStore';
 import ConfirmModal from './ConfirmModal';
 
 export default function SquadGovernanceModal({ chat, onClose }) {
-  if (!chat || chat.type === 'direct') return null;
   const store = useChatStore();
-  const currentRole = store.getUserRole(chat.id);
+  const currentRole = chat?.id ? store.getUserRole(chat.id) : null;
   const isOwner = currentRole === 'owner';
   const isAdminOrOwner = isOwner || currentRole === 'admin';
 
@@ -20,11 +19,13 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   });
   
   // General details
-  const [title, setTitle] = useState(chat.title || '');
-  const [description, setDescription] = useState(chat.description || '');
-  const [icon, setIcon] = useState(chat.icon || 'e911_emergency');
-  const [tags, setTags] = useState(chat.tags || ['Telematics', 'Edge-ML', 'High-Priority']);
+  const [title, setTitle] = useState(chat?.title || '');
+  const [description, setDescription] = useState(chat?.description || '');
+  const [icon, setIcon] = useState(chat?.icon || 'e911_emergency');
+  const [tags, setTags] = useState(chat?.tags || ['Telematics', 'Edge-ML', 'High-Priority']);
   const [newTagInput, setNewTagInput] = useState('');
+
+  if (!chat || chat.type === 'direct') return null;
 
   const AVAILABLE_ICONS = [
     { id: 'e911_emergency', label: 'Emergency' },

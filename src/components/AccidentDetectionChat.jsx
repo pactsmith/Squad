@@ -20,7 +20,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     role: 'Software Engineer',
     avatar: 'TM'
   };
-  const chatsMap = store.getChats(currentUser.id);
+  const chatsMap = store.getChats(currentUser?.id);
 
   const [selectedChat, setSelectedChat] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
@@ -133,7 +133,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setChatError(null);
 
     // 1. Fetch conversation history from Supabase
-    apiService.messages.getMessages(selectedChat, currentUser.id)
+    apiService.messages.getMessages(selectedChat, currentUser?.id)
       .then(({ data, error }) => {
         if (!isMounted) return;
         setIsLoadingMessages(false);
@@ -243,7 +243,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   }, [messages, isAtBottom]);
 
   const isGroup = currentChat?.type === 'group';
-  const activeUserRole = isGroup && store.getUserRole && currentChat ? store.getUserRole(currentChat.id, currentUser.id) : null;
+  const activeUserRole = isGroup && store.getUserRole && currentChat?.id ? store.getUserRole(currentChat.id, currentUser?.id) : null;
   const isOwner = isGroup && activeUserRole === 'owner';
   const isAdmin = isGroup && activeUserRole === 'admin';
   const isAdminOrOwner = isGroup && (isOwner || isAdmin);

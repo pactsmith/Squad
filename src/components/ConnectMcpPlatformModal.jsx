@@ -71,15 +71,16 @@ const MCP_PLATFORMS = [
 ];
 
 export default function ConnectMcpPlatformModal({ chat, onClose }) {
-  if (!chat || chat.type === 'direct') return null;
   const store = useChatStore();
-  const currentTools = chat.connectedTools || chat.tools || [];
+  const currentTools = chat?.connectedTools || chat?.tools || [];
 
   const [activeTab, setActiveTab] = useState('platforms'); // 'platforms' | 'custom'
   const [customName, setCustomName] = useState('');
   const [customUrl, setCustomUrl] = useState('');
   const [customScope, setCustomScope] = useState('Custom HTTP/SSE');
   const [customError, setCustomError] = useState('');
+
+  if (!chat || chat.type === 'direct') return null;
 
   const isConnected = (platformId) => {
     return currentTools.some((t) => t.id === platformId || t.name?.toLowerCase().includes(platformId.replace('mcp-', '')));

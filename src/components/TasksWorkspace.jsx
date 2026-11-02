@@ -6,7 +6,7 @@ export default function TasksWorkspace() {
   const activeUser = store.getActiveUser();
   const chatsMap = store.getChats(activeUser?.id);
   const currentChat = Object.values(chatsMap)[0] || null;
-  const userRole = currentChat ? store.getUserRole(currentChat.id, activeUser?.id) : 'owner';
+  const userRole = currentChat?.id ? store.getUserRole(currentChat.id, activeUser?.id) : 'owner';
   const isOwner = userRole === 'owner';
   const isAdmin = userRole === 'admin';
   const isAdminOrOwner = isOwner || isAdmin;
