@@ -5,54 +5,13 @@ import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
 import { apiService } from './apiService';
 
 // Seeded Template Squads (Zero hardcoded mock messages; messages are loaded dynamically from backend)
-const INITIAL_CHATS = {
-  'accident-detection': {
-    id: 'accident-detection',
-    title: 'Accident Detection Team',
-    type: 'group',
-    icon: 'e911_emergency',
-    isWarning: true,
-    description: 'Real-time edge ML telemetry processing & collision verdict architecture for commercial connected fleets.',
-    tags: ['Telematics', 'Edge-ML', 'High-Priority'],
-    createdBy: 'Sachin Varma',
-    createdAt: 'Oct 12, 2026',
-    ownerId: 'c1111111-1111-1111-1111-111111111111',
-    governance: {
-      membersCanInvite: true,
-      adminOnlyMessaging: false,
-      requireAdminApprovalForTasks: true,
-      aiRecordingConsentRequired: true,
-      allowMemberAgentInvoking: true
-    },
-    humans: [
-      { id: 'c1111111-1111-1111-1111-111111111111', dbId: 'c1111111-1111-1111-1111-111111111111', name: 'Sachin Varma', role: 'Staff Eng · Systems', isSelf: true, isOwner: true, isAdmin: true, online: true, avatar: 'SV' },
-      { id: 'c2222222-2222-2222-2222-222222222222', dbId: 'c2222222-2222-2222-2222-222222222222', name: 'Aman Sharma', role: 'Staff Systems Eng', isSelf: false, isOwner: false, isAdmin: true, online: true, avatar: 'AS' },
-      { id: 'c3333333-3333-3333-3333-333333333333', dbId: 'c3333333-3333-3333-3333-333333333333', name: 'Rahul Sharma', role: 'Staff AI Researcher', isSelf: false, isOwner: false, isAdmin: false, online: true, avatar: 'RS' },
-      { id: 'c4444444-4444-4444-4444-444444444444', dbId: 'c4444444-4444-4444-4444-444444444444', name: 'Priya Shah', role: 'Staff Product Manager', isSelf: false, isOwner: false, isAdmin: false, online: true, avatar: 'PS' },
-      { id: 'c5555555-5555-5555-5555-555555555555', dbId: 'c5555555-5555-5555-5555-555555555555', name: 'Neha Kapoor', role: 'Staff Systems Architect', isSelf: false, isOwner: false, isAdmin: false, online: true, avatar: 'NK' }
-    ],
-    router: {
-      id: 'workspace-router',
-      name: 'Workspace Router',
-      role: 'Background orchestration',
-      status: 'Active'
-    },
-    permanentAgentIds: ['backend-eng', 'qa-agent', 'product-mgr', 'security-agent'],
-    temporaryAgents: [],
-    connectedTools: [
-      { id: 't-github', name: 'GitHub MCP Server', desc: 'Issues, PRs, Tree inspection', status: 'Connected', icon: 'code_blocks' },
-      { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Read-only Schema & EXPLAIN', status: 'Connected', icon: 'database' },
-      { id: 't-notion', name: 'Notion MCP', desc: 'Architecture specs & RFCs', status: 'Connected', icon: 'description' }
-    ],
-    activities: [],
-    messages: []
-  },
-};
+// Empty initial state: all squads are dynamically scoped to the logged-in user from Supabase PostgreSQL
+const INITIAL_CHATS = {};
 
 // Global consolidated call records
 let globalCalls = [];
 
-  // Helper to hydrate chat with derived agents array
+// Helper to hydrate chat with derived agents array
 function hydrateChat(chat) {
   if (!chat) return null;
   const permanentAgents = (chat.permanentAgentIds || []).map((id) => {
@@ -82,7 +41,9 @@ function hydrateChat(chat) {
   };
 }
 
-const STORAGE_KEY = 'synapse_squad_chats_v2';
+function getStorageKey(uid) {
+  return uid ? `synapse_squad_chats_v3_${uid}` : 'synapse_squad_chats_v3_guest';
+}
 
 function getInitialActiveUserId() {
   if (typeof window === 'undefined') return null;
@@ -98,45 +59,21 @@ function getInitialActiveUserId() {
   return null;
 }
 
-// Cleanly initialize store, ensuring no obsolete mock squads or messages leak
-function loadInitialChats() {
-  if (typeof window === 'undefined') return { ...INITIAL_CHATS };
+// Cleanly initialize store scoped strictly to active user id
+function loadInitialChats(uid = getInitialActiveUserId()) {
+  if (typeof window === 'undefined' || !uid) return {};
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getStorageKey(uid));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        const LEGACY_MOCK_SQUADS = new Set([
-          'product-launch',
-          'core-platform',
-          'security-room',
-          'frontend-arch',
-          'rahul-ai',
-          'neha-direct',
-          'design-system',
-          'security-incident',
-          'hypertable-bench',
-          'fleet-firmware',
-          'edge-telemetry'
-        ]);
-
-        const cleaned = {};
-        for (const [id, chat] of Object.entries(parsed)) {
-          if (!chat || LEGACY_MOCK_SQUADS.has(id)) continue;
-          if (Array.isArray(chat.messages)) {
-            chat.messages = chat.messages.filter(
-              (m) => m && !m.id?.startsWith('msg-1') && !m.id?.startsWith('msg-2') && !m.id?.startsWith('msg-3') && !m.id?.startsWith('msg-4') && !m.id?.startsWith('msg-5') && !m.id?.startsWith('msg-6') && !m.id?.startsWith('msg-pl-') && !m.id?.startsWith('msg-sec-') && !m.id?.startsWith('msg-fa-') && !m.id?.startsWith('msg-cp-') && !m.id?.startsWith('msg-rh-') && !m.id?.startsWith('msg-nk-')
-            );
-          }
-          cleaned[id] = chat;
-        }
-        return cleaned;
+        return parsed;
       }
     }
   } catch (e) {
     console.warn('Could not hydrate chats from localStorage:', e);
   }
-  return { ...INITIAL_CHATS };
+  return {};
 }
 
 let activeUserId = getInitialActiveUserId();
@@ -145,9 +82,12 @@ let storeChats = loadInitialChats();
 let listeners = new Set();
 
 function emitChange() {
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && activeUserId) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(storeChats));
+      localStorage.setItem(getStorageKey(activeUserId), JSON.stringify(storeChats));
+      // Purge legacy global key to prevent cross-account bleed
+      localStorage.removeItem('synapse_squad_chats_v2');
+      localStorage.removeItem('synapse_squad_chats_v1');
     } catch (e) {
       console.warn('Could not persist chats to localStorage:', e);
     }
@@ -354,9 +294,10 @@ export const chatStore = {
     emitChange();
   },
 
-  // Toggle emoji reaction on a message
+  // Toggle emoji reaction on a message & sync to Supabase Realtime
   toggleReaction(chatId, messageId, emoji, userName) {
     if (!storeChats[chatId]) return;
+    let nextReactions = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
@@ -373,10 +314,17 @@ export const chatStore = {
         } else {
           reactions[emoji] = [...users, userName];
         }
+        nextReactions = reactions;
         return { ...m, reactions };
       })
     };
     emitChange();
+
+    // Persist to Supabase so ALL other team members receive the reaction in real-time
+    if (nextReactions !== null) {
+      apiService.messages.updateMessage(messageId, { reactions: nextReactions })
+        .catch((err) => console.warn('Could not sync reaction to Supabase:', err));
+    }
   },
 
   // Toggle pin chat to top of the list
@@ -569,6 +517,7 @@ export const chatStore = {
     if (customUser) {
       customActiveUser = customUser;
     }
+    storeChats = loadInitialChats(userId);
     emitChange();
   },
 
@@ -631,6 +580,7 @@ export const chatStore = {
   resetUser() {
     activeUserId = null;
     customActiveUser = null;
+    storeChats = {};
     emitChange();
   },
 

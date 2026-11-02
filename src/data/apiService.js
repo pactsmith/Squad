@@ -420,7 +420,20 @@ export const apiService = {
             filter: `squad_id=eq.${squadId}`
           },
           (payload) => {
-            onUpdate?.(payload.new);
+            const raw = payload.new;
+            if (!raw) return;
+            let reactions = raw.reactions || {};
+            if (typeof reactions === 'string') {
+              try {
+                reactions = JSON.parse(reactions);
+              } catch (e) {
+                reactions = {};
+              }
+            }
+            onUpdate?.({
+              ...raw,
+              reactions
+            });
           }
         )
         .on(

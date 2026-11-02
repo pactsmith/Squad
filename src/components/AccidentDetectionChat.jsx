@@ -875,29 +875,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   Welcome to Synapse, {currentUser.name}!
                 </h2>
                 <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
-                  You are not a member of any squads yet. Launch a new squad to begin collaborating with autonomous background AI agents, or explore demo teams.
+                  You are not a member of any squads yet. Launch a new squad to begin collaborating with autonomous background AI agents, or invite your team members.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCreateSquadModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
                 >
                   <span className="material-symbols-outlined text-[18px]">add</span>
                   <span>Create First Squad</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    store.joinSquad('accident-detection', currentUser);
-                    setSelectedChat('accident-detection');
-                    showToastFeedback('Joined Accident Detection Team as Member!');
-                  }}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container-low text-primary hover:bg-surface-container text-xs font-semibold border border-surface-container-high transition-all flex items-center justify-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[18px]">explore</span>
-                  <span>Join Demo Squad</span>
                 </button>
               </div>
             </div>
@@ -1489,20 +1477,23 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                       {Object.entries(msg.reactions).map(([emoji, users]) => {
-                        const hasReacted = users.includes(currentUser.name);
+                        const userIdentifier = currentUser.name || currentUser.username || 'User';
+                        const hasReacted = (users || []).some(
+                          (u) => u === userIdentifier || u === currentUser.name || (currentUser.username && u === currentUser.username)
+                        );
                         return (
                           <button
                             key={emoji}
-                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier)}
                             className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
                               hasReacted
-                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold'
+                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold shadow-2xs'
                                 : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
                             }`}
-                            title={`Reacted by: ${users.join(', ')}`}
+                            title={`Reacted by: ${(users || []).join(', ')}`}
                           >
                             <span>{emoji}</span>
-                            <span className="text-[10px]">{users.length}</span>
+                            <span className="text-[10px] font-semibold">{users.length}</span>
                           </button>
                         );
                       })}
@@ -1514,7 +1505,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
                       <button
                         key={emoji}
-                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name || currentUser.username || 'User')}
                         className="hover:scale-125 transition-transform p-1 text-xs"
                         title={`React with ${emoji}`}
                       >
