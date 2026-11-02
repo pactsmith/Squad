@@ -235,7 +235,7 @@ export default function TasksWorkspace() {
 
                 {/* Column Cards List */}
                 <div className="flex-1 overflow-y-auto p-space-xs space-y-space-xs">
-                  {colTasks.map((task) => (
+                  {colTasks.filter(Boolean).map((task) => (
                     <div
                       key={task.id}
                       onClick={() => setSelectedTask(task)}

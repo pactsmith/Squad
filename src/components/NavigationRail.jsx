@@ -56,12 +56,14 @@ export default function NavigationRail({ activeView, setActiveView }) {
         </div>
 
         {/* Squad Hub Switcher with Glassmorphism */}
-        <div 
-          className="w-10 h-10 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer text-primary" 
-          title="Squad Intelligence Hub"
+        <button 
+          type="button"
+          onClick={() => setActiveView('chat')}
+          className="w-10 h-10 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+          title="Squad Intelligence Hub (Chats & AI)"
         >
           <span className="material-symbols-outlined text-[20px] drop-shadow-xs">hub</span>
-        </div>
+        </button>
 
         {/* Nav Items with Glassmorphic Tiles */}
         <nav className="flex flex-col items-center gap-space-xs w-full mt-space-xs">

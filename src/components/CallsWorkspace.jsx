@@ -26,7 +26,8 @@ export default function CallsWorkspace() {
       .then(({ data }) => {
         if (!isMounted) return;
         setIsLoadingContacts(false);
-        const filtered = (data || []).filter(u => u.id !== currentUser.id && u.id !== currentUser.dbId);
+        const currentUid = currentUser?.id || currentUser?.dbId;
+        const filtered = (data || []).filter(Boolean).filter(u => u?.id && u.id !== currentUid && u.id !== currentUser?.dbId);
         setDirectoryUsers(filtered);
       })
       .catch(() => {
@@ -180,8 +181,8 @@ export default function CallsWorkspace() {
                   </span>
 
                   {/* Dynamic Shared Calls from Conversations */}
-                  {globalCalls.length > 0 ? (
-                    globalCalls.map((call) => {
+                  {globalCalls.filter(Boolean).length > 0 ? (
+                    globalCalls.filter(Boolean).map((call) => {
                       const isMissed = call.status === 'missed';
                       return (
                         <div key={call.id} className="p-space-sm rounded-xl hover:bg-surface-container-low transition-colors cursor-pointer flex items-center justify-between">
@@ -300,7 +301,7 @@ export default function CallsWorkspace() {
                       <p className="text-[10px] text-outline">Registered accounts will appear here automatically.</p>
                     </div>
                   ) : (
-                    directoryUsers.map((p) => (
+                    directoryUsers.filter(Boolean).map((p) => (
                       <div key={p.id} className="p-space-sm rounded-xl hover:bg-surface-container-low flex items-center justify-between transition-colors">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="w-8 h-8 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-label-md font-semibold flex-shrink-0">

@@ -168,13 +168,13 @@ export default function RightContextualPanel({
                 <div className="grid grid-cols-3 gap-2 w-full mt-3 pt-3 border-t border-surface-container">
                   <div className="bg-surface-container-low p-2 rounded-lg text-center">
                     <span className="font-code-md text-label-md text-primary font-bold">
-                      {chat.humans.length + permanentAgents.length + temporaryAgents.length}
+                      {(chat.humans || []).length + permanentAgents.length + temporaryAgents.length}
                     </span>
                     <p className="font-code-sm text-[10px] text-on-surface-variant">Total Members</p>
                   </div>
                   <div className="bg-surface-container-low p-2 rounded-lg text-center">
                     <span className="font-code-md text-label-md text-secondary font-bold">
-                      {chat.humans.length}
+                      {(chat.humans || []).length}
                     </span>
                     <p className="font-code-sm text-[10px] text-on-surface-variant">Humans</p>
                   </div>
@@ -193,7 +193,7 @@ export default function RightContextualPanel({
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
                   <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                    {chat.type === 'group' ? `Human Members (${chat.humans.length})` : `Participants (${chat.humans.length})`}
+                    {chat.type === 'group' ? `Human Members (${(chat.humans || []).length})` : `Participants (${(chat.humans || []).length})`}
                   </h4>
                   {chat.type === 'group' && chat.governance?.adminOnlyMessaging && (
                     <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-900 font-code-sm text-[9px] font-bold">
@@ -388,9 +388,9 @@ export default function RightContextualPanel({
                   <span className="font-code-sm text-[10px] text-on-surface-variant">MCP Protocols</span>
                 </div>
                 <div className="space-y-2">
-                  {connectedTools.map((tool) => (
+                  {connectedTools.filter(Boolean).map((tool) => (
                     <div
-                      key={tool.id}
+                      key={tool.id || tool.name}
                       className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container flex flex-col gap-1.5"
                     >
                       <div className="flex items-center justify-between">
@@ -455,14 +455,15 @@ export default function RightContextualPanel({
                 </div>
               ) : (
                 <div className="space-y-2 relative before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-0.5 before:bg-surface-container">
-                  {activities.map((act) => {
+                  {activities.filter(Boolean).map((act) => {
+                    const actAgentId = act.agentId || 'workspace-router';
                     const identity = getAgentVisualIdentity(
-                      act.agentId,
-                      act.agentId === 'workspace-router' ? 'router' : 'permanent'
+                      actAgentId,
+                      actAgentId === 'workspace-router' ? 'router' : 'permanent'
                     );
 
                     return (
-                      <div key={act.id} className="flex items-start gap-2.5 relative">
+                      <div key={act.id || Math.random()} className="flex items-start gap-2.5 relative">
                         <div
                           className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 z-10 text-xs shadow-xs"
                           style={{
@@ -521,9 +522,9 @@ export default function RightContextualPanel({
                 Tools operate autonomously in the background when invoked by agents.
               </p>
               <div className="space-y-1.5">
-                {connectedTools.map((tool) => (
+                {connectedTools.filter(Boolean).map((tool) => (
                   <div
-                    key={tool.id}
+                    key={tool.id || tool.name}
                     className="p-2 rounded-lg bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm"
                   >
                     <div className="flex items-center gap-2">
@@ -598,11 +599,12 @@ export default function RightContextualPanel({
               </div>
 
               <div className="space-y-2">
-                {permanentAgents.map((agent) => {
-                  const identity = getAgentVisualIdentity(agent.id, 'permanent');
+                {permanentAgents.filter(Boolean).map((agent) => {
+                  const agentId = agent?.id || 'backend-eng';
+                  const identity = getAgentVisualIdentity(agentId, 'permanent');
                   return (
                     <div
-                      key={agent.id}
+                      key={agentId}
                       className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/80 flex items-center justify-between gap-2.5 transition-all"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -614,7 +616,7 @@ export default function RightContextualPanel({
                           }}
                         >
                           <span className="material-symbols-outlined text-[19px]">
-                            {agent.icon || identity.icon}
+                            {agent?.icon || identity.icon}
                           </span>
                         </div>
                         <div className="min-w-0">
@@ -623,11 +625,11 @@ export default function RightContextualPanel({
                               className="font-headline-sm text-body-sm font-semibold truncate"
                               style={{ color: identity.nameColor }}
                             >
-                              {agent.name}
+                              {agent?.name || identity.name}
                             </h5>
                           </div>
                           <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                            {agent.role}
+                            {agent?.role || 'Autonomous Agent'}
                           </p>
                         </div>
                       </div>
@@ -695,11 +697,12 @@ export default function RightContextualPanel({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {temporaryAgents.map((spec) => {
-                    const identity = getAgentVisualIdentity(spec.id, 'temporary');
+                  {temporaryAgents.filter(Boolean).map((spec) => {
+                    const specId = spec?.id || 'specialist';
+                    const identity = getAgentVisualIdentity(specId, 'temporary');
                     return (
                       <div
-                        key={spec.id}
+                        key={specId}
                         className="p-3 rounded-xl bg-surface-container-low border border-teal-200/60 shadow-xs space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -712,7 +715,7 @@ export default function RightContextualPanel({
                               }}
                             >
                               <span className="material-symbols-outlined text-[19px]">
-                                {spec.icon || identity.icon}
+                                {spec?.icon || identity.icon}
                               </span>
                             </div>
                             <div className="min-w-0">
@@ -720,10 +723,10 @@ export default function RightContextualPanel({
                                 className="font-headline-sm text-body-sm font-semibold truncate"
                                 style={{ color: identity.nameColor }}
                               >
-                                {spec.name}
+                                {spec?.name || identity.name}
                               </h5>
                               <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                                {spec.role}
+                                {spec?.role || 'Specialist'}
                               </p>
                             </div>
                           </div>

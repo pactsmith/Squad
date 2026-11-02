@@ -14,13 +14,14 @@ let globalCalls = [];
 // Helper to hydrate chat with derived agents array
 function hydrateChat(chat) {
   if (!chat) return null;
-  const permanentAgents = (chat.permanentAgentIds || []).map((id) => {
+  const permanentAgents = (chat.permanentAgentIds || []).filter(Boolean).map((id) => {
     const base = ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Agent', icon: 'smart_toy', status: 'Available' };
     return { ...base, isPermanent: true };
   });
-  const tempAgents = (chat.temporaryAgents || []).map((t) => {
-    const base = ALL_AGENTS[t.id] || { id: t.id, name: t.name || t.id, role: t.role || 'Specialist', icon: 'schema', status: 'Working' };
-    return { ...base, ...t, isSpecialist: true, isTemporary: true };
+  const tempAgents = (chat.temporaryAgents || []).filter(Boolean).map((t) => {
+    const tId = t?.id || t;
+    const base = ALL_AGENTS[tId] || { id: tId, name: t?.name || tId, role: t?.role || 'Specialist', icon: 'schema', status: 'Working' };
+    return { ...base, ...(typeof t === 'object' ? t : {}), isSpecialist: true, isTemporary: true };
   });
   const governance = chat.type === 'direct' ? null : (chat.governance || {
     membersCanInvite: true,
@@ -397,14 +398,24 @@ export const chatStore = {
     return nextTags;
   },
 
-  // Clear messages from chat
-  clearChat(chatId) {
+  // Clear messages from chat for the active user only (WhatsApp/Telegram per-user isolation)
+  clearChat(chatId, userId = activeUserId) {
     if (!storeChats[chatId]) return;
+    const nowIso = new Date().toISOString();
     storeChats[chatId] = {
       ...storeChats[chatId],
-      messages: []
+      messages: [],
+      clearedAt: nowIso
     };
     emitChange();
+
+    // Persist per-user clear timestamp to Supabase squad_members
+    const targetUserId = userId || activeUserId;
+    if (targetUserId) {
+      apiService.squads.clearChatForUser(chatId, targetUserId).catch((err) => {
+        console.warn('Could not persist cleared_at to Supabase:', err);
+      });
+    }
   },
 
   // Toggle block (direct chat)
@@ -654,13 +665,15 @@ export const chatStore = {
 
   // Get current user's role in a specific squad: 'owner' | 'admin' | 'member' | null
   getUserRole(chatId, userId = activeUserId) {
+    if (!chatId) return null;
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct' || !chat.humans) return null;
     if (chat.ownerId === userId) return 'owner';
-    const member = (chat.humans || []).find((h) => h && (h.id === userId || h.dbId === userId));
-    if (member?.isOwner || chat.createdBy === member?.name) return 'owner';
+    const member = (chat.humans || []).filter(Boolean).find((h) => h && (h.id === userId || h.dbId === userId));
+    if (member?.isOwner) return 'owner';
+    if (chat.createdBy && member?.name && chat.createdBy === member.name) return 'owner';
     if (member?.isAdmin) return 'admin';
-    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : 'member';
+    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : (member ? 'member' : null);
   },
 
   // Update squad governance configuration (Squad groups only)

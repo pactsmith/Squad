@@ -422,7 +422,7 @@ export default function SettingsWorkspace() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-                {mcpServers.map((server) => (
+                {mcpServers.filter(Boolean).map((server) => (
                   <div key={server.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-xs shadow-xs">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
@@ -722,7 +722,7 @@ export default function SettingsWorkspace() {
               </div>
 
               <div className="space-y-2">
-                {activeSessions.map((session) => (
+                {activeSessions.filter(Boolean).map((session) => (
                   <div key={session.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high flex items-center justify-between gap-4 shadow-xs">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center">

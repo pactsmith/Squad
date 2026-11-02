@@ -120,7 +120,7 @@ export default function GroupVideoCallStage({
   const [layoutMode, setLayoutMode] = useState('stage'); // 'stage' | 'grid'
   const [pinnedParticipantId, setPinnedParticipantId] = useState(null);
   const [activeSpeakerId, setActiveSpeakerId] = useState(() => {
-    const firstRemote = activeParticipants.find((p) => !p.isSelf);
+    const firstRemote = activeParticipants.filter(Boolean).find((p) => !p?.isSelf);
     return firstRemote ? firstRemote.id : null;
   });
   const [activeSideDrawer, setActiveSideDrawer] = useState(null); // null | 'participants' | 'chat'
@@ -264,12 +264,12 @@ export default function GroupVideoCallStage({
   const primaryParticipant = isScreenSharing
     ? { id: 'screen-share', name: 'Sachin Varma (Screen)', isScreen: true }
     : (pinnedParticipantId
-        ? activeParticipants.find((p) => p.id === pinnedParticipantId)
-        : activeParticipants.find((p) => p.id === activeSpeakerId)) ||
+        ? activeParticipants.filter(Boolean).find((p) => p.id === pinnedParticipantId)
+        : activeParticipants.filter(Boolean).find((p) => p.id === activeSpeakerId)) ||
       activeParticipants.find((p) => !p.isSelf) ||
       activeParticipants[0];
 
-  const secondaryParticipants = activeParticipants.filter((p) => p.id !== primaryParticipant?.id);
+  const secondaryParticipants = activeParticipants.filter(Boolean).filter((p) => p.id !== primaryParticipant?.id);
 
   // Pinning handler
   const handleTileClick = (participantId) => {

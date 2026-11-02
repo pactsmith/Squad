@@ -22,11 +22,11 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
 
   // Filter all known agents except router
   const allCandidateAgents = Object.values(ALL_AGENTS).filter(
-    (agent) => agent.id !== 'workspace-router'
+    (agent) => agent?.id && agent.id !== 'workspace-router'
   );
 
-  const permanentList = allCandidateAgents.filter((agent) => selectedIds.includes(agent.id));
-  const availableList = allCandidateAgents.filter((agent) => !selectedIds.includes(agent.id));
+  const permanentList = allCandidateAgents.filter((agent) => agent && selectedIds.includes(agent.id));
+  const availableList = allCandidateAgents.filter((agent) => agent && !selectedIds.includes(agent.id));
 
   const handleSave = () => {
     if (!isAdminOrOwner) return;

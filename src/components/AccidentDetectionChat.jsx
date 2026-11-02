@@ -369,7 +369,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       return;
     }
 
-    const selectedHumans = (currentChat.humans || []).filter(
+    const selectedHumans = (currentChat.humans || []).filter(Boolean).filter(
       (h) => !h.isSelf && selectedMemberIds.includes(h.id)
     );
 
@@ -439,7 +439,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
     if (specificTarget) {
       const targetIdentifier = Array.isArray(specificTarget) ? specificTarget[0] : specificTarget;
-      const targetHuman = currentChat.humans.find(
+      const targetHuman = (currentChat.humans || []).filter(Boolean).find(
         (h) => h.id === targetIdentifier || h.name === targetIdentifier
       );
       if (targetHuman && !targetHuman.isSelf) {
@@ -613,7 +613,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           confirmLabel: 'Clear Messages',
           isDanger: true,
           onConfirm: () => {
-            store.clearChat(targetChat.id);
+            store.clearChat(targetChat.id, currentUser.id);
             showToastFeedback(`Cleared conversation history`);
             setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
           }
@@ -764,7 +764,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </button>
             </div>
           ) : (
-            filteredChats.map((chat) => {
+            filteredChats.filter(Boolean).map((chat) => {
             const isSelected = selectedChat === chat.id;
             const lastMsg = chat.messages?.[chat.messages.length - 1];
             const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
@@ -947,28 +947,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* Real Squad Role Badge for Active User */}
-            {currentChat.type === 'group' && (
-              <div className="hidden sm:flex items-center mr-1">
-                {isOwner ? (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200/80 shadow-2xs flex items-center gap-1 select-none">
-                    <span className="material-symbols-outlined text-[14px] text-amber-700">crown</span>
-                    <span>Squad Owner</span>
-                  </span>
-                ) : isAdmin ? (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200/80 shadow-2xs flex items-center gap-1 select-none">
-                    <span className="material-symbols-outlined text-[14px] text-indigo-700">shield_person</span>
-                    <span>Squad Admin</span>
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container text-on-surface-variant border border-surface-container-high shadow-2xs flex items-center gap-1 select-none">
-                    <span className="material-symbols-outlined text-[14px]">person</span>
-                    <span>Member</span>
-                  </span>
-                )}
-              </div>
-            )}
-
             {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
             {currentChat.type === 'group' && isAdminOrOwner && (
               <button
@@ -1184,7 +1162,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           )}
 
           {/* RENDER MESSAGES & CALL EVENTS */}
-          {messages.map((msg) => {
+          {messages.filter(Boolean).map((msg) => {
             // CALL EVENT IN CONVERSATION TIMELINE (Like WhatsApp)
             if (msg.type === 'call-event') {
               const isMissed = msg.status === 'missed';

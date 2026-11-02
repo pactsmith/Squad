@@ -80,7 +80,7 @@ export const apiService = {
         // Query user's squad memberships joined with squad record
         const { data: memberRows, error: mErr } = await supabase
           .from('squad_members')
-          .select('squad_id, role, squads(*)')
+          .select('squad_id, role, cleared_at, squads(*)')
           .eq('user_id', userId);
 
         if (mErr) return { data: [], error: mErr };
@@ -128,7 +128,8 @@ export const apiService = {
             },
             humans,
             permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
-            createdAt: s.created_at
+            createdAt: s.created_at,
+            clearedAt: row.cleared_at || null
           });
         }
 
@@ -272,6 +273,18 @@ export const apiService = {
         .delete()
         .eq('id', squadId);
       return { data, error };
+    },
+
+    // Per-user chat clearing isolation (WhatsApp/Telegram model)
+    async clearChatForUser(squadId, userId) {
+      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('squad_members')
+        .update({ cleared_at: nowIso })
+        .eq('squad_id', squadId)
+        .eq('user_id', userId);
+      return { data, clearedAt: nowIso, error };
     }
   },
 
@@ -279,9 +292,36 @@ export const apiService = {
   // 3. MESSAGES (PERSISTENCE & REALTIME)
   // ==========================================
   messages: {
+    // Clear chat for a specific user without affecting any other member
+    async clearChatForUser(squadId, userId) {
+      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('squad_members')
+        .update({ cleared_at: nowIso })
+        .eq('squad_id', squadId)
+        .eq('user_id', userId);
+      return { data, clearedAt: nowIso, error };
+    },
+
     async getMessages(squadId, currentUserId = null) {
       if (!squadId) return { data: [], error: 'Squad ID required' };
       try {
+        // Query user's cleared_at timestamp to isolate their view
+        let clearedAtTimestamp = 0;
+        if (currentUserId) {
+          const { data: memberData } = await supabase
+            .from('squad_members')
+            .select('cleared_at')
+            .eq('squad_id', squadId)
+            .eq('user_id', currentUserId)
+            .maybeSingle();
+
+          if (memberData?.cleared_at) {
+            clearedAtTimestamp = new Date(memberData.cleared_at).getTime();
+          }
+        }
+
         const { data: dbMessages, error } = await supabase
           .from('messages')
           .select('*')
@@ -290,7 +330,17 @@ export const apiService = {
 
         if (error) return { data: [], error };
 
-        const mapped = (dbMessages || []).map((msg) => ({
+        // Exclude messages created before user's cleared_at timestamp
+        const visibleMessages = (dbMessages || []).filter((msg) => {
+          if (!msg) return false;
+          if (clearedAtTimestamp > 0) {
+            const msgTime = new Date(msg.created_at).getTime();
+            if (msgTime <= clearedAtTimestamp) return false;
+          }
+          return true;
+        });
+
+        const mapped = visibleMessages.map((msg) => ({
           id: msg.id,
           time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           type: msg.type || 'message',
