@@ -522,3 +522,22 @@ stateDiagram-v2
 | **3** | Timestamps use opacity modifiers down to `text-on-surface-variant/60` (contrast ratio 3.8:1). | Sub-4.5:1 contrast fails WCAG AA on small 10px fonts on tinted card backgrounds. | Replace fractional opacities with solid `#44474c` or minimum 75% opacity (`text-on-surface-variant/75`). | **Medium** |
 | **4** | Tailwind `borderRadius.full` is mapped to `0.75rem` (12px). | Breaks standard Tailwind assumption that `rounded-full` is a true circle/pill (`9999px`). | Remove `"full": "0.75rem"` from `tailwind.config.js` or rename to `"xl2"`. | **Low** |
 | **5** | Spacing mixes custom `space-md`, `space-sm` with standard Tailwind `p-3`, `px-4`. | Minor token fragmentation across components. | Consolidate spacing into standard 4px Tailwind grid tokens (`p-3`, `p-4`, `space-y-3`). | **Low** |
+
+---
+
+## 28. WhatsApp-Grade Interaction & Empty State Tokens
+
+### A. Message Status Tick Tokens
+* **Single Sent Tick (✓)**: `text-on-surface-variant/60` (`rgba(68, 71, 76, 0.6)`) — Confirms local message sent and recorded in database.
+* **Double Delivered Ticks (✓✓)**: `text-on-surface-variant/70` (`rgba(68, 71, 76, 0.7)`) — Confirms payload delivered to peer/squad members.
+* **Double Blue Read Ticks (✓✓)**: `#3b82f6` (`blue-500`) / `#2563eb` (`blue-600`) — Confirms recipient opened and read the message.
+
+### B. Message Context Menu (`MessageContextMenu.jsx`)
+* **Menu Container**: `#18222d` (`bg-[#18222d]`) / `rgba(24, 34, 45, 0.98)` with `backdrop-blur-md`, `border border-white/10`, `shadow-2xl`, and rounded `1.25rem`.
+* **Action Items**: `text-white/90 hover:bg-white/10 active:bg-white/15` with `14px` Geist/Inter font.
+* **Destructive Action**: `text-red-400 hover:bg-red-500/10`.
+
+### C. Zero-Dummy-Data Workspace Empty States (`TasksWorkspace.jsx` & `FilesWorkspace.jsx`)
+* **Hero Container**: `bg-surface-container-lowest` (`#ffffff`) or `bg-surface-container-low` with subtle 1px border `border-surface-container-high/60`.
+* **Action Option Cards**: 4-column responsive grid with hover lift `hover:border-primary/40 hover:shadow-md transition-all`, leading icon pill `bg-surface-container-high/40`, high contrast title `text-on-surface`, and secondary label `text-on-surface-variant`.
+
