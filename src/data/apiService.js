@@ -615,25 +615,38 @@ export const apiService = {
           return true;
         });
 
-        const mapped = visibleMessages.map((msg) => ({
-          id: msg.id,
-          time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          type: msg.type || 'message',
-          sender: msg.sender_name,
-          role: msg.role_title,
-          text: msg.text || '',
-          isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
-          senderId: msg.sender_id,
-          isAgent: Boolean(msg.is_agent),
-          agentId: msg.agent_id,
-          toolUsed: msg.tool_used,
-          reactions: msg.reactions || {},
-          replyTo: msg.reply_to || null,
-          isPinned: Boolean(msg.is_pinned),
-          isStarred: Boolean(msg.is_starred),
-          forwarded: Boolean(msg.forwarded),
-          createdAt: msg.created_at
-        }));
+        const mapped = visibleMessages.map((msg) => {
+          let readBy = msg.read_by || [];
+          if (typeof readBy === 'string') {
+            try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
+          }
+          let deliveredTo = msg.delivered_to || [];
+          if (typeof deliveredTo === 'string') {
+            try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
+          }
+
+          return {
+            id: msg.id,
+            time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            type: msg.type || 'message',
+            sender: msg.sender_name,
+            role: msg.role_title,
+            text: msg.text || '',
+            isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
+            senderId: msg.sender_id,
+            isAgent: Boolean(msg.is_agent),
+            agentId: msg.agent_id,
+            toolUsed: msg.tool_used,
+            reactions: msg.reactions || {},
+            replyTo: msg.reply_to || null,
+            isPinned: Boolean(msg.is_pinned),
+            isStarred: Boolean(msg.is_starred),
+            forwarded: Boolean(msg.forwarded),
+            readBy: Array.isArray(readBy) ? readBy : [],
+            deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
+            createdAt: msg.created_at
+          };
+        });
 
         return { data: mapped, error: null };
       } catch (err) {
@@ -662,7 +675,9 @@ export const apiService = {
         reply_to: replyTo || null,
         forwarded: Boolean(forwarded),
         is_pinned: false,
-        is_starred: false
+        is_starred: false,
+        read_by: [],
+        delivered_to: []
       };
 
       const { data, error } = await supabase
@@ -690,6 +705,8 @@ export const apiService = {
         isPinned: Boolean(data.is_pinned),
         isStarred: Boolean(data.is_starred),
         forwarded: Boolean(data.forwarded),
+        readBy: [],
+        deliveredTo: [],
         createdAt: data.created_at
       };
 
@@ -798,6 +815,36 @@ export const apiService = {
       }
     },
 
+    // Mark messages as delivered for this recipient
+    async markMessagesAsDelivered(squadId, userId, userName = 'Member') {
+      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      try {
+        const { error } = await supabase.rpc('mark_messages_as_delivered', {
+          p_squad_id: squadId,
+          p_user_id: userId,
+          p_user_name: userName
+        });
+        return { error };
+      } catch (err) {
+        return { error: err.message };
+      }
+    },
+
+    // Mark messages as read/seen for this recipient
+    async markMessagesAsRead(squadId, userId, userName = 'Member') {
+      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      try {
+        const { error } = await supabase.rpc('mark_messages_as_read', {
+          p_squad_id: squadId,
+          p_user_id: userId,
+          p_user_name: userName
+        });
+        return { error };
+      } catch (err) {
+        return { error: err.message };
+      }
+    },
+
     // Realtime PostgreSQL Channel Subscription for Squad Messages
     subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
       if (!squadId) return () => {};
@@ -815,6 +862,15 @@ export const apiService = {
           },
           (payload) => {
             const raw = payload.new;
+            let readBy = raw.read_by || [];
+            if (typeof readBy === 'string') {
+              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
+            }
+            let deliveredTo = raw.delivered_to || [];
+            if (typeof deliveredTo === 'string') {
+              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
+            }
+
             const mapped = {
               id: raw.id,
               time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -832,6 +888,8 @@ export const apiService = {
               isPinned: Boolean(raw.is_pinned),
               isStarred: Boolean(raw.is_starred),
               forwarded: Boolean(raw.forwarded),
+              readBy: Array.isArray(readBy) ? readBy : [],
+              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
               createdAt: raw.created_at
             };
             onInsert?.(mapped);
@@ -869,13 +927,30 @@ export const apiService = {
                 reactions = {};
               }
             }
+            let readBy = raw.read_by || [];
+            if (typeof readBy === 'string') {
+              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
+            }
+            let deliveredTo = raw.delivered_to || [];
+            if (typeof deliveredTo === 'string') {
+              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
+            }
+
             onUpdate?.({
               ...raw,
+              time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
+              sender: raw.sender_name,
+              role: raw.role_title,
+              senderId: raw.sender_id,
               reactions,
               replyTo: raw.reply_to || null,
               isPinned: Boolean(raw.is_pinned),
               isStarred: Boolean(raw.is_starred),
-              forwarded: Boolean(raw.forwarded)
+              forwarded: Boolean(raw.forwarded),
+              readBy: Array.isArray(readBy) ? readBy : [],
+              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
+              createdAt: raw.created_at
             });
           }
         )

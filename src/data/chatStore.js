@@ -363,6 +363,34 @@ export const chatStore = {
     return nextStarred;
   },
 
+  // Mark incoming messages as read/delivered in this chat
+  markMessagesRead(chatId, userId, userName = 'Member') {
+    if (!storeChats[chatId] || !userId) return;
+    const nowIso = new Date().toISOString();
+    let hasChanges = false;
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: (storeChats[chatId].messages || []).map((m) => {
+        if (!m || m.isSelf || m.senderId === userId) return m;
+        const readBy = Array.isArray(m.readBy) ? [...m.readBy] : [];
+        const alreadyRead = readBy.some((r) => r.user_id === userId);
+        if (!alreadyRead) {
+          hasChanges = true;
+          readBy.push({ user_id: userId, user_name: userName, read_at: nowIso });
+          return { ...m, readBy };
+        }
+        return m;
+      })
+    };
+
+    if (hasChanges) {
+      emitChange();
+      apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
+      apiService.messages.markMessagesAsDelivered(chatId, userId, userName).catch(console.warn);
+    }
+  },
+
   // Toggle emoji reaction on a message (Strictly ONE reaction per user per message) & sync to Supabase Realtime
   toggleReaction(chatId, messageId, emoji, userIdentifier, altIdentifiers = []) {
     if (!storeChats[chatId]) return;

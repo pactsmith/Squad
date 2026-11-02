@@ -163,6 +163,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           }
         } else if (data) {
           store.setSquadMessages(selectedChat, data);
+          // Mark incoming unread messages as read & delivered for this active user
+          const uid = currentUser?.id || currentUser?.dbId;
+          if (uid) {
+            store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
+          }
         }
       })
       .catch((err) => {
@@ -177,12 +182,21 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       {
         onInsert: (newMsg) => {
           store.addMessage(selectedChat, newMsg);
+          const uid = currentUser?.id || currentUser?.dbId;
+          if (uid && newMsg.senderId !== uid) {
+            store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
+          }
         },
         onUpdate: (updated) => {
           if (updated && updated.id) {
             store.updateMessage(selectedChat, updated.id, {
               text: updated.text,
-              reactions: updated.reactions || {}
+              reactions: updated.reactions || {},
+              replyTo: updated.replyTo || null,
+              isPinned: updated.isPinned,
+              isStarred: updated.isStarred,
+              readBy: updated.readBy || [],
+              deliveredTo: updated.deliveredTo || []
             });
           }
         },
@@ -302,6 +316,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       role: roleTitle,
       text: userText,
       replyTo: activeReplyTo,
+      readBy: [],
+      deliveredTo: [],
       isSelf: true
     };
 
@@ -2036,13 +2052,43 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     })}
                   </div>
 
-                  {msg.isSelf && (
-                    <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
-                      <span className="material-symbols-outlined text-[16px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        done_all
-                      </span>
-                    </div>
-                  )}
+                  {msg.isSelf && (() => {
+                    const currentUid = currentUser?.id || currentUser?.dbId || 'user';
+                    const otherReaders = Array.isArray(msg.readBy) ? msg.readBy.filter((r) => r.user_id !== currentUid && r.user_id !== msg.senderId) : [];
+                    const otherDelivered = Array.isArray(msg.deliveredTo) ? msg.deliveredTo.filter((d) => d.user_id !== currentUid && d.user_id !== msg.senderId) : [];
+                    const isRead = otherReaders.length > 0;
+                    const isDelivered = otherDelivered.length > 0 || isRead;
+
+                    return (
+                      <div className="flex items-center justify-end gap-1 mt-1">
+                        {isRead ? (
+                          // Double Blue Tick (Seen / Read by recipient)
+                          <span 
+                            className="material-symbols-outlined text-[16px] text-[#53bdeb] transition-colors" 
+                            title={`Read by ${otherReaders.map((r) => r.user_name || 'Recipient').join(', ')}`}
+                          >
+                            done_all
+                          </span>
+                        ) : isDelivered ? (
+                          // Double Grey Tick (Delivered to recipient device)
+                          <span 
+                            className="material-symbols-outlined text-[16px] text-stone-400 transition-colors" 
+                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || 'Recipient').join(', ')}`}
+                          >
+                            done_all
+                          </span>
+                        ) : (
+                          // Single Grey Tick (Sent to server)
+                          <span 
+                            className="material-symbols-outlined text-[16px] text-stone-400 transition-colors" 
+                            title="Sent to server"
+                          >
+                            done
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {selectionMode && msg.isSelf && (
@@ -2771,6 +2817,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <MessageInfoModal
           message={messageInfoModal}
           currentChat={currentChat}
+          currentUser={currentUser}
           onClose={() => setMessageInfoModal(null)}
         />
       )}
