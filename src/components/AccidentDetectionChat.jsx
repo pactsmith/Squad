@@ -222,7 +222,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       setActiveCall((prev) => (prev ? { ...prev, seconds: prev.seconds + 1 } : null));
     }, 1000);
     return () => clearInterval(interval);
-  }, [activeCall]);
+  }, [Boolean(activeCall)]);
 
   const formatTimer = (totalSec) => {
     const mins = Math.floor(totalSec / 60);
