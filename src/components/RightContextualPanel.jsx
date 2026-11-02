@@ -15,7 +15,7 @@ export default function RightContextualPanel({
   onStartCall
 }) {
   const store = useChatStore();
-  const currentRole = chat?.type === 'group' ? store.getUserRole(chat.id) : null;
+  const currentRole = chat?.type === 'group' && chat?.id ? store.getUserRole(chat.id) : null;
   const isOwner = currentRole === 'owner';
   const isAdminOrOwner = isOwner || currentRole === 'admin';
 
@@ -34,10 +34,10 @@ export default function RightContextualPanel({
 
   // Auto-switch to 'info' if direct chat is active
   useEffect(() => {
-    if (chat.type === 'direct' && activeTab !== 'info') {
+    if (chat?.type === 'direct' && activeTab !== 'info') {
       setActiveTab('info');
     }
-  }, [chat.id, chat.type, activeTab, setActiveTab]);
+  }, [chat?.id, chat?.type, activeTab, setActiveTab]);
 
   useEffect(() => {
     if (!isDraggingRight) return;

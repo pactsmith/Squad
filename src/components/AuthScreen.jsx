@@ -66,7 +66,7 @@ export default function AuthScreen({ onAuthenticated }) {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-[#FAF9F5] text-on-surface overflow-x-hidden">
+    <div className="relative min-h-screen w-full flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-surface text-on-surface overflow-x-hidden">
       {/* Background Vector Doodle Overlay */}
       <div className="chat-doodle-bg absolute inset-0 opacity-[0.05] pointer-events-none" />
 

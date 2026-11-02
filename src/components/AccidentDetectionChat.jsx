@@ -1627,19 +1627,21 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   </section>
 
       {/* 3. CONVERSATION-SCOPED DETAILS & ACTIVITY PANEL (RIGHT DRAWER) */}
-      <RightContextualPanel
-        chat={currentChat}
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        activeTab={drawerTab}
-        setActiveTab={setDrawerTab}
-        onOpenManagePool={() => setShowManagePoolModal(true)}
-        onAddHumanMember={() => setAddMemberModal(true)}
-        onStartCall={handleInitiateCall}
-      />
+      {currentChat && (
+        <RightContextualPanel
+          chat={currentChat}
+          isOpen={isDrawerOpen}
+          onClose={() => setIsDrawerOpen(false)}
+          activeTab={drawerTab}
+          setActiveTab={setDrawerTab}
+          onOpenManagePool={() => setShowManagePoolModal(true)}
+          onAddHumanMember={() => setAddMemberModal(true)}
+          onStartCall={handleInitiateCall}
+        />
+      )}
 
       {/* MODAL: MANAGE AGENT POOL */}
-      {showManagePoolModal && (
+      {showManagePoolModal && currentChat && (
         <ManageAgentPoolModal
           chat={currentChat}
           onClose={() => setShowManagePoolModal(false)}
@@ -1650,7 +1652,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       )}
 
       {/* MODAL: GROUP CALL PARTICIPANT SELECTION (Strictly scoped to current group) */}
-      {groupCallModal && (
+      {groupCallModal && currentChat && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
@@ -1742,7 +1744,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       )}
 
       {/* MODAL: ADD MEMBER TO GROUP (Squad groups only) */}
-      {addMemberModal && currentChat.type === 'group' && (
+      {addMemberModal && currentChat?.type === 'group' && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <form 
             onSubmit={handleAddMemberSubmit}
@@ -1926,7 +1928,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       )}
 
       {/* MODAL: SQUAD GOVERNANCE & POLICIES (Squad groups only) */}
-      {showGovernanceModal && currentChat.type === 'group' && (
+      {showGovernanceModal && currentChat?.type === 'group' && (
         <SquadGovernanceModal
           chat={currentChat}
           onClose={() => setShowGovernanceModal(false)}
