@@ -2,6 +2,7 @@
 // Features background multi-agent orchestration, permanent agent pools, and temporary specialists
 import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
+import { supabase } from './supabaseClient';
 
 // Initial Multi-Workspace Mock Data
 const INITIAL_CHATS = {
@@ -637,12 +638,78 @@ function emitChange() {
 }
 
 export const chatStore = {
-  getChats() {
+  // Return user-scoped squads and direct messages
+  getChats(userId = activeUserId) {
     const result = {};
     for (const [id, chat] of Object.entries(storeChats)) {
-      result[id] = hydrateChat(chat);
+      if (chat.type === 'direct') {
+        // Direct messages are strictly private to participants
+        const isParticipant = (chat.humans || []).some((h) => h.id === userId);
+        if (isParticipant) {
+          result[id] = hydrateChat(chat);
+        }
+        continue;
+      }
+
+      // Group squads: visible only if user is member or creator/owner
+      const isMember = (chat.humans || []).some((h) => h.id === userId) || chat.ownerId === userId;
+      if (isMember) {
+        result[id] = hydrateChat(chat);
+      }
     }
     return result;
+  },
+
+  // Explore squads available to join
+  getJoinableSquads(userId = activeUserId) {
+    const result = [];
+    for (const [id, chat] of Object.entries(storeChats)) {
+      if (chat.type === 'group') {
+        const isMember = (chat.humans || []).some((h) => h.id === userId) || chat.ownerId === userId;
+        if (!isMember) {
+          result.push(hydrateChat(chat));
+        }
+      }
+    }
+    return result;
+  },
+
+  // Join a squad as a Member
+  joinSquad(chatId, user = null) {
+    const currentUser = user || this.getActiveUser();
+    const chat = storeChats[chatId];
+    if (!chat || chat.type === 'direct') return;
+
+    const alreadyMember = (chat.humans || []).some((h) => h.id === currentUser.id);
+    if (!alreadyMember) {
+      const newMember = {
+        id: currentUser.id,
+        name: currentUser.name,
+        role: currentUser.role || 'Software Engineer',
+        isSelf: true,
+        isOwner: false,
+        isAdmin: false,
+        online: true,
+        avatar: currentUser.avatar
+      };
+
+      storeChats[chatId] = {
+        ...chat,
+        humans: [...(chat.humans || []), newMember]
+      };
+
+      // Add join event
+      this.addMessage(chatId, {
+        type: 'inline-event',
+        icon: 'person_add',
+        text: `${currentUser.name} joined the squad as a Member`,
+        badge: 'New Member',
+        eventColor: '#059669'
+      });
+
+      emitChange();
+    }
+    return storeChats[chatId];
   },
 
   getChat(chatId) {
@@ -666,6 +733,23 @@ export const chatStore = {
       messages: [...storeChats[chatId].messages, newMsg]
     };
     emitChange();
+
+    // Async sync to Supabase PostgreSQL messages table
+    try {
+      supabase.from('messages').insert({
+        id: newMsg.id,
+        squad_id: chatId,
+        sender_id: newMsg.agentId || activeUserId,
+        sender_name: newMsg.sender || (newMsg.isSelf ? 'User' : 'System'),
+        role_title: newMsg.role || 'Member',
+        text: newMsg.text || newMsg.summary || '',
+        type: newMsg.type || 'message',
+        is_agent: Boolean(newMsg.isAgent),
+        agent_id: newMsg.agentId || null,
+        tool_used: newMsg.toolUsed || null
+      }).then(() => {}).catch(() => {});
+    } catch {}
+
     return newMsg;
   },
 
@@ -1281,6 +1365,30 @@ export const chatStore = {
       [id]: newSquad
     };
     emitChange();
+
+    // Async sync new squad to Supabase PostgreSQL
+    try {
+      supabase.from('squads').upsert({
+        id,
+        title: title || 'New Squad',
+        type: 'group',
+        description: description || '',
+        icon: icon || 'hub',
+        tags: tags || [],
+        owner_id: user.dbId || null,
+        governance: newSquad.governance,
+        permanent_agent_ids: newSquad.permanentAgentIds
+      }).then(() => {
+        if (user.dbId) {
+          supabase.from('squad_members').upsert({
+            squad_id: id,
+            user_id: user.dbId,
+            role: 'owner'
+          });
+        }
+      }).catch(console.warn);
+    } catch {}
+
     return newSquad;
   },
 

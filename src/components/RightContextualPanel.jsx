@@ -15,7 +15,7 @@ export default function RightContextualPanel({
   onStartCall
 }) {
   const store = useChatStore();
-  const currentRole = chat.type === 'group' ? store.getUserRole(chat.id) : null;
+  const currentRole = chat?.type === 'group' ? store.getUserRole(chat.id) : null;
   const isOwner = currentRole === 'owner';
   const isAdminOrOwner = isOwner || currentRole === 'admin';
 
@@ -59,7 +59,7 @@ export default function RightContextualPanel({
     };
   }, [isDraggingRight]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !chat) return null;
 
   const permanentAgents = (chat.permanentAgentIds || []).map((id) => {
     return ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Agent', icon: 'smart_toy', status: 'Available' };

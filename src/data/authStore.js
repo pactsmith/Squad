@@ -2,6 +2,7 @@
 // Provides authentication state, persona switching, and seamless bridge to Supabase Auth
 import { useState, useEffect } from 'react';
 import { chatStore } from './chatStore';
+import { supabase } from './supabaseClient';
 
 const AUTH_STORAGE_KEY = 'synapse_auth_session_v1';
 
@@ -136,7 +137,7 @@ export const authStore = {
 
     // Sync active user in chat store
     if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(loggedInUser.id);
+      chatStore.setActiveUser(loggedInUser.id, loggedInUser);
     }
 
     return { success: true, user: loggedInUser };
@@ -158,7 +159,7 @@ export const authStore = {
       name: trimmedName,
       role: (roleTitle || '').trim() || 'Software Engineer',
       avatar: initials,
-      defaultSquadRole: 'member',
+      defaultSquadRole: 'owner',
       isNewUser: true,
       tagline: (roleTitle || '').trim() || 'Software Engineer'
     };
@@ -170,8 +171,19 @@ export const authStore = {
     emitAuthChange();
 
     if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(newUser.id);
+      chatStore.setActiveUser(newUser.id, newUser);
     }
+
+    // Async sync to Supabase profiles
+    try {
+      supabase.from('profiles').upsert({
+        email: trimmedEmail,
+        full_name: trimmedName,
+        role_title: newUser.role,
+        avatar_initials: initials,
+        is_online: true
+      }).then(() => {}).catch(() => {});
+    } catch {}
 
     return { success: true, user: newUser };
   },
@@ -191,7 +203,7 @@ export const authStore = {
     emitAuthChange();
 
     if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(target.id);
+      chatStore.setActiveUser(target.id, target);
     }
   },
 

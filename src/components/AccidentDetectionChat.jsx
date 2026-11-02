@@ -92,8 +92,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const prevMessagesLength = useRef(0);
 
-  const currentChat = chatsMap[selectedChat] || chatsMap['accident-detection'];
-  const messages = currentChat.messages || [];
+  const availableChatIds = Object.keys(chatsMap);
+  const currentChat = chatsMap[selectedChat] || (availableChatIds.length > 0 ? chatsMap[availableChatIds[0]] : null);
+  const messages = currentChat?.messages || [];
+
+  // Auto-select valid chat if selectedChat is not found in user's visible chats
+  useEffect(() => {
+    if (availableChatIds.length > 0 && (!selectedChat || !chatsMap[selectedChat])) {
+      setSelectedChat(availableChatIds[0]);
+    }
+  }, [chatsMap, selectedChat]);
 
   // Active call timer effect
   useEffect(() => {
@@ -156,7 +164,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   }, [messages, isAtBottom]);
 
   // Current logged in user in this workspace
-  const currentUser = currentChat.humans.find((h) => h.isSelf) || store.getActiveUser() || {
+  const currentUser = store.getActiveUser() || (currentChat?.humans || []).find((h) => h.isSelf) || {
     id: 'h-sachin',
     name: 'Sachin Varma',
     role: 'Staff Eng · Systems',
@@ -166,8 +174,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     avatar: 'SV'
   };
 
-  const isGroup = currentChat.type === 'group';
-  const activeUserRole = isGroup && store.getUserRole ? store.getUserRole(selectedChat, currentUser.id) : null;
+  const isGroup = currentChat?.type === 'group';
+  const activeUserRole = isGroup && store.getUserRole && currentChat ? store.getUserRole(currentChat.id, currentUser.id) : null;
   const isOwner = isGroup && activeUserRole === 'owner';
   const isAdmin = isGroup && activeUserRole === 'admin';
   const isAdminOrOwner = isGroup && (isOwner || isAdmin);
@@ -631,7 +639,21 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
         {/* Chat List */}
         <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-          {filteredChats.map((chat) => {
+          {filteredChats.length === 0 ? (
+            <div className="py-8 px-4 text-center space-y-2">
+              <span className="material-symbols-outlined text-3xl text-on-surface-variant/40">forum</span>
+              <p className="text-xs font-semibold text-on-surface">No conversations yet</p>
+              <p className="text-[11px] text-on-surface-variant">Create a squad or join a demo squad to get started.</p>
+              <button
+                type="button"
+                onClick={() => setShowCreateSquadModal(true)}
+                className="mt-2 text-xs font-semibold text-primary hover:underline block mx-auto"
+              >
+                + Create Squad
+              </button>
+            </div>
+          ) : (
+            filteredChats.map((chat) => {
             const isSelected = selectedChat === chat.id;
             const lastMsg = chat.messages?.[chat.messages.length - 1];
             const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
@@ -713,7 +735,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
       </aside>
 
@@ -731,6 +753,44 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             isMinimized={false}
             setIsMinimized={setIsCallMinimized}
           />
+        ) : !currentChat ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10">
+            <div className="max-w-md w-full bg-surface-container-lowest/90 backdrop-blur-xl p-8 rounded-3xl border border-surface-container-high shadow-xl space-y-5">
+              <div className="w-16 h-16 rounded-3xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
+                <span className="material-symbols-outlined text-[36px]">hub</span>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-on-surface font-headline-md">
+                  Welcome to Synapse, {currentUser.name}!
+                </h2>
+                <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
+                  You are not a member of any squads yet. Launch a new squad to begin collaborating with autonomous background AI agents, or explore demo teams.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateSquadModal(true)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-[18px]">add</span>
+                  <span>Create First Squad</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    store.joinSquad('accident-detection', currentUser);
+                    setSelectedChat('accident-detection');
+                    showToastFeedback('Joined Accident Detection Team as Member!');
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container-low text-primary hover:bg-surface-container text-xs font-semibold border border-surface-container-high transition-all flex items-center justify-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-[18px]">explore</span>
+                  <span>Join Demo Squad</span>
+                </button>
+              </div>
+            </div>
+          </div>
         ) : (
           <>
             {/* SIMPLIFIED CONVERSATION-SCOPED HEADER */}
