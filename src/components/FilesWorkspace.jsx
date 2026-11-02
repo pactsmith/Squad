@@ -31,14 +31,22 @@ function getIcon(filePath) {
 export default function FilesWorkspace() {
   const store = useChatStore();
   const currentUser = authStore.getCurrentUser() || store.getActiveUser() || { id: 'default' };
-  const storageKey = `synapse_connected_repos_${currentUser?.id || 'default'}`;
+  const storageKey = `synapse_connected_repos_v2_${currentUser?.id || 'default'}`;
 
   // State: Connected repositories (EMPTY by default - zero dummy data)
   const [connectedRepos, setConnectedRepos] = useState(() => {
     if (typeof window === 'undefined') return [];
     try {
+      // Purge legacy mock storage key if present
+      localStorage.removeItem(`synapse_connected_repos_${currentUser?.id || 'default'}`);
+      localStorage.removeItem('synapse_connected_repos_default');
       const raw = localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : [];
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      // Filter out any stale legacy mock repositories
+      return (parsed || []).filter(
+        (r) => r && r.id && !r.name?.includes('Squad (Frontend · React & Vite)')
+      );
     } catch {
       return [];
     }

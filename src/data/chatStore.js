@@ -223,12 +223,14 @@ export const chatStore = {
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct') return;
 
-    const alreadyMember = (chat.humans || []).some((h) => h.id === currentUser.id || h.id === currentUser.dbId);
+    if (!currentUser) return;
+    const currentUid = currentUser.id || currentUser.dbId;
+    const alreadyMember = (chat.humans || []).some((h) => h && (h.id === currentUid || h.dbId === currentUid));
     if (!alreadyMember) {
       const newMember = {
-        id: currentUser.id,
-        dbId: currentUser.dbId || currentUser.id,
-        name: currentUser.name,
+        id: currentUid,
+        dbId: currentUid,
+        name: currentUser.name || 'Member',
         role: currentUser.role || 'Software Engineer',
         isSelf: true,
         isOwner: false,
@@ -754,10 +756,10 @@ export const chatStore = {
     storeChats[chatId] = {
       ...chat,
       ownerId: targetUserId,
-      humans: (chat.humans || []).map((h) => ({
+      humans: (chat.humans || []).filter(Boolean).map((h) => ({
         ...h,
-        isOwner: h.id === targetUserId,
-        isAdmin: h.id === targetUserId ? true : h.isAdmin
+        isOwner: h?.id === targetUserId,
+        isAdmin: h?.id === targetUserId ? true : h?.isAdmin
       }))
     };
     emitChange();
@@ -775,7 +777,7 @@ export const chatStore = {
       return { success: false, error: error || 'User not found' };
     }
 
-    const alreadyIn = (chat.humans || []).some((h) => h.id === member.id || h.dbId === member.id);
+    const alreadyIn = (chat.humans || []).some((h) => h && (h.id === member?.id || h.dbId === member?.id));
     if (!alreadyIn) {
       storeChats[chatId] = {
         ...chat,
@@ -855,8 +857,8 @@ export const chatStore = {
     if (!storeChats[chatId] || storeChats[chatId].type === 'direct') return;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      humans: storeChats[chatId].humans.map((h) =>
-        h.id === memberId ? { ...h, isAdmin: !h.isAdmin } : h
+      humans: (storeChats[chatId].humans || []).filter(Boolean).map((h) =>
+        h?.id === memberId ? { ...h, isAdmin: !h.isAdmin } : h
       )
     };
     emitChange();

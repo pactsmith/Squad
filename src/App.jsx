@@ -35,9 +35,10 @@ export default function App() {
   const currentUser = auth.getCurrentUser();
   const [syncState, setSyncState] = useState(syncManager.getSnapshot());
 
-  // Initialize unified cross-device sync manager on login
+  // Initialize unified cross-device sync manager on login and fetch fresh profile from Supabase
   useEffect(() => {
     if (currentUser?.id) {
+      auth.refreshProfile(currentUser.id);
       syncManager.init(currentUser.id);
       const unsub = syncManager.subscribe(() => {
         setSyncState(syncManager.getSnapshot());

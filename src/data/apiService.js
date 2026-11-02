@@ -34,7 +34,7 @@ export const apiService = {
       const clean = query.trim().toLowerCase().replace(/^@/, '');
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, full_name, username, email, role_title, avatar_initials, is_online')
+        .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online')
         .or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%,email.ilike.%${clean}%`)
         .limit(10);
       return { data: data || [], error };
@@ -92,6 +92,64 @@ export const apiService = {
         .eq('id', userId)
         .maybeSingle();
       return { data: data?.preferences || null, error };
+    },
+
+    async updateProfile(userId, updates) {
+      if (!userId) return { data: null, error: 'User ID required' };
+      try {
+        if (updates.username) {
+          const clean = updates.username.trim().toLowerCase().replace(/^@/, '');
+          const { data: conflict } = await supabase
+            .from('profiles')
+            .select('id, email')
+            .eq('username', clean)
+            .maybeSingle();
+          if (conflict && conflict.id !== userId) {
+            return { data: null, error: `Username "@${clean}" is already taken.` };
+          }
+        }
+
+        const payload = {
+          updated_at: new Date().toISOString()
+        };
+        if (updates.name !== undefined || updates.full_name !== undefined) {
+          const name = (updates.full_name || updates.name || '').trim();
+          payload.full_name = name;
+          const words = name.split(' ');
+          payload.avatar_initials = words.length > 1
+            ? (words[0][0] + words[1][0]).toUpperCase()
+            : name.slice(0, 2).toUpperCase() || 'SV';
+        }
+        if (updates.username !== undefined) {
+          payload.username = updates.username.trim().toLowerCase().replace(/^@/, '');
+        }
+        if (updates.role !== undefined || updates.role_title !== undefined) {
+          payload.role_title = (updates.role_title || updates.role || '').trim();
+        }
+        if (updates.bio !== undefined) {
+          payload.bio = (updates.bio || '').trim();
+        }
+        if (updates.avatar_url !== undefined || updates.avatarUrl !== undefined) {
+          payload.avatar_url = updates.avatar_url || updates.avatarUrl;
+        }
+        if (updates.avatar_initials !== undefined) {
+          payload.avatar_initials = updates.avatar_initials;
+        }
+        if (updates.preferences !== undefined) {
+          payload.preferences = updates.preferences;
+        }
+
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(payload)
+          .eq('id', userId)
+          .select()
+          .single();
+
+        return { data, error };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     }
   },
 
@@ -119,7 +177,7 @@ export const apiService = {
           // Fetch all human members for this squad
           const { data: members } = await supabase
             .from('squad_members')
-            .select('user_id, role, profiles(id, full_name, username, role_title, avatar_initials, is_online)')
+            .select('user_id, role, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online)')
             .eq('squad_id', s.id);
 
           const humans = (members || []).map((m) => ({
@@ -129,6 +187,8 @@ export const apiService = {
             username: m.profiles?.username || '',
             role: m.profiles?.role_title || (m.role === 'owner' ? 'Squad Owner' : m.role === 'admin' ? 'Squad Admin' : 'Member'),
             avatar: m.profiles?.avatar_initials || 'ME',
+            avatarUrl: m.profiles?.avatar_url || null,
+            bio: m.profiles?.bio || '',
             isOwner: m.role === 'owner',
             isAdmin: m.role === 'admin' || m.role === 'owner',
             isSelf: m.user_id === userId,
@@ -714,6 +774,37 @@ export const apiService = {
           console.warn('Error removing sync channel:', e);
         }
       };
+    }
+  },
+
+  // ==========================================
+  // STORAGE SERVICE (Profile Pictures & Files)
+  // ==========================================
+  storage: {
+    async uploadAvatar(userId, file) {
+      if (!userId || !file) return { data: null, error: 'User ID and file required' };
+      try {
+        const fileExt = file.name ? file.name.split('.').pop().toLowerCase() : 'jpg';
+        const fileName = `${userId}-${Date.now()}.${fileExt}`;
+        const filePath = `${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('avatars')
+          .upload(filePath, file, {
+            cacheControl: '3600',
+            upsert: true
+          });
+
+        if (uploadError) return { data: null, error: uploadError.message };
+
+        const { data: urlData } = supabase.storage
+          .from('avatars')
+          .getPublicUrl(filePath);
+
+        return { data: { publicUrl: urlData.publicUrl, filePath }, error: null };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     }
   }
 };

@@ -100,6 +100,11 @@ if (authState.user && authState.isAuthenticated) {
   if (chatStore.loadSquadsFromSupabase) {
     chatStore.loadSquadsFromSupabase(authState.user.id);
   }
+  setTimeout(() => {
+    if (authStore?.refreshProfile && authState.user?.id) {
+      authStore.refreshProfile(authState.user.id);
+    }
+  }, 0);
 }
 
 export const authStore = {
@@ -142,9 +147,11 @@ export const authStore = {
             name: profile.full_name,
             role: profile.role_title || 'Software Engineer',
             avatar: profile.avatar_initials || profile.full_name?.slice(0, 2).toUpperCase() || 'SV',
+            avatarUrl: profile.avatar_url || null,
+            bio: profile.bio || '',
             defaultSquadRole: 'owner',
             preferences: profile.preferences || {},
-            tagline: profile.role_title || 'Software Engineer'
+            tagline: profile.bio || profile.role_title || 'Software Engineer'
           };
         } else {
           return { success: false, error: `Account "${rawInput}" not found. Please register a new account.` };
@@ -285,6 +292,113 @@ export const authStore = {
     }
   },
 
+  async refreshProfile(userId = authState.user?.id) {
+    if (!userId) return null;
+    try {
+      const { data: profile, error } = await apiService.auth.getProfileById(userId);
+      if (profile && !error) {
+        const updatedUser = {
+          ...authState.user,
+          id: profile.id,
+          dbId: profile.id,
+          email: profile.email,
+          username: profile.username || authState.user?.username,
+          name: profile.full_name,
+          role: profile.role_title || 'Software Engineer',
+          bio: profile.bio || '',
+          avatar: profile.avatar_initials || (profile.full_name || 'ME').slice(0, 2).toUpperCase(),
+          avatarUrl: profile.avatar_url || null,
+          preferences: profile.preferences || authState.user?.preferences || {}
+        };
+        authState = {
+          ...authState,
+          user: updatedUser,
+          isAuthenticated: true
+        };
+        emitAuthChange();
+        if (chatStore.setActiveUser) {
+          chatStore.setActiveUser(updatedUser.id, updatedUser);
+        }
+        return updatedUser;
+      }
+    } catch (e) {
+      console.warn('Could not refresh profile from Supabase:', e);
+    }
+    return null;
+  },
+
+  async updateProfile(updates) {
+    if (!authState.user) return { success: false, error: 'User not authenticated' };
+    const userId = authState.user.id || authState.user.dbId;
+
+    const previousUser = { ...authState.user };
+    const optimisticUser = {
+      ...authState.user,
+      ...(updates.name ? { name: updates.name } : {}),
+      ...(updates.username ? { username: updates.username.trim().toLowerCase().replace(/^@/, '') } : {}),
+      ...(updates.role ? { role: updates.role } : {}),
+      ...(updates.bio !== undefined ? { bio: updates.bio } : {}),
+      ...(updates.avatarUrl !== undefined ? { avatarUrl: updates.avatarUrl } : {}),
+      ...(updates.avatar ? { avatar: updates.avatar } : {})
+    };
+
+    authState = {
+      ...authState,
+      user: optimisticUser
+    };
+    emitAuthChange();
+    if (chatStore.setActiveUser) {
+      chatStore.setActiveUser(userId, optimisticUser);
+    }
+
+    try {
+      const { data: updatedProfile, error } = await apiService.auth.updateProfile(userId, updates);
+      if (error) {
+        authState = {
+          ...authState,
+          user: previousUser
+        };
+        emitAuthChange();
+        if (chatStore.setActiveUser) {
+          chatStore.setActiveUser(userId, previousUser);
+        }
+        return { success: false, error: error.message || error };
+      }
+
+      if (updatedProfile) {
+        const confirmedUser = {
+          ...optimisticUser,
+          id: updatedProfile.id,
+          name: updatedProfile.full_name,
+          username: updatedProfile.username,
+          role: updatedProfile.role_title,
+          bio: updatedProfile.bio || '',
+          avatar: updatedProfile.avatar_initials,
+          avatarUrl: updatedProfile.avatar_url || null,
+          preferences: updatedProfile.preferences || optimisticUser.preferences || {}
+        };
+        authState = {
+          ...authState,
+          user: confirmedUser
+        };
+        emitAuthChange();
+        if (chatStore.setActiveUser) {
+          chatStore.setActiveUser(userId, confirmedUser);
+        }
+        return { success: true, user: confirmedUser };
+      }
+
+      return { success: true, user: optimisticUser };
+    } catch (err) {
+      authState = {
+        ...authState,
+        user: previousUser
+      };
+      emitAuthChange();
+      return { success: false, error: err.message };
+    }
+  },
+
   handleProfileDelta(payload) {
     if (!authState.user) return;
     const { new: newRecord } = payload;
@@ -295,8 +409,11 @@ export const authStore = {
         user: {
           ...authState.user,
           name: newRecord.full_name || authState.user.name,
+          username: newRecord.username || authState.user.username,
           role: newRecord.role_title || authState.user.role,
+          bio: newRecord.bio !== undefined ? newRecord.bio : (authState.user.bio || ''),
           avatar: newRecord.avatar_initials || authState.user.avatar,
+          avatarUrl: newRecord.avatar_url || null,
           preferences: newRecord.preferences || authState.user.preferences || {}
         }
       };

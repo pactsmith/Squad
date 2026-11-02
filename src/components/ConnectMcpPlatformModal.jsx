@@ -83,7 +83,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
   if (!chat || chat.type === 'direct') return null;
 
   const isConnected = (platformId) => {
-    return currentTools.some((t) => t.id === platformId || t.name?.toLowerCase().includes(platformId.replace('mcp-', '')));
+    return (currentTools || []).some((t) => t && (t.id === platformId || t.name?.toLowerCase().includes(platformId.replace('mcp-', ''))));
   };
 
   const handleTogglePlatform = (platform) => {

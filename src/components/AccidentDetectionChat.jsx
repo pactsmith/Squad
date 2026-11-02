@@ -173,14 +173,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           }
         }
       },
-      currentUser.id
+      currentUser?.id
     );
 
     return () => {
       isMounted = false;
       unsubscribe();
     };
-  }, [selectedChat, currentUser.id]);
+  }, [selectedChat, currentUser?.id]);
 
   // Active call timer effect
   useEffect(() => {
@@ -431,10 +431,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
     setActiveCall({
       context: 'GROUP_CALL',
-      workspaceId: currentChat.id,
+      workspaceId: currentChat?.id,
       type,
       selectedParticipantIds: selectedMemberIds,
-      title: `${currentChat.title} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
+      title: `${currentChat?.title || 'Squad'} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
       participants: groupParticipantObjects.map((p) => p.name),
       participantIds: groupParticipantObjects.map((p) => p.id),
       participantObjects: groupParticipantObjects,
@@ -463,11 +463,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       }
     }
 
-    if (currentChat.type === 'direct') {
+    if (currentChat?.type === 'direct') {
       // 1-to-1 conversation: target is the other person in this conversation
-      const contact = currentChat.humans.find((h) => !h.isSelf) || currentChat.humans[0];
-      startDirectCall(type, contact);
-    } else {
+      const contact = (currentChat?.humans || []).find((h) => h && !h.isSelf) || currentChat?.humans?.[0];
+      if (contact) startDirectCall(type, contact);
+    } else if (currentChat) {
       // Group conversation: DO NOT preselect members!
       // Opens participant selection with empty list so user must explicitly choose.
       setSelectedCallMembers([]);
@@ -628,7 +628,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           confirmLabel: 'Clear Messages',
           isDanger: true,
           onConfirm: () => {
-            store.clearChat(targetChat.id, currentUser.id);
+            if (targetChat?.id) {
+              store.clearChat(targetChat.id, currentUser?.id);
+            }
             showToastFeedback(`Cleared conversation history`);
             setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
           }
@@ -779,7 +781,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </button>
             </div>
           ) : (
-            filteredChats.filter(Boolean).map((chat) => {
+            filteredChats.filter((c) => c && c.id).map((chat) => {
             const isSelected = selectedChat === chat.id;
             const lastMsg = chat.messages?.[chat.messages.length - 1];
             const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
@@ -1149,7 +1151,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 onClick={() => {
                   setIsLoadingMessages(true);
                   setChatError(null);
-                  apiService.messages.getMessages(selectedChat, currentUser.id).then(({ data, error }) => {
+                  apiService.messages.getMessages(selectedChat, currentUser?.id).then(({ data, error }) => {
                     setIsLoadingMessages(false);
                     if (!error && data) store.setSquadMessages(selectedChat, data);
                   });

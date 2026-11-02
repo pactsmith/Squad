@@ -1,8 +1,32 @@
-import { useState, useEffect } from 'react';
-import { authStore } from '../data/authStore';
+import { useState, useEffect, useRef } from 'react';
+import { useAuthStore, authStore } from '../data/authStore';
+import { apiService } from '../data/apiService';
 
 export default function SettingsWorkspace() {
-  const currentUser = authStore.getCurrentUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM' };
+  const auth = useAuthStore();
+  const currentUser = auth.getCurrentUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM' };
+  const fileInputRef = useRef(null);
+
+  // Profile Form State
+  const [profileName, setProfileName] = useState(currentUser.name || '');
+  const [profileUsername, setProfileUsername] = useState(currentUser.username || '');
+  const [profileRole, setProfileRole] = useState(currentUser.role || '');
+  const [profileBio, setProfileBio] = useState(currentUser.bio || '');
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState(currentUser.avatarUrl || '');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [profileError, setProfileError] = useState('');
+
+  // Sync profile form state when currentUser updates (e.g., from Supabase on mount or realtime sync)
+  useEffect(() => {
+    if (currentUser) {
+      setProfileName(currentUser.name || '');
+      setProfileUsername(currentUser.username || '');
+      setProfileRole(currentUser.role || '');
+      setProfileBio(currentUser.bio || '');
+      setProfileAvatarUrl(currentUser.avatarUrl || '');
+    }
+  }, [currentUser?.name, currentUser?.username, currentUser?.role, currentUser?.bio, currentUser?.avatarUrl]);
   // Navigation & Search State
   const [activeSection, setActiveSection] = useState('ai-agents');
   const [searchQuery, setSearchQuery] = useState('');
@@ -126,7 +150,87 @@ export default function SettingsWorkspace() {
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
-  const handleSave = () => {
+  const handleAvatarFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Please upload a valid image file (PNG, JPG, WebP, GIF).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError('Image size must be less than 5MB.');
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    setProfileError('');
+
+    const userId = currentUser.id || currentUser.dbId;
+    const { data, error } = await apiService.storage.uploadAvatar(userId, file);
+    setIsUploadingAvatar(false);
+
+    if (error) {
+      setProfileError(`Avatar upload failed: ${error}`);
+      return;
+    }
+
+    if (data?.publicUrl) {
+      setProfileAvatarUrl(data.publicUrl);
+      const res = await authStore.updateProfile({ avatarUrl: data.publicUrl });
+      if (res.success) {
+        triggerToast('Profile photo updated & saved to Supabase!');
+      } else {
+        setProfileError(res.error || 'Failed to update avatar URL.');
+      }
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setProfileAvatarUrl('');
+    const res = await authStore.updateProfile({ avatarUrl: null });
+    if (res.success) {
+      triggerToast('Profile picture removed (initials restored)');
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e?.preventDefault();
+    setProfileError('');
+
+    const trimmedName = profileName.trim();
+    const cleanUsername = profileUsername.trim().toLowerCase().replace(/^@/, '');
+
+    if (!trimmedName) {
+      setProfileError('Full name is required.');
+      return;
+    }
+    if (!cleanUsername) {
+      setProfileError('Username is required.');
+      return;
+    }
+
+    setIsSavingProfile(true);
+
+    const res = await authStore.updateProfile({
+      name: trimmedName,
+      username: cleanUsername,
+      role: profileRole.trim() || 'Software Engineer',
+      bio: profileBio.trim(),
+      avatarUrl: profileAvatarUrl || null
+    });
+
+    setIsSavingProfile(false);
+
+    if (res.success) {
+      triggerToast('Profile successfully saved to Supabase!');
+    } else {
+      setProfileError(res.error || 'Could not save profile changes.');
+    }
+  };
+
+  const handleSave = async () => {
     const newPrefs = {
       theme,
       fontScale,
@@ -138,8 +242,19 @@ export default function SettingsWorkspace() {
       disappearingTimer,
       toggles
     };
-    authStore.updatePreferences(newPrefs);
-    triggerToast('Settings updated & synced across devices!');
+    await authStore.updatePreferences(newPrefs);
+
+    if (profileName.trim()) {
+      await authStore.updateProfile({
+        name: profileName.trim(),
+        username: profileUsername.trim().toLowerCase().replace(/^@/, ''),
+        role: profileRole.trim(),
+        bio: profileBio.trim(),
+        avatarUrl: profileAvatarUrl || null
+      });
+    }
+
+    triggerToast('All settings and profile saved to Supabase & synced!');
   };
 
   // Helper for rendering left menu item
@@ -245,9 +360,17 @@ export default function SettingsWorkspace() {
         <div className="p-space-md border-b border-surface-container-low bg-surface-container-low/40">
           <div className="flex items-center gap-3">
             <div className="relative flex-shrink-0">
-              <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
-                {currentUser.avatar || 'ME'}
-              </div>
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.name}
+                  className="w-11 h-11 rounded-full object-cover shadow-xs border border-surface-container-high"
+                />
+              ) : (
+                <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
+                  {currentUser.avatar || 'ME'}
+                </div>
+              )}
               <span
                 className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-tertiary-fixed border-2 border-surface-container-lowest"
                 title="Online & Synchronized"
@@ -544,21 +667,175 @@ export default function SettingsWorkspace() {
             </div>
           )}
 
-          {/* VIEW 5: ACCOUNT & SECURITY */}
+          {/* VIEW 5: ACCOUNT & SECURITY (COMPREHENSIVE SUPABASE PROFILE EDITOR) */}
           {activeSection === 'account-security' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Account & Security Details</h2>
-              <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Full Name</label>
-                    <input defaultValue={currentUser.name || ''} className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
+              <div>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Account & Profile Settings</h2>
+                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                  Manage your public profile details, profile picture, and workspace credentials.
+                </p>
+              </div>
+
+              {/* Profile Card */}
+              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+                {/* 1. Profile Picture & Supabase Storage Upload */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-space-md border-b border-surface-container-low">
+                  <div className="flex items-center gap-4">
+                    <div className="relative">
+                      {profileAvatarUrl ? (
+                        <img
+                          src={profileAvatarUrl}
+                          alt={profileName}
+                          className="w-16 h-16 rounded-full object-cover border-2 border-primary shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                          {currentUser.avatar || 'SV'}
+                        </div>
+                      )}
+                      {isUploadingAvatar && (
+                        <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center text-white">
+                          <span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <h4 className="font-headline-sm text-label-md text-on-surface font-semibold">Profile Photo</h4>
+                      <p className="font-body-sm text-[11px] text-on-surface-variant">
+                        Stored in Supabase Storage. Supports JPG, PNG, WebP up to 5MB.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Role Title</label>
-                    <input defaultValue={currentUser.role || ''} className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploadingAvatar}
+                      className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-sm flex items-center gap-1.5 transition-all hover:text-primary disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">upload</span>
+                      <span>{isUploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                    </button>
+                    {profileAvatarUrl && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveAvatar}
+                        disabled={isUploadingAvatar}
+                        className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface-variant font-label-md text-label-sm hover:text-error transition-all"
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {/* 2. Profile Form Fields */}
+                <form onSubmit={handleSaveProfile} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Full Name <span className="text-error">*</span>
+                      </label>
+                      <input
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        placeholder="e.g. Jane Doe"
+                        className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Unique Username <span className="text-error">*</span>
+                      </label>
+                      <div className="flex items-center rounded-xl bg-surface-container-low border border-surface-container-high overflow-hidden focus-within:border-primary">
+                        <span className="px-3 text-on-surface-variant font-code-sm text-xs font-semibold">@</span>
+                        <input
+                          value={profileUsername}
+                          onChange={(e) => setProfileUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                          placeholder="username"
+                          className="w-full py-2.5 pr-2.5 bg-transparent text-on-surface font-body-sm focus:outline-none"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Role Title
+                      </label>
+                      <input
+                        value={profileRole}
+                        onChange={(e) => setProfileRole(e.target.value)}
+                        placeholder="e.g. Senior Backend Engineer"
+                        className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Email Address
+                      </label>
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-body-sm">
+                        <span className="truncate text-on-surface-variant">{currentUser.email || 'user@synapse.ai'}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[10px] font-semibold flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[13px]">verified</span> Verified
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                      Bio / Professional Summary
+                    </label>
+                    <textarea
+                      value={profileBio}
+                      onChange={(e) => setProfileBio(e.target.value)}
+                      placeholder="Share your engineering focus, areas of expertise, or agent collaboration preferences..."
+                      rows={3}
+                      className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary resize-none"
+                    />
+                  </div>
+
+                  {profileError && (
+                    <div className="p-3 rounded-xl bg-error-container/40 border border-error/30 text-error text-xs flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[18px]">error</span>
+                      <span>{profileError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container-low">
+                    <button
+                      type="submit"
+                      disabled={isSavingProfile}
+                      className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold shadow-xs hover:bg-primary/95 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isSavingProfile ? (
+                        <>
+                          <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
+                          <span>Saving to Supabase...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-[16px]">save</span>
+                          <span>Save Profile</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
                   <div>

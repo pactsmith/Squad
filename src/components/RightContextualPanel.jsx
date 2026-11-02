@@ -304,7 +304,9 @@ export default function RightContextualPanel({
                                 confirmLabel: 'Leave Squad',
                                 isDanger: true,
                                 onConfirm: () => {
-                                  store.removeHumanMember(chat.id, member.id || member.dbId);
+                                  if (chat?.id) {
+                                    store.removeHumanMember(chat.id, member?.id || member?.dbId);
+                                  }
                                   setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                                   onClose?.();
                                 }
@@ -336,7 +338,9 @@ export default function RightContextualPanel({
                                 {!isMemberOwner && (
                                   <button
                                     onClick={() => {
-                                      store.setMemberAdmin(chat.id, member.id || member.dbId, !member.isAdmin);
+                                      if (chat?.id) {
+                                        store.setMemberAdmin(chat.id, member?.id || member?.dbId, !member?.isAdmin);
+                                      }
                                       setActiveMemberMenuId(null);
                                     }}
                                     className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-surface-container text-on-surface text-[12px] flex items-center gap-2"
@@ -359,7 +363,9 @@ export default function RightContextualPanel({
                                         confirmLabel: 'Transfer Ownership',
                                         isDanger: false,
                                         onConfirm: () => {
-                                          store.transferOwnership(chat.id, member.id || member.dbId);
+                                          if (chat?.id) {
+                                            store.transferOwnership(chat.id, member?.id || member?.dbId);
+                                          }
                                           setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                                         }
                                       });
@@ -382,7 +388,9 @@ export default function RightContextualPanel({
                                         confirmLabel: 'Remove Member',
                                         isDanger: true,
                                         onConfirm: () => {
-                                          store.removeHumanMember(chat.id, member.id || member.dbId);
+                                          if (chat?.id) {
+                                            store.removeHumanMember(chat.id, member?.id || member?.dbId);
+                                          }
                                           setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                                         }
                                       });
