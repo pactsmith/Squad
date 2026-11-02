@@ -603,6 +603,20 @@ function hydrateChat(chat) {
 
 const STORAGE_KEY = 'synapse_squad_chats_v1';
 
+function getInitialActiveUserId() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem('synapse_auth_session_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.user?.id) return parsed.user.id;
+    }
+  } catch (e) {
+    console.warn('Could not read user id for chatStore:', e);
+  }
+  return null;
+}
+
 function loadInitialChats() {
   if (typeof window === 'undefined') return { ...INITIAL_CHATS };
   try {
@@ -619,7 +633,7 @@ function loadInitialChats() {
   return { ...INITIAL_CHATS };
 }
 
-let activeUserId = 'h-sachin';
+let activeUserId = getInitialActiveUserId();
 let customActiveUser = null;
 let storeChats = loadInitialChats();
 let listeners = new Set();
@@ -640,11 +654,12 @@ function emitChange() {
 export const chatStore = {
   // Return user-scoped squads and direct messages
   getChats(userId = activeUserId) {
+    if (!userId) return {};
     const result = {};
     for (const [id, chat] of Object.entries(storeChats)) {
       if (chat.type === 'direct') {
         // Direct messages are strictly private to participants
-        const isParticipant = (chat.humans || []).some((h) => h.id === userId);
+        const isParticipant = (chat.humans || []).some((h) => h.id === userId || h.dbId === userId);
         if (isParticipant) {
           result[id] = hydrateChat(chat);
         }
@@ -652,7 +667,7 @@ export const chatStore = {
       }
 
       // Group squads: visible only if user is member or creator/owner
-      const isMember = (chat.humans || []).some((h) => h.id === userId) || chat.ownerId === userId;
+      const isMember = (chat.humans || []).some((h) => h.id === userId || h.dbId === userId) || chat.ownerId === userId;
       if (isMember) {
         result[id] = hydrateChat(chat);
       }
@@ -665,7 +680,7 @@ export const chatStore = {
     const result = [];
     for (const [id, chat] of Object.entries(storeChats)) {
       if (chat.type === 'group') {
-        const isMember = (chat.humans || []).some((h) => h.id === userId) || chat.ownerId === userId;
+        const isMember = (chat.humans || []).some((h) => h.id === userId || h.dbId === userId) || chat.ownerId === userId;
         if (!isMember) {
           result.push(hydrateChat(chat));
         }
@@ -674,13 +689,110 @@ export const chatStore = {
     return result;
   },
 
+  // Asynchronously load user squads and messages from Supabase PostgreSQL
+  async loadSquadsFromSupabase(userId = activeUserId) {
+    if (!userId || typeof window === 'undefined') return;
+    try {
+      const { data: memberRows, error: mErr } = await supabase
+        .from('squad_members')
+        .select('squad_id, role, squads(*)')
+        .eq('user_id', userId);
+
+      if (mErr) {
+        console.warn('Could not load squads from Supabase:', mErr);
+        return;
+      }
+
+      if (memberRows && memberRows.length > 0) {
+        for (const row of memberRows) {
+          const s = row.squads;
+          if (!s) continue;
+
+          // Fetch all human members of this squad
+          const { data: allMembers } = await supabase
+            .from('squad_members')
+            .select('user_id, role, profiles(id, full_name, role_title, avatar_initials, is_online)')
+            .eq('squad_id', s.id);
+
+          const humans = (allMembers || []).map((m) => ({
+            id: m.user_id,
+            name: m.profiles?.full_name || 'Member',
+            role: m.profiles?.role_title || (m.role === 'owner' ? 'Squad Owner' : m.role === 'admin' ? 'Squad Admin' : 'Member'),
+            avatar: m.profiles?.avatar_initials || 'ME',
+            isOwner: m.role === 'owner',
+            isAdmin: m.role === 'admin' || m.role === 'owner',
+            isSelf: m.user_id === userId,
+            online: Boolean(m.profiles?.is_online)
+          }));
+
+          // Fetch messages
+          const { data: dbMsgs } = await supabase
+            .from('messages')
+            .select('*')
+            .eq('squad_id', s.id)
+            .order('created_at', { ascending: true });
+
+          const messages = (dbMsgs || []).map((msg) => ({
+            id: msg.id,
+            time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            type: msg.type || 'message',
+            sender: msg.sender_name,
+            role: msg.role_title,
+            text: msg.text,
+            isSelf: msg.sender_id === userId,
+            isAgent: Boolean(msg.is_agent),
+            agentId: msg.agent_id,
+            toolUsed: msg.tool_used
+          }));
+
+          const existingSquad = storeChats[s.id] || {};
+          storeChats[s.id] = {
+            id: s.id,
+            title: s.title,
+            type: s.type || 'group',
+            icon: s.icon || 'hub',
+            isWarning: Boolean(s.is_warning),
+            description: s.description || '',
+            tags: s.tags || [],
+            ownerId: s.owner_id,
+            governance: s.governance || existingSquad.governance || {
+              membersCanInvite: true,
+              adminOnlyMessaging: false,
+              requireAdminApprovalForTasks: true,
+              aiRecordingConsentRequired: true,
+              allowMemberAgentInvoking: true
+            },
+            humans: humans.length > 0 ? humans : (existingSquad.humans || []),
+            router: existingSquad.router || {
+              id: 'workspace-router',
+              name: 'Workspace Router',
+              role: 'Background orchestration',
+              status: 'Active'
+            },
+            permanentAgentIds: s.permanent_agent_ids || existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'],
+            temporaryAgents: existingSquad.temporaryAgents || [],
+            connectedTools: existingSquad.connectedTools || [
+              { id: 't-github', name: 'GitHub MCP Server', desc: 'Issues, PRs, Tree inspection', status: 'Connected', icon: 'code_blocks' },
+              { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Read-only Schema & EXPLAIN', status: 'Connected', icon: 'database' }
+            ],
+            activities: existingSquad.activities || [],
+            messages: messages.length > 0 ? messages : (existingSquad.messages || [])
+          };
+        }
+        emitChange();
+      }
+    } catch (err) {
+      console.warn('loadSquadsFromSupabase exception:', err);
+    }
+  },
+
   // Join a squad as a Member
   joinSquad(chatId, user = null) {
     const currentUser = user || this.getActiveUser();
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct') return;
 
-    const alreadyMember = (chat.humans || []).some((h) => h.id === currentUser.id);
+    const alreadyMember = (chat.humans || []).some((h) => h.id === currentUser.id || h.id === currentUser.dbId);
     if (!alreadyMember) {
       const newMember = {
         id: currentUser.id,
@@ -708,6 +820,20 @@ export const chatStore = {
       });
 
       emitChange();
+
+      // Async sync to Supabase
+      try {
+        const uid = currentUser.dbId || currentUser.id;
+        if (uid) {
+          supabase.from('squad_members').upsert({
+            squad_id: chatId,
+            user_id: uid,
+            role: 'member'
+          }).then(() => {}).catch(console.warn);
+        }
+      } catch (err) {
+        console.warn('joinSquad Supabase error:', err);
+      }
     }
     return storeChats[chatId];
   },
@@ -1226,9 +1352,19 @@ export const chatStore = {
     if (customActiveUser && customActiveUser.id === activeUserId) {
       return customActiveUser;
     }
-    if (activeUserId === 'h-aman') {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('synapse_auth_session_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.user) return parsed.user;
+        }
+      } catch {}
+    }
+    if (activeUserId === 'h-aman' || activeUserId === 'c2222222-2222-2222-2222-222222222222') {
       return {
-        id: 'h-aman',
+        id: activeUserId,
+        dbId: 'c2222222-2222-2222-2222-222222222222',
         name: 'Aman Sharma',
         role: 'Staff Systems Eng',
         avatar: 'AS',
@@ -1236,9 +1372,10 @@ export const chatStore = {
         isOwner: false
       };
     }
-    if (activeUserId === 'h-rahul') {
+    if (activeUserId === 'h-rahul' || activeUserId === 'c3333333-3333-3333-3333-333333333333') {
       return {
-        id: 'h-rahul',
+        id: activeUserId,
+        dbId: 'c3333333-3333-3333-3333-333333333333',
         name: 'Rahul Sharma',
         role: 'Staff AI Researcher',
         avatar: 'RS',
@@ -1246,34 +1383,31 @@ export const chatStore = {
         isOwner: false
       };
     }
-    if (activeUserId === 'h-priya') {
+    if (activeUserId === 'h-sachin' || activeUserId === 'c1111111-1111-1111-1111-111111111111') {
       return {
-        id: 'h-priya',
-        name: 'Priya Shah',
-        role: 'Staff Product Manager',
-        avatar: 'PS',
-        isAdmin: false,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'h-neha') {
-      return {
-        id: 'h-neha',
-        name: 'Neha Kapoor',
-        role: 'Staff Systems Architect',
-        avatar: 'NK',
-        isAdmin: false,
-        isOwner: false
+        id: activeUserId,
+        dbId: 'c1111111-1111-1111-1111-111111111111',
+        name: 'Sachin Varma',
+        role: 'Staff Eng · Systems',
+        avatar: 'SV',
+        isAdmin: true,
+        isOwner: true
       };
     }
     return {
-      id: 'h-sachin',
-      name: 'Sachin Varma',
-      role: 'Staff Eng · Systems',
-      avatar: 'SV',
-      isAdmin: true,
-      isOwner: true
+      id: activeUserId || 'user',
+      name: 'Team Member',
+      role: 'Software Engineer',
+      avatar: 'TM',
+      isAdmin: false,
+      isOwner: false
     };
+  },
+
+  resetUser() {
+    activeUserId = null;
+    customActiveUser = null;
+    emitChange();
   },
 
   // Create a brand new Squad
@@ -1397,10 +1531,10 @@ export const chatStore = {
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct' || !chat.humans) return null;
     if (chat.ownerId === userId) return 'owner';
-    const member = chat.humans.find((h) => h.id === userId);
+    const member = chat.humans.find((h) => h.id === userId || h.dbId === userId);
     if (member?.isOwner || chat.createdBy === member?.name) return 'owner';
     if (member?.isAdmin) return 'admin';
-    return 'member';
+    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : 'member';
   },
 
   // Update squad governance configuration (Squad groups only)

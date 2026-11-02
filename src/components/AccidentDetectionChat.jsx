@@ -12,9 +12,15 @@ import { authStore } from '../data/authStore';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
-  const chatsMap = store.getChats();
+  const currentUser = authStore.getCurrentUser() || store.getActiveUser() || {
+    id: 'user',
+    name: 'Team Member',
+    role: 'Software Engineer',
+    avatar: 'TM'
+  };
+  const chatsMap = store.getChats(currentUser.id);
 
-  const [selectedChat, setSelectedChat] = useState('accident-detection');
+  const [selectedChat, setSelectedChat] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
@@ -162,17 +168,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     }
     prevMessagesLength.current = messages.length;
   }, [messages, isAtBottom]);
-
-  // Current logged in user in this workspace
-  const currentUser = store.getActiveUser() || (currentChat?.humans || []).find((h) => h.isSelf) || {
-    id: 'h-sachin',
-    name: 'Sachin Varma',
-    role: 'Staff Eng · Systems',
-    isSelf: true,
-    isAdmin: true,
-    online: true,
-    avatar: 'SV'
-  };
 
   const isGroup = currentChat?.type === 'group';
   const activeUserRole = isGroup && store.getUserRole && currentChat ? store.getUserRole(currentChat.id, currentUser.id) : null;
@@ -557,7 +552,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const filteredChats = chatsList
     .filter((c) => {
       if (c.isArchived && activeTab !== 'archived') return false;
-      if (activeTab === 'unread') return c.isUnread || c.isWarning || c.id === 'accident-detection';
+      if (activeTab === 'unread') return c.isUnread || c.isWarning;
       if (activeTab === 'favourites') return c.isFavourite;
       if (activeTab === 'groups') return c.type === 'group';
       if (activeTab === 'direct') return c.type === 'direct';
@@ -848,49 +843,27 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* Live Role & Persona Switcher (Squad groups only) */}
+            {/* Real Squad Role Badge for Active User */}
             {currentChat.type === 'group' && (
-              <div className="hidden lg:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
-                <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
-                  Role:
-                </span>
-                {[
-                  { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
-                  { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
-                  { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
-                ].map((p) => {
-                  const isActive = currentUser.id === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      onClick={() => {
-                        store.setActiveUserId(p.id);
-                        authStore.switchPersona(p.id);
-                      }}
-                      className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
-                        isActive
-                          ? 'bg-primary text-on-primary shadow-xs'
-                          : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                      }`}
-                      title={`Switch persona to ${p.label} (${p.badge})`}
-                    >
-                      <span>{p.badge}</span>
-                    </button>
-                  );
-                })}
+              <div className="hidden sm:flex items-center mr-1">
+                {isOwner ? (
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200/80 shadow-2xs flex items-center gap-1 select-none">
+                    <span className="material-symbols-outlined text-[14px] text-amber-700">crown</span>
+                    <span>Squad Owner</span>
+                  </span>
+                ) : isAdmin ? (
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200/80 shadow-2xs flex items-center gap-1 select-none">
+                    <span className="material-symbols-outlined text-[14px] text-indigo-700">shield_person</span>
+                    <span>Squad Admin</span>
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container text-on-surface-variant border border-surface-container-high shadow-2xs flex items-center gap-1 select-none">
+                    <span className="material-symbols-outlined text-[14px]">person</span>
+                    <span>Member</span>
+                  </span>
+                )}
               </div>
             )}
-
-            {/* Direct Logout / Login Screen Shortcut */}
-            <button
-              type="button"
-              onClick={() => authStore.logout()}
-              className="h-8 px-2.5 rounded-full font-label-sm text-[11px] font-semibold flex items-center gap-1 transition-all text-on-surface-variant hover:text-red-700 hover:bg-red-50/80 mr-1 border border-surface-container-high/80"
-              title="Sign Out to Login Screen"
-            >
-              <span className="material-symbols-outlined text-[15px]">logout</span>
-              <span className="hidden sm:inline">Sign Out</span>
-            </button>
 
             {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
             {currentChat.type === 'group' && isAdminOrOwner && (

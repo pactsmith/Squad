@@ -28,11 +28,11 @@ function WorkspaceLoadingFallback() {
 }
 
 export default function App() {
-  const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations' | 'auth'
+  const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
 
-  if (!isAuthenticated || activeView === 'auth') {
+  if (!isAuthenticated) {
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
   }
 
@@ -98,7 +98,7 @@ export default function App() {
                     onClick={() => setActiveView('chat')}
                     className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md shadow-sm transition-all"
                   >
-                    Back to Accident Detection Chat
+                    Back to Chats
                   </button>
                 </div>
               </div>

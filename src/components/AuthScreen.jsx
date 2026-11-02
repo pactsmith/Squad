@@ -17,7 +17,7 @@ export default function AuthScreen({ onAuthenticated }) {
     setErrorMsg('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -31,12 +31,14 @@ export default function AuthScreen({ onAuthenticated }) {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
+    try {
       if (mode === 'signin') {
-        const res = authStore.login(email, password);
+        const res = await authStore.login(email, password);
         setIsLoading(false);
         if (res.success) {
           onAuthenticated?.(res.user);
+        } else {
+          setErrorMsg(res.error || 'Invalid credentials or user not found.');
         }
       } else {
         if (!name.trim()) {
@@ -44,13 +46,18 @@ export default function AuthScreen({ onAuthenticated }) {
           setErrorMsg('Please enter your full name.');
           return;
         }
-        const res = authStore.register({ email, password, name, roleTitle });
+        const res = await authStore.register({ email, password, name, roleTitle });
         setIsLoading(false);
         if (res.success) {
           onAuthenticated?.(res.user);
+        } else {
+          setErrorMsg(res.error || 'Registration failed.');
         }
       }
-    }, 300);
+    } catch (err) {
+      setIsLoading(false);
+      setErrorMsg('An unexpected error occurred. Please try again.');
+    }
   };
 
   const handleSelectPersona = (persona) => {

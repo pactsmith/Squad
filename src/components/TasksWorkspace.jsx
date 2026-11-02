@@ -3,10 +3,10 @@ import { useChatStore } from '../data/chatStore';
 
 export default function TasksWorkspace() {
   const store = useChatStore();
-  const chatsMap = store.getChats();
-  const currentChat = chatsMap['accident-detection'] || Object.values(chatsMap)[0];
   const activeUser = store.getActiveUser();
-  const userRole = store.getUserRole(currentChat?.id || 'accident-detection', activeUser.id);
+  const chatsMap = store.getChats(activeUser?.id);
+  const currentChat = Object.values(chatsMap)[0] || null;
+  const userRole = currentChat ? store.getUserRole(currentChat.id, activeUser?.id) : 'owner';
   const isOwner = userRole === 'owner';
   const isAdmin = userRole === 'admin';
   const isAdminOrOwner = isOwner || isAdmin;
@@ -178,32 +178,24 @@ export default function TasksWorkspace() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Quick Persona Switcher for Live RBAC Simulation */}
-          <div className="hidden md:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
-            <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
-              Role:
-            </span>
-            {[
-              { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
-              { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
-              { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
-            ].map((p) => {
-              const isActive = activeUser.id === p.id;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => store.setActiveUserId(p.id)}
-                  className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
-                    isActive
-                      ? 'bg-primary text-on-primary shadow-xs'
-                      : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                  }`}
-                  title={`Switch persona to ${p.label} (${p.badge})`}
-                >
-                  <span>{p.badge}</span>
-                </button>
-              );
-            })}
+          {/* Active User RBAC Badge */}
+          <div className="flex items-center mr-1">
+            {isOwner ? (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200/80 shadow-2xs flex items-center gap-1 select-none">
+                <span className="material-symbols-outlined text-[14px] text-amber-700">crown</span>
+                <span>Squad Owner</span>
+              </span>
+            ) : isAdmin ? (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200/80 shadow-2xs flex items-center gap-1 select-none">
+                <span className="material-symbols-outlined text-[14px] text-indigo-700">shield_person</span>
+                <span>Squad Admin</span>
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-container text-on-surface-variant border border-surface-container-high shadow-2xs flex items-center gap-1 select-none">
+                <span className="material-symbols-outlined text-[14px]">person</span>
+                <span>Member</span>
+              </span>
+            )}
           </div>
 
           {showToast && (

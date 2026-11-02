@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
+import { authStore } from '../data/authStore';
 
 export default function SettingsWorkspace() {
+  const currentUser = authStore.getCurrentUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM' };
   // Navigation & Search State
   const [activeSection, setActiveSection] = useState('ai-agents');
   const [searchQuery, setSearchQuery] = useState('');
@@ -198,7 +200,7 @@ export default function SettingsWorkspace() {
           <div className="flex items-center gap-3">
             <div className="relative flex-shrink-0">
               <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
-                SV
+                {currentUser.avatar || 'ME'}
               </div>
               <span
                 className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-tertiary-fixed border-2 border-surface-container-lowest"
@@ -208,14 +210,14 @@ export default function SettingsWorkspace() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-label-md text-on-surface truncate font-semibold">
-                  Sachin Varma
+                  {currentUser.name}
                 </h3>
                 <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
-                  Staff Eng
+                  {currentUser.role?.split(' ')?.[0] || 'Member'}
                 </span>
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant truncate">
-                Staff Systems Engineer · AI Squads
+                {currentUser.role || 'Software Engineer'}
               </p>
               <button 
                 onClick={() => setActiveSection('account-security')}
@@ -524,11 +526,11 @@ export default function SettingsWorkspace() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
                   <div>
                     <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Full Name</label>
-                    <input defaultValue="Sachin Varma" className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
+                    <input defaultValue={currentUser.name || ''} className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
                   </div>
                   <div>
                     <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Role Title</label>
-                    <input defaultValue="Staff Systems Engineer" className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
+                    <input defaultValue={currentUser.role || ''} className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
                   </div>
                 </div>
 

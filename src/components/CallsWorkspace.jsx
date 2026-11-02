@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useChatStore } from '../data/chatStore';
+import { authStore } from '../data/authStore';
 
 export default function CallsWorkspace() {
   const store = useChatStore();
+  const currentUser = authStore.getCurrentUser() || store.getActiveUser() || { name: 'Engineer', role: 'Staff Systems Engineer', avatar: 'SV' };
   const globalCalls = store.getAllCalls();
   const [leftTab, setLeftTab] = useState('calls'); // 'calls' | 'contacts'
   const [callFilter, setCallFilter] = useState('all');
@@ -345,7 +347,7 @@ export default function CallsWorkspace() {
                       </span>
                     </div>
                     <p className="text-body-sm font-body-sm text-on-surface-variant">
-                      Host: Sachin Varma · Audio/Video Encryption Verified
+                      Host: {currentUser.name} · Audio/Video Encryption Verified
                     </p>
                   </div>
                 </div>
@@ -371,11 +373,11 @@ export default function CallsWorkspace() {
                   <div className="relative bg-primary-container rounded-xl overflow-hidden flex flex-col items-center justify-center p-space-md shadow-inner group">
                     <div className="relative flex flex-col items-center gap-space-sm">
                       <div className="relative w-28 h-28 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center text-display-lg font-display-lg shadow-lg font-bold">
-                        <span>SV</span>
+                        <span>{currentUser.avatar || 'SV'}</span>
                       </div>
                       <div className="flex flex-col items-center">
-                        <span className="text-headline-sm font-headline-sm text-on-primary font-semibold">Sachin Varma</span>
-                        <span className="text-body-sm font-body-sm text-on-primary-container">Staff Systems Engineer (Host)</span>
+                        <span className="text-headline-sm font-headline-sm text-on-primary font-semibold">{currentUser.name}</span>
+                        <span className="text-body-sm font-body-sm text-on-primary-container">{currentUser.role} (Host)</span>
                       </div>
                     </div>
 
@@ -543,7 +545,7 @@ export default function CallsWorkspace() {
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <span className="px-2.5 py-1 rounded bg-surface-container text-on-surface text-label-sm font-label-sm flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-tertiary-fixed" />
-                  <span>Sachin Varma (Host)</span>
+                  <span>{currentUser.name} (Host)</span>
                 </span>
                 <span className="px-2.5 py-1 rounded bg-secondary-fixed text-on-secondary-fixed text-label-sm font-label-sm flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[13px]">smart_toy</span>

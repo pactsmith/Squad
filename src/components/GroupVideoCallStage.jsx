@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { authStore } from '../data/authStore';
 
 export default function GroupVideoCallStage({
   chat,
@@ -26,11 +27,12 @@ export default function GroupVideoCallStage({
     }
 
     // 2. Otherwise derive dynamically from chat and invitedParticipantIds
-    const currentUser = (chat?.humans || []).find((h) => h.isSelf) || {
-      id: 'h-sachin',
-      name: 'Sachin Varma',
-      role: 'Staff Eng · Systems (You)',
-      avatar: 'SV',
+    const authUser = authStore.getCurrentUser();
+    const currentUser = (chat?.humans || []).find((h) => h.isSelf) || authUser || {
+      id: 'user',
+      name: 'Team Member',
+      role: 'Engineer (You)',
+      avatar: 'TM',
       isSelf: true,
       hasCamera: true,
       isMuted: false,

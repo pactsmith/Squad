@@ -5,7 +5,7 @@ import { useAuthStore, authStore, DEFAULT_PERSONAS } from '../data/authStore';
 export default function NavigationRail({ activeView, setActiveView }) {
   const store = useChatStore();
   const auth = useAuthStore();
-  const activeUser = auth.getCurrentUser() || store.getActiveUser() || { name: 'Sachin Varma', role: 'Staff Eng · Systems', avatar: 'SV' };
+  const activeUser = auth.getCurrentUser() || store.getActiveUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM', email: '' };
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const menuRef = useRef(null);
@@ -91,18 +91,6 @@ export default function NavigationRail({ activeView, setActiveView }) {
       {/* Bottom Settings & User Profile with Glassmorphism */}
       <div className="relative flex flex-col items-center gap-space-sm w-full" ref={menuRef}>
         <button
-          onClick={() => setActiveView('auth')}
-          title="Login & Persona Screen"
-          className={`relative w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-            activeView === 'auth'
-              ? 'glass-icon-btn-active text-primary'
-              : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-          }`}
-        >
-          <span className="material-symbols-outlined text-[20px] drop-shadow-xs">lock_open</span>
-        </button>
-
-        <button
           onClick={() => setActiveView('settings')}
           title="System Settings"
           className={`relative w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
@@ -114,12 +102,12 @@ export default function NavigationRail({ activeView, setActiveView }) {
           <span className="material-symbols-outlined text-[22px] drop-shadow-xs">settings</span>
         </button>
 
-        {/* Active Persona Profile Avatar with Glass Ring */}
+        {/* Active Profile Avatar with Glass Ring */}
         <button
           type="button"
           onClick={() => setShowUserMenu(!showUserMenu)}
           className="relative flex items-center justify-center cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full"
-          title={`${activeUser.name} (${activeUser.role}) - Click for Profile & Quick Role Switch`}
+          title={`${activeUser.name} (${activeUser.role}) - Workspace Account Details`}
         >
           <div className="w-10 h-10 rounded-full glass-icon-avatar p-0.5 flex items-center justify-center">
             <div className="w-full h-full rounded-full bg-primary flex items-center justify-center shadow-md text-on-primary font-headline-sm text-xs font-semibold">
@@ -137,47 +125,33 @@ export default function NavigationRail({ activeView, setActiveView }) {
           <div className="absolute left-[72px] bottom-1 w-64 bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container-high p-3 z-50 text-left space-y-3 animate-in fade-in slide-in-from-left-2 duration-150">
             {/* User Details */}
             <div className="flex items-center gap-2.5 border-b border-surface-container pb-2.5">
-              <div className="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-xs">
+              <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
                 {activeUser.avatar || 'SV'}
               </div>
-              <div className="overflow-hidden">
+              <div className="overflow-hidden min-w-0">
                 <p className="text-xs font-semibold text-on-surface truncate">
                   {activeUser.name}
                 </p>
                 <p className="text-[10px] text-on-surface-variant truncate">
                   {activeUser.role}
                 </p>
+                {activeUser.email && (
+                  <p className="text-[10px] text-on-surface-variant/80 truncate font-code-sm">
+                    {activeUser.email}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Quick Switch RBAC Personas */}
-            <div className="space-y-1">
-              <p className="text-[10px] font-semibold text-on-surface-variant/80 uppercase tracking-wider px-1">
-                Fast Role Switch
-              </p>
-              {DEFAULT_PERSONAS.slice(0, 3).map((p) => {
-                const isSelected = activeUser.id === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      authStore.switchPersona(p.id);
-                      setShowUserMenu(false);
-                    }}
-                    className={`w-full px-2 py-1.5 rounded-lg text-left text-xs flex items-center justify-between transition-colors ${
-                      isSelected
-                        ? 'bg-primary/10 text-primary font-semibold'
-                        : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-                    }`}
-                  >
-                    <span>{p.name}</span>
-                    <span className="text-[10px] font-medium text-on-surface-variant">
-                      {p.defaultSquadRole === 'owner' ? '👑 Owner' : p.defaultSquadRole === 'admin' ? '🛡️ Admin' : '👤 Member'}
-                    </span>
-                  </button>
-                );
-              })}
+            {/* Connection Status Badge */}
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-container-low text-[11px] text-on-surface-variant font-medium">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Online & Synchronized</span>
+              </span>
+              <span className="text-[10px] font-code-sm px-1.5 py-0.5 rounded bg-surface-container font-semibold">
+                v2.4
+              </span>
             </div>
 
             {/* Actions */}
