@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useChatStore } from '../data/chatStore';
 
-export const MCP_PLATFORMS = [
+const MCP_PLATFORMS = [
   {
     id: 'mcp-github',
     name: 'GitHub MCP Server',
