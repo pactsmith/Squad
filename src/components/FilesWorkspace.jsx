@@ -40,12 +40,13 @@ export default function FilesWorkspace() {
       // Purge legacy mock storage key if present
       localStorage.removeItem(`synapse_connected_repos_${currentUser?.id || 'default'}`);
       localStorage.removeItem('synapse_connected_repos_default');
+      localStorage.removeItem(storageKey);
       const raw = localStorage.getItem(storageKey);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       // Filter out any stale legacy mock repositories
       return (parsed || []).filter(
-        (r) => r && r.id && !r.name?.includes('Squad (Frontend · React & Vite)')
+        (r) => r && r.id && !r.id.startsWith('mock-') && !r.name?.toLowerCase().includes('squad') && !r.name?.toLowerCase().includes('demo') && !r.name?.toLowerCase().includes('frontend')
       );
     } catch {
       return [];

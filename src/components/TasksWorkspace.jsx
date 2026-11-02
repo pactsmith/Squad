@@ -28,12 +28,29 @@ export default function TasksWorkspace() {
     setTimeout(() => setShowToast(false), 3000);
   };
 
-  // Persistent tasks store (Default empty for production accounts)
+  // Persistent tasks store (ZERO dummy data)
   const [tasks, setTasks] = useState(() => {
     if (typeof window === 'undefined') return [];
     try {
+      localStorage.removeItem('synapse_tasks');
+      localStorage.removeItem('synapse_tasks_default');
+      localStorage.removeItem('synapse_tasks_v2');
       const saved = localStorage.getItem('synapse_tasks_v2');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const cleaned = (parsed || []).filter(
+          (t) => t && t.id &&
+            !['task-100', 'task-101', 'task-102', 'task-103', 'task-104', 'task-105'].includes(t.id) &&
+            !t.title?.toLowerCase().includes('suchin') &&
+            !t.title?.toLowerCase().includes('webrtc') &&
+            !t.title?.toLowerCase().includes('timescaledb') &&
+            !t.title?.toLowerCase().includes('regression') &&
+            !t.title?.toLowerCase().includes('zero-retention') &&
+            !t.title?.toLowerCase().includes('auto-prune')
+        );
+        localStorage.setItem('synapse_tasks_v2', JSON.stringify(cleaned));
+        return cleaned;
+      }
     } catch (e) {
       console.warn('Could not read tasks from localStorage:', e);
     }
@@ -209,7 +226,134 @@ export default function TasksWorkspace() {
         </div>
       </div>
 
-      {/* 3. KANBAN BOARD LANES */}
+      {/* 3. ZERO TASKS CLEAN OPTIONS SCREEN VS KANBAN BOARD LANES */}
+      {tasks.length === 0 ? (
+        <div className="flex-1 h-full overflow-y-auto flex flex-col items-center justify-center p-6 text-center select-none bg-surface">
+          <div className="max-w-2xl w-full bg-surface-container-lowest/90 backdrop-blur-xl p-8 rounded-3xl border border-surface-container-high shadow-xl space-y-6">
+            <div className="w-16 h-16 rounded-3xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
+              <span className="material-symbols-outlined text-[36px]">task_alt</span>
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-bold text-on-surface font-headline-md tracking-tight">
+                Tasks & Approvals
+              </h2>
+              <p className="text-xs text-on-surface-variant mt-2 max-w-md mx-auto leading-relaxed">
+                No tasks or agent proposals are currently pending. Select an option below to dispatch engineering tasks to the agent fleet, review pull requests, or schedule migrations.
+              </p>
+            </div>
+
+            {/* THE OPTIONS GRID */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left pt-2">
+              {/* Option 1: Create New Task */}
+              <div
+                onClick={() => setShowNewTaskModal(true)}
+                className="p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high hover:border-primary/40 cursor-pointer transition-all space-y-2 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl glass-icon-badge text-indigo-600 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[20px]">add_task</span>
+                  </div>
+                  <span className="text-primary font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                    Create →
+                  </span>
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold text-on-surface">Create New Task</h4>
+                  <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
+                    Assign an engineering requirement to autonomous specialist agents.
+                  </p>
+                </div>
+              </div>
+
+              {/* Option 2: Dispatch from Chat */}
+              <div
+                onClick={() => {
+                  triggerToast('Chat messages can propose tasks automatically via AI agents.');
+                }}
+                className="p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high hover:border-primary/40 cursor-pointer transition-all space-y-2 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl glass-icon-badge text-emerald-600 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[20px]">smart_toy</span>
+                  </div>
+                  <span className="text-primary font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                    Active
+                  </span>
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold text-on-surface">Autonomous AI Dispatch</h4>
+                  <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
+                    Agents in your squad chat stream propose pull requests and tasks here for human sign-off.
+                  </p>
+                </div>
+              </div>
+
+              {/* Option 3: Code PR Review */}
+              <div
+                onClick={() => {
+                  setNewTaskCategory('code');
+                  setNewTaskAgent('Tech Lead Agent');
+                  setShowNewTaskModal(true);
+                }}
+                className="p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high hover:border-primary/40 cursor-pointer transition-all space-y-2 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl glass-icon-badge text-amber-600 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[20px]">merge</span>
+                  </div>
+                  <span className="text-primary font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                    Review →
+                  </span>
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold text-on-surface">Code Pull Request Review</h4>
+                  <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
+                    Submit a code patch or refactor for multi-agent peer review and regression verification.
+                  </p>
+                </div>
+              </div>
+
+              {/* Option 4: Database & Schema Migration */}
+              <div
+                onClick={() => {
+                  setNewTaskCategory('database');
+                  setNewTaskAgent('Data Architect Agent');
+                  setShowNewTaskModal(true);
+                }}
+                className="p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high hover:border-primary/40 cursor-pointer transition-all space-y-2 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl glass-icon-badge text-purple-600 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[20px]">schema</span>
+                  </div>
+                  <span className="text-primary font-semibold text-xs opacity-0 group-hover:opacity-100 transition-opacity">
+                    Plan →
+                  </span>
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold text-on-surface">Database & Schema Migration</h4>
+                  <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
+                    Schedule TimescaleDB partitioning or Supabase schema migrations with safety check.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Centered CTA */}
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setShowNewTaskModal(true)}
+                className="px-6 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[18px]">add</span>
+                <span>Create First Task</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 overflow-x-auto overflow-y-hidden p-space-md bg-surface">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md h-full min-w-[1000px]">
           {columns.map((col) => {
@@ -326,6 +470,8 @@ export default function TasksWorkspace() {
           })}
         </div>
       </div>
+
+      )}
 
       {/* 4. TASK DETAIL MODAL */}
       {selectedTask && (
