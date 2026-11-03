@@ -424,7 +424,7 @@ export const authStore = {
   logout() {
     const prevUserId = authState.user?.id;
     if (prevUserId) {
-      apiService.profiles.setOnlineStatus(prevUserId, false).catch(() => {});
+      apiService.auth?.setOnlineStatus?.(prevUserId, false)?.catch?.(() => {});
     }
     authState = {
       user: null,

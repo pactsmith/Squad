@@ -213,6 +213,11 @@ export const apiService = {
     }
   },
 
+  // Alias for semantic compatibility across codebase
+  get profiles() {
+    return this.auth;
+  },
+
   // ==========================================
   // 2. SQUADS & SQUAD MEMBERSHIPS (RBAC)
   // ==========================================

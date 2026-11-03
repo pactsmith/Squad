@@ -51,12 +51,12 @@ class SyncManager {
       this.startRealtimeSubscription();
       this.flushQueue();
       // Set user online status in Supabase profiles
-      apiService.profiles.setOnlineStatus(userId, true).catch(console.warn);
+      apiService.auth?.setOnlineStatus?.(userId, true)?.catch?.(console.warn);
       
       // Periodic heartbeat keeps last_seen_at fresh while active
       this.heartbeatTimer = setInterval(() => {
         if (this.userId && this.isOnline && typeof document !== 'undefined' && !document.hidden) {
-          apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+          apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
         }
       }, 60000);
     }
@@ -64,7 +64,7 @@ class SyncManager {
     if (typeof window !== 'undefined') {
       this.beforeUnloadHandler = () => {
         if (this.userId) {
-          apiService.profiles.setOfflineBeacon(this.userId);
+          apiService.auth?.setOfflineBeacon?.(this.userId);
         }
       };
       window.addEventListener('beforeunload', this.beforeUnloadHandler);
@@ -73,9 +73,9 @@ class SyncManager {
       this.visibilityHandler = () => {
         if (!this.userId) return;
         if (document.visibilityState === 'visible') {
-          apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+          apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
         } else {
-          apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+          apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
         }
       };
       document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -103,7 +103,7 @@ class SyncManager {
 
     if (this.userId) {
       const closingUserId = this.userId;
-      apiService.profiles.setOnlineStatus(closingUserId, false).catch(() => {});
+      apiService.auth?.setOnlineStatus?.(closingUserId, false)?.catch?.(() => {});
     }
 
     if (this.unsubscribeChannel) {
@@ -126,7 +126,7 @@ class SyncManager {
       this.status = 'syncing';
       this.emitChange();
       if (this.userId) {
-        apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+        apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
       }
       // 1. Re-establish Realtime WebSocket channel
       this.startRealtimeSubscription();
@@ -147,7 +147,7 @@ class SyncManager {
     } else {
       this.status = 'offline';
       if (this.userId) {
-        apiService.profiles.setOnlineStatus(this.userId, false).catch(() => {});
+        apiService.auth?.setOnlineStatus?.(this.userId, false)?.catch?.(() => {});
       }
       this.emitChange();
     }

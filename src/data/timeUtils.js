@@ -64,3 +64,4 @@ export function formatLastSeen(timestamp) {
     return 'Offline';
   }
 }
+
