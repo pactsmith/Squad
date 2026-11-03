@@ -17,6 +17,7 @@ import DeleteMessageModal from './DeleteMessageModal';
 import { authStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
+import { formatLastSeen } from '../data/timeUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
@@ -32,6 +33,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
+  const [, setPresenceTicker] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setPresenceTicker((t) => t + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   // WhatsApp-style Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
@@ -1287,7 +1293,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant truncate">
                 <span>
                   {currentChat?.type === 'direct'
-                    ? (currentChat?.online ? 'Online' : 'Offline')
+                    ? (currentChat?.online ? (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium text-xs">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>Online</span>
+                        </span>
+                      ) : (
+                        <span className="text-on-surface-variant text-xs flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
+                          <span>{formatLastSeen(currentChat?.lastSeenAt)}</span>
+                        </span>
+                      ))
                     : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
                 </span>
                 {(currentChat?.agents || []).length > 0 && (

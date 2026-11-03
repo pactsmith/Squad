@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiService } from '../data/apiService';
 import { chatStore } from '../data/chatStore';
+import { formatLastSeen } from '../data/timeUtils';
 
 export default function StartDirectChatModal({ currentUser, onClose, onSelectChat }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -176,7 +177,11 @@ export default function StartDirectChatModal({ currentUser, onClose, onSelectCha
                       </div>
                       <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
                         {u.role_title || 'Software Engineer'}
-                        {u.email && ` · ${u.email}`}
+                        {u.is_online ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium"> · Online</span>
+                        ) : u.last_seen_at ? (
+                          <span> · {formatLastSeen(u.last_seen_at)}</span>
+                        ) : null}
                       </p>
                     </div>
                   </div>

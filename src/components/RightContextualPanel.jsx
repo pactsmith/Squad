@@ -4,6 +4,7 @@ import { useChatStore } from '../data/chatStore';
 import SquadGovernanceModal from './SquadGovernanceModal';
 import ConnectMcpPlatformModal from './ConnectMcpPlatformModal';
 import ConfirmModal from './ConfirmModal';
+import { formatLastSeen } from '../data/timeUtils';
 
 export default function RightContextualPanel({
   chat,
@@ -160,7 +161,7 @@ export default function RightContextualPanel({
               <p className="font-code-sm text-[11px] text-on-surface-variant mt-0.5">
                 {chat.type === 'group'
                   ? `Created by ${chat.createdBy} · ${chat.createdAt}`
-                  : (chat.online ? 'Direct Conversation · Active Now' : 'Direct Conversation · Offline')}
+                  : (chat.online ? 'Direct Conversation · Active Now' : `Direct Conversation · ${formatLastSeen(chat.lastSeenAt)}`)}
               </p>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-2 max-w-xs">
                 {chat.description}
@@ -272,7 +273,13 @@ export default function RightContextualPanel({
                             )}
                           </div>
                           <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                            {member.role}
+                            {chat.type === 'direct'
+                              ? (member.online ? (
+                                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">Active now</span>
+                                ) : (
+                                  formatLastSeen(member.lastSeenAt)
+                                ))
+                              : member.role}
                           </p>
                         </div>
                       </div>

@@ -1,6 +1,6 @@
 // Centralized API Service Layer for Synapse / Squad
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
-import { supabase } from './supabaseClient';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseClient';
 
 export const apiService = {
   // ==========================================
@@ -33,7 +33,7 @@ export const apiService = {
       try {
         let req = supabase
           .from('profiles')
-          .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online')
+          .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at')
           .order('full_name', { ascending: true })
           .limit(25);
 
@@ -163,6 +163,53 @@ export const apiService = {
       } catch (err) {
         return { data: null, error: err.message };
       }
+    },
+
+    async setOnlineStatus(userId, isOnline) {
+      if (!userId) return { data: null, error: 'User ID required' };
+      try {
+        const payload = {
+          is_online: Boolean(isOnline),
+          last_seen_at: new Date().toISOString()
+        };
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(payload)
+          .eq('id', userId)
+          .select('id, is_online, last_seen_at')
+          .maybeSingle();
+        return { data, error };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
+    },
+
+    setOfflineBeacon(userId) {
+      if (!userId) return;
+      try {
+        const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`;
+        const headers = {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        };
+        const body = JSON.stringify({
+          is_online: false,
+          last_seen_at: new Date().toISOString()
+        });
+
+        if (typeof fetch === 'function') {
+          fetch(url, {
+            method: 'PATCH',
+            headers,
+            body,
+            keepalive: true
+          }).catch(() => {});
+        }
+      } catch (e) {
+        console.warn('Could not send offline beacon:', e);
+      }
     }
   },
 
@@ -190,7 +237,7 @@ export const apiService = {
           // Fetch all human members for this squad
           const { data: members } = await supabase
             .from('squad_members')
-            .select('user_id, role, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online)')
+            .select('user_id, role, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at)')
             .eq('squad_id', s.id);
 
           const humans = (members || []).map((m) => ({
@@ -205,7 +252,8 @@ export const apiService = {
             isOwner: m.role === 'owner',
             isAdmin: m.role === 'admin' || m.role === 'owner',
             isSelf: m.user_id === userId,
-            online: Boolean(m.profiles?.is_online)
+            online: Boolean(m.profiles?.is_online),
+            lastSeenAt: m.profiles?.last_seen_at || null
           }));
 
           squads.push({
@@ -257,7 +305,7 @@ export const apiService = {
         // Fetch members
         const { data: members } = await supabase
           .from('squad_members')
-          .select('user_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, profiles(id, full_name, username, role_title, avatar_initials, is_online)')
+          .select('user_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at)')
           .eq('squad_id', squadId);
 
         const currentMember = (members || []).find((m) => m.user_id === currentUserId);
@@ -269,10 +317,13 @@ export const apiService = {
           username: m.profiles?.username || '',
           role: m.profiles?.role_title || (m.role === 'owner' ? 'Squad Owner' : m.role === 'admin' ? 'Squad Admin' : 'Member'),
           avatar: m.profiles?.avatar_initials || 'ME',
+          avatarUrl: m.profiles?.avatar_url || null,
+          bio: m.profiles?.bio || '',
           isOwner: m.role === 'owner',
           isAdmin: m.role === 'admin' || m.role === 'owner',
           isSelf: m.user_id === currentUserId,
-          online: Boolean(m.profiles?.is_online)
+          online: Boolean(m.profiles?.is_online),
+          lastSeenAt: m.profiles?.last_seen_at || null
         }));
 
         return {
@@ -493,7 +544,8 @@ export const apiService = {
         isOwner: role === 'owner',
         isAdmin: role === 'admin' || role === 'owner',
         isSelf: false,
-        online: Boolean(profile.is_online)
+        online: Boolean(profile.is_online),
+        lastSeenAt: profile.last_seen_at || null
       };
 
       return { data: member, error: null };
@@ -985,6 +1037,7 @@ export const apiService = {
       onSquadChange,
       onGlobalMessage,
       onProfileChange,
+      onMemberProfileChange,
       onStatusChange
     }) {
       if (!userId) return () => {};
@@ -1029,17 +1082,19 @@ export const apiService = {
             onGlobalMessage?.(payload);
           }
         )
-        // 4. Listen for user profile & preferences updates across devices
+        // 4. Listen for user profile & presence updates across devices and other members
         .on(
           'postgres_changes',
           {
             event: 'UPDATE',
             schema: 'public',
-            table: 'profiles',
-            filter: `id=eq.${userId}`
+            table: 'profiles'
           },
           (payload) => {
-            onProfileChange?.(payload);
+            if (payload?.new?.id === userId) {
+              onProfileChange?.(payload);
+            }
+            onMemberProfileChange?.(payload);
           }
         )
         .subscribe((status) => {

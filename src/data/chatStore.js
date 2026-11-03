@@ -40,6 +40,7 @@ function hydrateChat(chat) {
   const directAvatar = otherHuman ? (otherHuman.avatar || (otherHuman.name || 'U').slice(0, 2).toUpperCase()) : 'U';
   const directAvatarUrl = otherHuman?.avatarUrl || null;
   const directOnline = Boolean(otherHuman?.online);
+  const directLastSeen = otherHuman?.lastSeenAt || otherHuman?.last_seen_at || null;
 
   const messagesList = Array.isArray(chat.messages) ? chat.messages : [];
   const lastMsg = messagesList.length > 0 ? messagesList[messagesList.length - 1] : null;
@@ -64,6 +65,7 @@ function hydrateChat(chat) {
     avatar: chat.type === 'direct' ? directAvatar : chat.avatar,
     avatarUrl: chat.type === 'direct' ? directAvatarUrl : chat.avatarUrl,
     online: chat.type === 'direct' ? directOnline : chat.online,
+    lastSeenAt: chat.type === 'direct' ? directLastSeen : (chat.lastSeenAt || null),
     governance,
     humans,
     agents: chat.type === 'direct' ? [] : [...permanentAgents, ...tempAgents],
@@ -945,6 +947,7 @@ export const chatStore = {
           isOwner: false,
           isAdmin: false,
           online: Boolean(targetUser.is_online),
+          lastSeenAt: targetUser.last_seen_at || targetUser.lastSeenAt || null,
           avatar: contactAvatar,
           avatarUrl: contactAvatarUrl
         }
@@ -1304,6 +1307,49 @@ export const chatStore = {
 
     if (eventType === 'DELETE' && oldRecord?.id) {
       this.deleteMessage(squadId, oldRecord.id);
+    }
+  },
+
+  // Handle Realtime Delta: profiles table updates (online/offline status, last_seen_at, name, avatar)
+  handleProfileDelta(payload) {
+    const updated = payload?.new;
+    if (!updated || !updated.id) return;
+
+    let hasChanges = false;
+    const nextChats = { ...storeChats };
+
+    for (const [chatId, chat] of Object.entries(nextChats)) {
+      if (!chat || !Array.isArray(chat.humans)) continue;
+      const memberIndex = chat.humans.findIndex(
+        (h) => h?.id === updated.id || h?.dbId === updated.id
+      );
+
+      if (memberIndex !== -1) {
+        const existingHuman = chat.humans[memberIndex];
+        const nextHuman = {
+          ...existingHuman,
+          name: updated.full_name || existingHuman.name,
+          username: updated.username || existingHuman.username,
+          avatar: updated.avatar_initials || existingHuman.avatar,
+          avatarUrl: updated.avatar_url !== undefined ? updated.avatar_url : existingHuman.avatarUrl,
+          online: Boolean(updated.is_online),
+          lastSeenAt: updated.last_seen_at || existingHuman.lastSeenAt
+        };
+
+        const nextHumans = [...chat.humans];
+        nextHumans[memberIndex] = nextHuman;
+
+        nextChats[chatId] = {
+          ...chat,
+          humans: nextHumans
+        };
+        hasChanges = true;
+      }
+    }
+
+    if (hasChanges) {
+      storeChats = nextChats;
+      emitChange();
     }
   },
 

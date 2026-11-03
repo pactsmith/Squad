@@ -22,6 +22,9 @@ class SyncManager {
     this.listeners = new Set();
     this.isFlushing = false;
     this.activeChatId = null;
+    this.heartbeatTimer = null;
+    this.beforeUnloadHandler = null;
+    this.visibilityHandler = null;
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => this.handleNetworkChange(true));
@@ -47,11 +50,62 @@ class SyncManager {
     if (this.isOnline) {
       this.startRealtimeSubscription();
       this.flushQueue();
+      // Set user online status in Supabase profiles
+      apiService.profiles.setOnlineStatus(userId, true).catch(console.warn);
+      
+      // Periodic heartbeat keeps last_seen_at fresh while active
+      this.heartbeatTimer = setInterval(() => {
+        if (this.userId && this.isOnline && typeof document !== 'undefined' && !document.hidden) {
+          apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+        }
+      }, 60000);
+    }
+
+    if (typeof window !== 'undefined') {
+      this.beforeUnloadHandler = () => {
+        if (this.userId) {
+          apiService.profiles.setOfflineBeacon(this.userId);
+        }
+      };
+      window.addEventListener('beforeunload', this.beforeUnloadHandler);
+      window.addEventListener('pagehide', this.beforeUnloadHandler);
+
+      this.visibilityHandler = () => {
+        if (!this.userId) return;
+        if (document.visibilityState === 'visible') {
+          apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+        } else {
+          apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
     }
   }
 
-  // Tear down active subscriptions
+  // Tear down active subscriptions and mark user offline
   destroy() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+
+    if (typeof window !== 'undefined') {
+      if (this.beforeUnloadHandler) {
+        window.removeEventListener('beforeunload', this.beforeUnloadHandler);
+        window.removeEventListener('pagehide', this.beforeUnloadHandler);
+        this.beforeUnloadHandler = null;
+      }
+      if (this.visibilityHandler) {
+        document.removeEventListener('visibilitychange', this.visibilityHandler);
+        this.visibilityHandler = null;
+      }
+    }
+
+    if (this.userId) {
+      const closingUserId = this.userId;
+      apiService.profiles.setOnlineStatus(closingUserId, false).catch(() => {});
+    }
+
     if (this.unsubscribeChannel) {
       try {
         this.unsubscribeChannel();
@@ -71,6 +125,9 @@ class SyncManager {
     if (online) {
       this.status = 'syncing';
       this.emitChange();
+      if (this.userId) {
+        apiService.profiles.setOnlineStatus(this.userId, true).catch(() => {});
+      }
       // 1. Re-establish Realtime WebSocket channel
       this.startRealtimeSubscription();
       // 2. Flush pending mutations queued while offline
@@ -89,6 +146,9 @@ class SyncManager {
       });
     } else {
       this.status = 'offline';
+      if (this.userId) {
+        apiService.profiles.setOnlineStatus(this.userId, false).catch(() => {});
+      }
       this.emitChange();
     }
   }
@@ -129,6 +189,13 @@ class SyncManager {
       // 4. User profile & preferences updates across devices
       onProfileChange: (payload) => {
         authStore.handleProfileDelta(payload);
+        this.lastSyncedAt = new Date().toISOString();
+        this.emitChange();
+      },
+
+      // 5. Contact / member profile presence & last seen updates across conversations
+      onMemberProfileChange: (payload) => {
+        chatStore.handleProfileDelta(payload);
         this.lastSyncedAt = new Date().toISOString();
         this.emitChange();
       },
