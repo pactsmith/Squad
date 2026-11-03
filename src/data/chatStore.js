@@ -41,6 +41,22 @@ function hydrateChat(chat) {
   const directAvatarUrl = otherHuman?.avatarUrl || null;
   const directOnline = Boolean(otherHuman?.online);
 
+  const messagesList = Array.isArray(chat.messages) ? chat.messages : [];
+  const lastMsg = messagesList.length > 0 ? messagesList[messagesList.length - 1] : null;
+
+  // Calculate unread incoming messages for the active user
+  let dynamicUnreadCount = 0;
+  if (messagesList.length > 0 && activeUserId) {
+    dynamicUnreadCount = messagesList.filter((m) => {
+      if (!m || m.isSelf || m.senderId === activeUserId) return false;
+      const readBy = Array.isArray(m.readBy) ? m.readBy : [];
+      return !readBy.some((r) => r && (r.user_id === activeUserId || r.userId === activeUserId));
+    }).length;
+  }
+  const finalUnreadCount = Math.max(dynamicUnreadCount, chat.unreadCount || 0);
+  const isUnread = finalUnreadCount > 0 || Boolean(chat.isUnread);
+  const lastActivity = chat.lastActivity || lastMsg?.createdAt || (chat.updatedAt || chat.updated_at || null);
+
   return {
     ...chat,
     title: chat.type === 'direct' ? directTitle : chat.title,
@@ -50,7 +66,10 @@ function hydrateChat(chat) {
     online: chat.type === 'direct' ? directOnline : chat.online,
     governance,
     humans,
-    agents: chat.type === 'direct' ? [] : [...permanentAgents, ...tempAgents]
+    agents: chat.type === 'direct' ? [] : [...permanentAgents, ...tempAgents],
+    isUnread,
+    unreadCount: finalUnreadCount,
+    lastActivity
   };
 }
 
@@ -195,6 +214,16 @@ export const chatStore = {
               : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : []),
             activities: existingSquad.activities || [],
             messages: dbMsgs || [],
+            lastActivity: (dbMsgs && dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) 
+              || s.updated_at 
+              || s.created_at 
+              || existingSquad.lastActivity 
+              || new Date(0).toISOString(),
+            unreadCount: (dbMsgs || []).filter((m) => {
+              if (!m || m.isSelf || m.senderId === userId) return false;
+              const readBy = Array.isArray(m.readBy) ? m.readBy : [];
+              return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
+            }).length,
             isPinned: s.isPinned ?? existingSquad.isPinned ?? false,
             isArchived: s.isArchived ?? existingSquad.isArchived ?? false,
             isMuted: s.isMuted ?? existingSquad.isMuted ?? false,
@@ -222,8 +251,12 @@ export const chatStore = {
         unique.push(m);
       }
     }
+    const lastMsg = unique.length > 0 ? unique[unique.length - 1] : null;
+    const lastActivity = lastMsg?.createdAt || storeChats[chatId].lastActivity || new Date(0).toISOString();
+
     storeChats[chatId] = {
       ...storeChats[chatId],
+      lastActivity,
       messages: unique
     };
     emitChange();
@@ -272,12 +305,14 @@ export const chatStore = {
     return globalCalls;
   },
 
-  // Add message or event to chat (With duplicate prevention)
+  // Add message or event to chat (With duplicate prevention and lastActivity update)
   addMessage(chatId, message) {
     if (!storeChats[chatId]) return null;
+    const nowIso = message.createdAt || new Date().toISOString();
     const newMsg = {
       id: message.id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       time: message.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      createdAt: nowIso,
       ...message
     };
 
@@ -287,6 +322,7 @@ export const chatStore = {
 
     storeChats[chatId] = {
       ...storeChats[chatId],
+      lastActivity: nowIso,
       messages: [...currentMessages, newMsg]
     };
     emitChange();
@@ -371,6 +407,8 @@ export const chatStore = {
 
     storeChats[chatId] = {
       ...storeChats[chatId],
+      isUnread: false,
+      unreadCount: 0,
       messages: (storeChats[chatId].messages || []).map((m) => {
         if (!m || m.isSelf || m.senderId === userId || m.sender === userName) return m;
         const readBy = Array.isArray(m.readBy) ? [...m.readBy] : [];
@@ -400,6 +438,8 @@ export const chatStore = {
       emitChange();
       apiService.messages.markMessagesAsDelivered(chatId, userId, userName).catch(console.warn);
       apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
+    } else {
+      emitChange();
     }
   },
 
@@ -502,10 +542,12 @@ export const chatStore = {
 
   // Mark chat as read when opened (Cross-device synced)
   markChatAsRead(chatId) {
-    if (!storeChats[chatId] || !storeChats[chatId].isUnread) return;
+    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId].isUnread && (storeChats[chatId].unreadCount || 0) === 0) return;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      isUnread: false
+      isUnread: false,
+      unreadCount: 0
     };
     emitChange();
     if (activeUserId) {
@@ -819,7 +861,10 @@ export const chatStore = {
       temporaryAgents: [],
       connectedTools: [],
       activities: [],
-      messages: []
+      messages: [],
+      lastActivity: new Date().toISOString(),
+      unreadCount: 0,
+      isUnread: false
     };
 
     storeChats = {
@@ -910,6 +955,8 @@ export const chatStore = {
       connectedTools: [],
       activities: [],
       messages: [],
+      lastActivity: new Date().toISOString(),
+      unreadCount: 0,
       isPinned: false,
       isArchived: false,
       isMuted: false,
@@ -1227,10 +1274,17 @@ export const chatStore = {
       };
 
       const isCurrentActive = activeChatId === squadId;
+      const isSelfMsg = activeUserId ? (raw.sender_id === activeUserId) : false;
+      const prevUnreadCount = existingChat.unreadCount || 0;
+      const nextUnreadCount = isCurrentActive ? 0 : (isSelfMsg ? prevUnreadCount : prevUnreadCount + 1);
+      const isUnread = isCurrentActive ? false : (nextUnreadCount > 0 || (isSelfMsg ? existingChat.isUnread : true));
+
       storeChats[squadId] = {
         ...existingChat,
+        lastActivity: raw.created_at || new Date().toISOString(),
         messages: [...currentMsgs, mapped],
-        isUnread: isCurrentActive ? false : true
+        isUnread,
+        unreadCount: nextUnreadCount
       };
       emitChange();
       return;

@@ -166,6 +166,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           // Mark incoming unread messages as read & delivered for this active user
           const uid = currentUser?.id || currentUser?.dbId;
           if (uid) {
+            store.markChatAsRead(selectedChat);
             store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
           }
         }
@@ -184,6 +185,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           store.addMessage(selectedChat, newMsg);
           const uid = currentUser?.id || currentUser?.dbId;
           if (uid && newMsg.senderId !== uid) {
+            store.markChatAsRead(selectedChat);
             store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
           }
         },
@@ -865,14 +867,43 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const chatsList = Object.values(chatsMap);
   const archivedChats = chatsList.filter((c) => c && c.isArchived);
   const archivedCount = archivedChats.length;
-  const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || c.isWarning)).length;
+  const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || (c.unreadCount > 0) || c.isWarning)).length;
+
+  // Helper to extract the most recent activity timestamp for reliable WhatsApp-style sorting
+  const getChatTimestamp = (c) => {
+    if (!c) return 0;
+    if (c.lastActivity) {
+      const t = new Date(c.lastActivity).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    if (Array.isArray(c.messages) && c.messages.length > 0) {
+      const last = c.messages[c.messages.length - 1];
+      if (last?.createdAt) {
+        const t = new Date(last.createdAt).getTime();
+        if (!isNaN(t) && t > 0) return t;
+      }
+      if (last?.time) {
+        const t = new Date(last.time).getTime();
+        if (!isNaN(t) && t > 0) return t;
+      }
+    }
+    if (c.updatedAt || c.updated_at) {
+      const t = new Date(c.updatedAt || c.updated_at).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    if (c.createdAt || c.created_at) {
+      const t = new Date(c.createdAt || c.created_at).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    return 0;
+  };
 
   const filteredChats = chatsList
     .filter((c) => {
       if (!c || !c.id) return false;
       if (activeTab === 'archived') return Boolean(c.isArchived);
       if (c.isArchived && activeTab !== 'archived') return false;
-      if (activeTab === 'unread') return c.isUnread || c.isWarning;
+      if (activeTab === 'unread') return c.isUnread || (c.unreadCount > 0) || c.isWarning;
       if (activeTab === 'favourites') return c.isFavourite;
       if (activeTab === 'groups') return c.type === 'group';
       if (activeTab === 'direct') return c.type === 'direct';
@@ -881,7 +912,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     .sort((a, b) => {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
-      return 0;
+      const timeA = getChatTimestamp(a);
+      const timeB = getChatTimestamp(b);
+      return timeB - timeA;
     });
 
   return (
@@ -1049,8 +1082,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 key={chat.id}
                 onClick={() => {
                   setSelectedChat(chat.id);
-                  if (chat.isUnread) {
-                    store.toggleUnreadChat(chat.id);
+                  if (chat.isUnread || (chat.unreadCount > 0)) {
+                    store.markChatAsRead(chat.id);
+                    const uid = currentUser?.id || currentUser?.dbId;
+                    if (uid) store.markMessagesRead(chat.id, uid, currentUser?.name || 'Member');
                   }
                 }}
                 onContextMenu={(e) => handleOpenChatContextMenu(chat, e)}
@@ -1096,7 +1131,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       {chat.title}
                     </span>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className="font-code-sm text-code-sm text-on-surface-variant/70">{lastMsg?.time || 'Today'}</span>
+                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || 'Today'}</span>
                       {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                       <button
                         onClick={(e) => handleOpenChatMenu(chat, e)}
@@ -1108,7 +1143,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
+                    <p className={`font-body-sm text-body-sm truncate ${chat.unreadCount > 0 ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}`}>{previewText}</p>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       {chat.isArchived && (
                         <button
@@ -1139,8 +1174,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           favorite
                         </span>
                       )}
-                      {chat.isUnread && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
+                      {(chat.isUnread || (chat.unreadCount > 0)) && (
+                        chat.unreadCount > 0 ? (
+                          <span 
+                            className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-600 text-white font-code-sm text-[11px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-95 duration-150"
+                            title={`${chat.unreadCount} unread message${chat.unreadCount > 1 ? 's' : ''}`}
+                          >
+                            {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+                          </span>
+                        ) : (
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" title="Unread message" />
+                        )
                       )}
                     </div>
                   </div>
