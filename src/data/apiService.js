@@ -1,6 +1,6 @@
 // Centralized API Service Layer for Synapse / Squad
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
-import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseClient';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseClient.js';
 
 export const apiService = {
   // ==========================================
