@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry.js';
 import { evaluateMessageIntent, ROUTING_MODES } from './routerEngine.js';
 import { runMultiAgentWorkflow, resolveWorkflowChain } from './orchestrationEngine.js';
+import { executeMcpRequest, pingMcpServer, DEFAULT_WORKSPACE_MCP_CONNECTORS } from './mcpRunner.js';
 
 // Initial Multi-Workspace Mock Data
 const INITIAL_CHATS = {
@@ -51,9 +52,39 @@ const INITIAL_CHATS = {
       }
     ],
     connectedTools: [
-      { id: 't-github', name: 'GitHub MCP Server', desc: 'Issues, PRs, Tree inspection', status: 'Connected', icon: 'code_blocks' },
-      { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Read-only Schema & EXPLAIN', status: 'Connected', icon: 'database' },
-      { id: 't-notion', name: 'Notion MCP', desc: 'Architecture specs & RFCs', status: 'Connected', icon: 'description' }
+      {
+        id: 't-github',
+        name: 'GitHub MCP Server',
+        desc: 'Issues, Pull Requests, Repository Tree inspection',
+        status: 'Connected',
+        permissions: 'Read/Write with Approval Gate',
+        icon: 'code_blocks',
+        latency: '45ms',
+        endpoint: 'mcp://github.internal.squad.net/v1',
+        capabilities: ['issues:read', 'issues:write_gated', 'pull_requests:read', 'repo_tree:inspect']
+      },
+      {
+        id: 't-postgres',
+        name: 'PostgreSQL MCP Server',
+        desc: 'Read-only schema queries, EXPLAIN ANALYZE',
+        status: 'Connected',
+        permissions: 'Read-Only',
+        icon: 'database',
+        latency: '28ms',
+        endpoint: 'mcp://timescaledb-cluster.internal:5432/telematics',
+        capabilities: ['schema:inspect', 'query:explain_analyze', 'hypertable:partitions']
+      },
+      {
+        id: 't-notion',
+        name: 'Notion MCP Server',
+        desc: 'RFCs, architecture documentation',
+        status: 'Connected',
+        permissions: 'Read-Only',
+        icon: 'description',
+        latency: '62ms',
+        endpoint: 'mcp://notion-api.internal/v1/workspace-docs',
+        capabilities: ['pages:search', 'specs:read_rfc', 'docs:sync']
+      }
     ],
     activities: [
       { id: 'act-7', time: '12:46 PM', agentId: 'database-arch', agentName: 'Database Architect', type: 'task_complete', latency: '320ms', summary: 'Consensus verified: Formulated hybrid typed-column + JSONB partition strategy' },
@@ -220,8 +251,28 @@ CREATE INDEX idx_vendor_payload_gin      ON telemetry_packets USING gin (vendor_
       }
     ],
     connectedTools: [
-      { id: 't-notion', name: 'Notion MCP', desc: 'PRDs, Launch briefs & GTM plans', status: 'Connected', icon: 'description' },
-      { id: 't-github', name: 'GitHub MCP', desc: 'Milestones & Release tags', status: 'Connected', icon: 'code_blocks' }
+      {
+        id: 't-notion',
+        name: 'Notion MCP Server',
+        desc: 'RFCs, architecture documentation, PRDs',
+        status: 'Connected',
+        permissions: 'Read-Only',
+        icon: 'description',
+        latency: '58ms',
+        endpoint: 'mcp://notion-api.internal/v1/workspace-docs',
+        capabilities: ['pages:search', 'specs:read_rfc', 'docs:sync']
+      },
+      {
+        id: 't-github',
+        name: 'GitHub MCP Server',
+        desc: 'Issues, Pull Requests, Release tags',
+        status: 'Connected',
+        permissions: 'Read/Write with Approval Gate',
+        icon: 'code_blocks',
+        latency: '48ms',
+        endpoint: 'mcp://github.internal.squad.net/v1',
+        capabilities: ['issues:read', 'issues:write_gated', 'milestones:read']
+      }
     ],
     activities: [
       { id: 'act-pl-1', time: '11:12 AM', agentId: 'workspace-router', agentName: 'Workspace Router', type: 'router_analyze', summary: 'Analyzed request: Enterprise launch positioning and competitive differentiation' },
@@ -321,8 +372,39 @@ CREATE INDEX idx_vendor_payload_gin      ON telemetry_packets USING gin (vendor_
       }
     ],
     connectedTools: [
-      { id: 't-k8s', name: 'Kubernetes MCP', desc: 'Pod autoscaling & node telemetry', status: 'Connected', icon: 'hub' },
-      { id: 't-postgres', name: 'PostgreSQL MCP', desc: 'Query plans and index health', status: 'Connected', icon: 'database' }
+      {
+        id: 't-postgres',
+        name: 'PostgreSQL MCP Server',
+        desc: 'Read-only schema queries, EXPLAIN ANALYZE',
+        status: 'Connected',
+        permissions: 'Read-Only',
+        icon: 'database',
+        latency: '22ms',
+        endpoint: 'mcp://timescaledb-cluster.internal:5432/telematics',
+        capabilities: ['schema:inspect', 'query:explain_analyze', 'hypertable:partitions']
+      },
+      {
+        id: 't-github',
+        name: 'GitHub MCP Server',
+        desc: 'Issues, Pull Requests, Repository Tree inspection',
+        status: 'Connected',
+        permissions: 'Read/Write with Approval Gate',
+        icon: 'code_blocks',
+        latency: '45ms',
+        endpoint: 'mcp://github.internal.squad.net/v1',
+        capabilities: ['issues:read', 'issues:write_gated', 'pull_requests:read', 'repo_tree:inspect']
+      },
+      {
+        id: 't-k8s',
+        name: 'Kubernetes MCP Server',
+        desc: 'Pod autoscaling & cluster node telemetry',
+        status: 'Connected',
+        permissions: 'Read/Write with Approval Gate',
+        icon: 'hub',
+        latency: '34ms',
+        endpoint: 'mcp://k8s-cluster.internal:6443/v1',
+        capabilities: ['pods:read', 'telemetry:read', 'deployment:scale_gated']
+      }
     ],
     activities: [
       { id: 'act-cp-1', time: '10:02 AM', agentId: 'workspace-router', agentName: 'Workspace Router', type: 'router_analyze', summary: 'Analyzed request: Kafka partition rebalance latency spikes' },
@@ -405,8 +487,39 @@ CREATE INDEX idx_vendor_payload_gin      ON telemetry_packets USING gin (vendor_
       }
     ],
     connectedTools: [
-      { id: 't-vault', name: 'Vault KMS MCP', desc: 'Hardware security keys', status: 'Connected', icon: 'key' },
-      { id: 't-audit', name: 'Audit Vault MCP', desc: 'Immutable compliance trail', status: 'Connected', icon: 'verified' }
+      {
+        id: 't-github',
+        name: 'GitHub MCP Server',
+        desc: 'Security advisories & secret scanning audit',
+        status: 'Connected',
+        permissions: 'Read-Only',
+        icon: 'code_blocks',
+        latency: '42ms',
+        endpoint: 'mcp://github.internal.squad.net/v1',
+        capabilities: ['advisories:read', 'security:inspect']
+      },
+      {
+        id: 't-vault',
+        name: 'Vault KMS MCP Server',
+        desc: 'Hardware security keys & token rotation',
+        status: 'Connected',
+        permissions: 'Read/Write with Approval Gate',
+        icon: 'key',
+        latency: '15ms',
+        endpoint: 'mcp://vault.internal.squad.net:8200/v1',
+        capabilities: ['keys:verify', 'tokens:rotate_gated']
+      },
+      {
+        id: 't-notion',
+        name: 'Notion MCP Server',
+        desc: 'Compliance policies & SOC2 security RFCs',
+        status: 'Connected',
+        permissions: 'Read-Only',
+        icon: 'description',
+        latency: '55ms',
+        endpoint: 'mcp://notion-api.internal/v1/workspace-docs',
+        capabilities: ['specs:read_rfc', 'compliance:inspect']
+      }
     ],
     activities: [
       { id: 'act-sec-1', time: '09:18 AM', agentId: 'workspace-router', agentName: 'Workspace Router', type: 'router_analyze', summary: 'Analyzed request: SOC2 credential rotation audit' },
@@ -874,7 +987,87 @@ export const chatStore = {
     emitChange();
   },
 
-  // Programmatic trigger for background multi-agent collaboration workflow
+  // ── WORKSPACE MODEL CONTEXT PROTOCOL (MCP) TOOL MANAGEMENT ────────
+  // Returns the live list of configured workspace MCP tools
+  getConnectedTools(chatId) {
+    if (!storeChats[chatId]) return [];
+    return storeChats[chatId].connectedTools || [];
+  },
+
+  // Update tool online status ('Connected' | 'Idle')
+  updateToolStatus(chatId, toolId, nextStatus) {
+    if (!storeChats[chatId]) return false;
+    const tools = storeChats[chatId].connectedTools || [];
+    const tool = tools.find((t) => t.id === toolId);
+    if (!tool) return false;
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      connectedTools: tools.map((t) => (t.id === toolId ? { ...t, status: nextStatus } : t))
+    };
+
+    this.recordActivityEvent(chatId, {
+      agentId: 'workspace-router',
+      agentName: 'Workspace Router',
+      type: 'tool_use',
+      latency: '15ms',
+      toolName: tool.name,
+      summary: `Workspace MCP connector [${tool.name}] status updated to: ${nextStatus}`,
+      metadata: { toolId, status: nextStatus }
+    });
+
+    emitChange();
+    return true;
+  },
+
+  // Update tool permission model ('Read-Only' | 'Read/Write with Approval Gate')
+  updateToolPermissions(chatId, toolId, nextPermissions) {
+    if (!storeChats[chatId]) return false;
+    const tools = storeChats[chatId].connectedTools || [];
+    const tool = tools.find((t) => t.id === toolId);
+    if (!tool) return false;
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      connectedTools: tools.map((t) => (t.id === toolId ? { ...t, permissions: nextPermissions } : t))
+    };
+
+    this.recordActivityEvent(chatId, {
+      agentId: 'workspace-router',
+      agentName: 'Workspace Router',
+      type: 'tool_use',
+      latency: '12ms',
+      toolName: tool.name,
+      summary: `Workspace MCP connector [${tool.name}] permissions set to: ${nextPermissions}`,
+      metadata: { toolId, permissions: nextPermissions }
+    });
+
+    emitChange();
+    return true;
+  },
+
+  // Mock execution runner: simulates MCP request/response cycle with latency & audit logging
+  async executeMcpTool(chatId, request) {
+    if (!storeChats[chatId]) return null;
+    return executeMcpRequest(chatId, request, this);
+  },
+
+  // Heartbeat ping test for an MCP server
+  async pingMcpServer(chatId, toolId) {
+    if (!storeChats[chatId]) return null;
+    const res = await pingMcpServer(chatId, toolId, this);
+    if (res?.latency) {
+      const tools = storeChats[chatId].connectedTools || [];
+      storeChats[chatId] = {
+        ...storeChats[chatId],
+        connectedTools: tools.map((t) => (t.id === toolId ? { ...t, latency: res.latency, status: 'Connected' } : t))
+      };
+      emitChange();
+    }
+    return res;
+  },
+
+    // Programmatic trigger for background multi-agent collaboration workflow
   runMultiAgentWorkflow(chatId, taskId, agentChain, options = {}) {
     if (!storeChats[chatId]) return null;
     return runMultiAgentWorkflow(taskId, agentChain, {

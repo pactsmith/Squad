@@ -28,6 +28,61 @@ export default function RightContextualPanel({
   const [selectedAgentFilter, setSelectedAgentFilter] = useState('all');
   const [activitySearchQuery, setActivitySearchQuery] = useState('');
 
+  // MCP Tool Execution & Testing State
+  const [executingToolId, setExecutingToolId] = useState(null);
+  const [toolFeedback, setToolFeedback] = useState(null);
+
+  const handleToggleToolStatus = (tool) => {
+    const nextStatus = tool.status === 'Connected' ? 'Idle' : 'Connected';
+    store.updateToolStatus(chat.id, tool.id, nextStatus);
+    setToolFeedback({
+      toolId: tool.id,
+      message: `Status set to: ${nextStatus}`,
+      type: 'info'
+    });
+    setTimeout(() => setToolFeedback(null), 3000);
+  };
+
+  const handleToggleToolPermissions = (tool) => {
+    const nextPermissions = tool.permissions === 'Read-Only'
+      ? 'Read/Write with Approval Gate'
+      : 'Read-Only';
+    store.updateToolPermissions(chat.id, tool.id, nextPermissions);
+    setToolFeedback({
+      toolId: tool.id,
+      message: `Permissions: ${nextPermissions}`,
+      type: 'info'
+    });
+    setTimeout(() => setToolFeedback(null), 3000);
+  };
+
+  const handleExecuteMcpQuery = async (tool) => {
+    setExecutingToolId(tool.id);
+    try {
+      const res = await store.executeMcpTool(chat.id, {
+        toolId: tool.id,
+        toolName: tool.name,
+        agentId: 'workspace-router',
+        agentName: 'Workspace Router',
+        params: {
+          connector: tool.name,
+          permissions: tool.permissions || 'Read-Only',
+          pingAt: new Date().toISOString()
+        }
+      });
+      setToolFeedback({
+        toolId: tool.id,
+        message: `Executed in ${res.latency} (200 OK · Logged to Activity)`,
+        type: 'success'
+      });
+    } catch (err) {
+      console.error('MCP execution error:', err);
+    } finally {
+      setExecutingToolId(null);
+      setTimeout(() => setToolFeedback(null), 3500);
+    }
+  };
+
   // Auto-switch to 'info' if direct chat is active
   useEffect(() => {
     if (chat.type === 'direct' && activeTab !== 'info') {
@@ -360,41 +415,135 @@ export default function RightContextualPanel({
               </div>
             </div>
 
-            {/* WORKSPACE MCP CAPABILITIES & CONNECTIONS */}
+            
+            {/* WORKSPACE-LEVEL CONNECTED TOOLS (MCP) */}
             {connectedTools.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
-                    Connections & Capabilities ({connectedTools.length})
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold flex items-center gap-1.5">
+                    <span>Connected Tools (MCP)</span>
+                    <span className="font-code-sm text-[10px] text-on-surface-variant font-normal">
+                      ({connectedTools.filter((t) => t.status === 'Connected').length} Connected)
+                    </span>
                   </h4>
-                  <span className="font-code-sm text-[10px] text-on-surface-variant">MCP Protocols</span>
+                  <span className="font-code-sm text-[10px] text-primary bg-primary-container/10 px-2 py-0.5 rounded-full font-semibold border border-primary/20">
+                    Workspace Level
+                  </span>
                 </div>
+
+                <p className="font-body-sm text-[11px] text-on-surface-variant leading-relaxed">
+                  Workspace-level Model Context Protocol capabilities available autonomously to squad agents without per-prompt configuration.
+                </p>
+
                 <div className="space-y-2">
-                  {connectedTools.map((tool) => (
-                    <div
-                      key={tool.id}
-                      className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container flex flex-col gap-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center text-primary shadow-xs">
-                            <span className="material-symbols-outlined text-[16px]">{tool.icon}</span>
+                  {connectedTools.map((tool) => {
+                    const isConnected = tool.status === 'Connected';
+                    const isGated = tool.permissions === 'Read/Write with Approval Gate';
+                    const isRunning = executingToolId === tool.id;
+                    const feedback = toolFeedback?.toolId === tool.id ? toolFeedback : null;
+
+                    return (
+                      <div
+                        key={tool.id}
+                        className="p-3 rounded-2xl bg-surface-container-low border border-surface-container shadow-xs transition-all hover:shadow-sm space-y-2"
+                      >
+                        {/* Top Row: Icon, Tool Name, Status Badge */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-primary shadow-xs flex-shrink-0">
+                              <span className="material-symbols-outlined text-[18px]">{tool.icon}</span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-headline-sm font-semibold text-body-sm text-on-surface truncate">
+                                {tool.name}
+                              </p>
+                              {tool.endpoint && (
+                                <p className="font-code-sm text-[9px] text-on-surface-variant/70 truncate">
+                                  {tool.endpoint}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                          <p className="font-medium text-body-sm text-on-surface truncate">
-                            {tool.name}
-                          </p>
+
+                          {/* Status Badge ('Connected' / 'Idle') - Interactive Toggle */}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleToolStatus(tool)}
+                            className={`px-2.5 py-0.5 rounded-full font-code-sm text-[10px] font-semibold flex items-center gap-1.5 border transition-all flex-shrink-0 ${
+                              isConnected
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                                : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30 hover:bg-slate-500/20'
+                            }`}
+                            title="Click to toggle status between Connected and Idle"
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                              }`}
+                            />
+                            <span>{isConnected ? 'Connected' : 'Idle'}</span>
+                          </button>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                          <span>Connected</span>
-                        </span>
+
+                        {/* Description */}
+                        <p className="font-body-sm text-[11px] text-on-surface-variant leading-normal pl-0.5">
+                          {tool.desc}
+                        </p>
+
+                        {/* Bottom Row: Permissions Badge, Latency, Run Query Action */}
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-surface-container/60 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {/* Permissions Badge ('Read-Only' or 'Read/Write with Approval Gate') */}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleToolPermissions(tool)}
+                              className={`px-2 py-0.5 rounded-lg font-code-sm text-[9px] font-semibold flex items-center gap-1 border transition-all ${
+                                isGated
+                                  ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25 hover:bg-amber-500/20'
+                                  : 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25 hover:bg-blue-500/20'
+                              }`}
+                              title="Click to toggle permission mode"
+                            >
+                              <span className="material-symbols-outlined text-[11px]">
+                                {isGated ? 'gavel' : 'visibility'}
+                              </span>
+                              <span>{tool.permissions || 'Read-Only'}</span>
+                            </button>
+
+                            {/* Ping / Latency Indicator */}
+                            {tool.latency && (
+                              <span className="font-code-sm text-[9px] text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded border border-surface-container-high flex items-center gap-0.5">
+                                <span className="material-symbols-outlined text-[10px] text-amber-600">bolt</span>
+                                <span>{tool.latency}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Mock Execution Runner Button */}
+                          <button
+                            type="button"
+                            disabled={isRunning}
+                            onClick={() => handleExecuteMcpQuery(tool)}
+                            className="px-2.5 py-1 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-code-sm text-[10px] font-semibold flex items-center gap-1 transition-all border border-surface-container-high/80 disabled:opacity-50 shadow-2xs hover:shadow-xs"
+                            title="Execute simulated MCP request/response cycle and log to AI Activity"
+                          >
+                            <span className={`material-symbols-outlined text-[12px] text-primary ${isRunning ? 'animate-spin' : ''}`}>
+                              {isRunning ? 'sync' : 'play_arrow'}
+                            </span>
+                            <span>{isRunning ? 'Running...' : 'Run Query'}</span>
+                          </button>
+                        </div>
+
+                        {/* Inline Execution Feedback */}
+                        {feedback && (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-[10px] font-medium border border-emerald-500/20 animate-in fade-in duration-150">
+                            <span className="material-symbols-outlined text-[13px] text-emerald-600">check_circle</span>
+                            <span>{feedback.message}</span>
+                          </div>
+                        )}
                       </div>
-                      <div className="flex items-center justify-between text-code-sm text-[10px] text-on-surface-variant pt-1 border-t border-surface-container/60">
-                        <span>{tool.desc}</span>
-                        <span className="text-outline">Read-only Scope</span>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -711,43 +860,138 @@ export default function RightContextualPanel({
                 )}
               </div>
 
-              {/* Connected MCP Tools Roster */}
-              <div className="pt-3 border-t border-surface-container space-y-2">
+              
+            {/* WORKSPACE-LEVEL CONNECTED TOOLS (MCP) */}
+            {connectedTools.length > 0 && (
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
-                    Connected Tools (MCP)
+                  <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold flex items-center gap-1.5">
+                    <span>Connected Tools (MCP)</span>
+                    <span className="font-code-sm text-[10px] text-on-surface-variant font-normal">
+                      ({connectedTools.filter((t) => t.status === 'Connected').length} Connected)
+                    </span>
                   </h4>
-                  <span className="font-code-sm text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                    <span>Active</span>
+                  <span className="font-code-sm text-[10px] text-primary bg-primary-container/10 px-2 py-0.5 rounded-full font-semibold border border-primary/20">
+                    Workspace Level
                   </span>
                 </div>
-                <p className="font-body-sm text-[11px] text-on-surface-variant leading-normal">
-                  Autonomous runtime tools invoked by agents on-demand with scoped read-only access.
+
+                <p className="font-body-sm text-[11px] text-on-surface-variant leading-relaxed">
+                  Workspace-level Model Context Protocol capabilities available autonomously to squad agents without per-prompt configuration.
                 </p>
 
-                <div className="space-y-1.5">
-                  {connectedTools.map((tool) => (
-                    <div
-                      key={tool.id}
-                      className="p-2 rounded-xl bg-surface-container-low border border-surface-container flex items-center justify-between text-body-sm"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="material-symbols-outlined text-primary text-[17px]">
-                          {tool.icon}
-                        </span>
-                        <div>
-                          <span className="font-medium text-on-surface text-[12px] block leading-tight">{tool.name}</span>
-                          <span className="font-code-sm text-[10px] text-on-surface-variant">{tool.desc}</span>
+                <div className="space-y-2">
+                  {connectedTools.map((tool) => {
+                    const isConnected = tool.status === 'Connected';
+                    const isGated = tool.permissions === 'Read/Write with Approval Gate';
+                    const isRunning = executingToolId === tool.id;
+                    const feedback = toolFeedback?.toolId === tool.id ? toolFeedback : null;
+
+                    return (
+                      <div
+                        key={tool.id}
+                        className="p-3 rounded-2xl bg-surface-container-low border border-surface-container shadow-xs transition-all hover:shadow-sm space-y-2"
+                      >
+                        {/* Top Row: Icon, Tool Name, Status Badge */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-primary shadow-xs flex-shrink-0">
+                              <span className="material-symbols-outlined text-[18px]">{tool.icon}</span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-headline-sm font-semibold text-body-sm text-on-surface truncate">
+                                {tool.name}
+                              </p>
+                              {tool.endpoint && (
+                                <p className="font-code-sm text-[9px] text-on-surface-variant/70 truncate">
+                                  {tool.endpoint}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Status Badge ('Connected' / 'Idle') - Interactive Toggle */}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleToolStatus(tool)}
+                            className={`px-2.5 py-0.5 rounded-full font-code-sm text-[10px] font-semibold flex items-center gap-1.5 border transition-all flex-shrink-0 ${
+                              isConnected
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+                                : 'bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30 hover:bg-slate-500/20'
+                            }`}
+                            title="Click to toggle status between Connected and Idle"
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                              }`}
+                            />
+                            <span>{isConnected ? 'Connected' : 'Idle'}</span>
+                          </button>
                         </div>
+
+                        {/* Description */}
+                        <p className="font-body-sm text-[11px] text-on-surface-variant leading-normal pl-0.5">
+                          {tool.desc}
+                        </p>
+
+                        {/* Bottom Row: Permissions Badge, Latency, Run Query Action */}
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-surface-container/60 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {/* Permissions Badge ('Read-Only' or 'Read/Write with Approval Gate') */}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleToolPermissions(tool)}
+                              className={`px-2 py-0.5 rounded-lg font-code-sm text-[9px] font-semibold flex items-center gap-1 border transition-all ${
+                                isGated
+                                  ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25 hover:bg-amber-500/20'
+                                  : 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25 hover:bg-blue-500/20'
+                              }`}
+                              title="Click to toggle permission mode"
+                            >
+                              <span className="material-symbols-outlined text-[11px]">
+                                {isGated ? 'gavel' : 'visibility'}
+                              </span>
+                              <span>{tool.permissions || 'Read-Only'}</span>
+                            </button>
+
+                            {/* Ping / Latency Indicator */}
+                            {tool.latency && (
+                              <span className="font-code-sm text-[9px] text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded border border-surface-container-high flex items-center gap-0.5">
+                                <span className="material-symbols-outlined text-[10px] text-amber-600">bolt</span>
+                                <span>{tool.latency}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Mock Execution Runner Button */}
+                          <button
+                            type="button"
+                            disabled={isRunning}
+                            onClick={() => handleExecuteMcpQuery(tool)}
+                            className="px-2.5 py-1 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-code-sm text-[10px] font-semibold flex items-center gap-1 transition-all border border-surface-container-high/80 disabled:opacity-50 shadow-2xs hover:shadow-xs"
+                            title="Execute simulated MCP request/response cycle and log to AI Activity"
+                          >
+                            <span className={`material-symbols-outlined text-[12px] text-primary ${isRunning ? 'animate-spin' : ''}`}>
+                              {isRunning ? 'sync' : 'play_arrow'}
+                            </span>
+                            <span>{isRunning ? 'Running...' : 'Run Query'}</span>
+                          </button>
+                        </div>
+
+                        {/* Inline Execution Feedback */}
+                        {feedback && (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 text-[10px] font-medium border border-emerald-500/20 animate-in fade-in duration-150">
+                            <span className="material-symbols-outlined text-[13px] text-emerald-600">check_circle</span>
+                            <span>{feedback.message}</span>
+                          </div>
+                        )}
                       </div>
-                      <span className="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[10px] font-semibold flex-shrink-0">
-                        Connected
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
+            )}
             </div>
           );
         })()}
