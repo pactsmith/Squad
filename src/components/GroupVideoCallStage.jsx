@@ -71,7 +71,7 @@ export default function GroupVideoCallStage({
           isMuted: false,
           isSpeaking: false,
           isAi: false,
-          videoGradient: 'from-blue-900/40 via-stone-800 to-indigo-950/60'
+          videoGradient: 'from-blue-900/40 via-slate-800 to-indigo-950/60'
         }
       ];
     }
@@ -82,11 +82,11 @@ export default function GroupVideoCallStage({
     );
 
     const gradients = [
-      'from-amber-900/40 via-stone-800 to-amber-950/60',
-      'from-cyan-900/40 via-stone-800 to-slate-900',
+      'from-amber-900/40 via-slate-800 to-amber-950/60',
+      'from-cyan-900/40 via-slate-800 to-slate-900',
       'from-indigo-950 via-slate-900 to-blue-950',
-      'from-emerald-950 via-stone-900 to-teal-950',
-      'from-rose-950 via-stone-900 to-purple-950'
+      'from-emerald-950 via-slate-900 to-teal-950',
+      'from-rose-950 via-slate-900 to-purple-950'
     ];
 
     return [
@@ -300,19 +300,19 @@ export default function GroupVideoCallStage({
   if (isMinimized) {
     return (
       <div 
-        className="fixed bottom-6 right-6 z-50 w-72 sm:w-80 bg-stone-900 text-white rounded-2xl shadow-2xl border border-stone-700/80 overflow-hidden flex flex-col transition-all duration-300 animate-in fade-in"
+        className="fixed bottom-6 right-6 z-50 w-72 sm:w-80 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 overflow-hidden flex flex-col transition-all duration-300 animate-in fade-in"
       >
         {/* Floating Mini Header */}
-        <div className="p-2.5 bg-stone-950/80 flex items-center justify-between text-xs border-b border-stone-800">
+        <div className="p-2.5 bg-slate-950/80 flex items-center justify-between text-xs border-b border-slate-800">
           <div className="flex items-center gap-2 truncate">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
             <span className="font-semibold truncate">{chat?.title}</span>
-            <span className="text-stone-400 font-mono text-[11px]">{formatTimer(callDuration)}</span>
+            <span className="text-slate-400 font-mono text-[11px]">{formatTimer(callDuration)}</span>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setIsMinimized(false)}
-              className="w-6 h-6 rounded flex items-center justify-center hover:bg-stone-800 text-stone-300 hover:text-white"
+              className="w-6 h-6 rounded flex items-center justify-center hover:bg-slate-800 text-slate-300 hover:text-white"
               title="Expand to Full Stage"
             >
               <span className="material-symbols-outlined text-[16px]">open_in_full</span>
@@ -328,9 +328,9 @@ export default function GroupVideoCallStage({
         </div>
 
         {/* Floating Video Preview */}
-        <div className="relative aspect-video bg-stone-950 flex items-center justify-center">
+        <div className="relative aspect-video bg-slate-950 flex items-center justify-center">
           {primaryParticipant?.isScreen ? (
-            <div className="w-full h-full flex flex-col items-center justify-center bg-stone-800 text-stone-300 text-xs gap-1">
+            <div className="w-full h-full flex flex-col items-center justify-center bg-slate-800 text-slate-300 text-xs gap-1">
               <span className="material-symbols-outlined text-[24px]">screen_share</span>
               <span>Screen Presentation</span>
             </div>
@@ -343,7 +343,7 @@ export default function GroupVideoCallStage({
               className="w-full h-full object-cover transform -scale-x-100"
             />
           ) : primaryParticipant?.hasCamera ? (
-            <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${primaryParticipant.videoGradient || 'from-stone-800 to-stone-900'} relative`}>
+            <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${primaryParticipant.videoGradient || 'from-slate-800 to-slate-900'} relative`}>
               <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-lg font-bold">
                 {primaryParticipant.avatar}
               </div>
@@ -352,27 +352,27 @@ export default function GroupVideoCallStage({
               </span>
             </div>
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center bg-stone-800 gap-1">
-              <div className="w-10 h-10 rounded-full bg-stone-700 flex items-center justify-center text-sm font-semibold">
+            <div className="w-full h-full flex flex-col items-center justify-center bg-slate-800 gap-1">
+              <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-sm font-semibold">
                 {primaryParticipant?.avatar}
               </div>
-              <span className="text-[10px] text-stone-400">Camera Off</span>
+              <span className="text-[10px] text-slate-400">Camera Off</span>
             </div>
           )}
         </div>
 
         {/* Floating Quick Controls */}
-        <div className="p-2 bg-stone-900 flex items-center justify-around text-stone-300">
+        <div className="p-2 bg-slate-900 flex items-center justify-around text-slate-300">
           <button
             onClick={() => setIsMicOn(!isMicOn)}
-            className={`p-1.5 rounded-full ${!isMicOn ? 'bg-red-500/20 text-red-400' : 'hover:bg-stone-800'}`}
+            className={`p-1.5 rounded-full ${!isMicOn ? 'bg-red-500/20 text-red-400' : 'hover:bg-slate-800'}`}
             title={isMicOn ? 'Mute' : 'Unmute'}
           >
             <span className="material-symbols-outlined text-[18px]">{isMicOn ? 'mic' : 'mic_off'}</span>
           </button>
           <button
             onClick={() => setIsCameraOn(!isCameraOn)}
-            className={`p-1.5 rounded-full ${!isCameraOn ? 'bg-red-500/20 text-red-400' : 'hover:bg-stone-800'}`}
+            className={`p-1.5 rounded-full ${!isCameraOn ? 'bg-red-500/20 text-red-400' : 'hover:bg-slate-800'}`}
             title={isCameraOn ? 'Turn off camera' : 'Turn on camera'}
           >
             <span className="material-symbols-outlined text-[18px]">{isCameraOn ? 'videocam' : 'videocam_off'}</span>
@@ -391,9 +391,9 @@ export default function GroupVideoCallStage({
 
   // 2. FULL DEDICATED VIDEO-CALL STAGE EXPERIENCE
   return (
-    <div className="absolute inset-0 z-40 bg-stone-950 text-white flex flex-col overflow-hidden select-none">
+    <div className="absolute inset-0 z-40 bg-slate-950 text-white flex flex-col overflow-hidden select-none">
       {/* TOP BAR: Group info, participant counter, call timer, pin indicator */}
-      <header className="flex-shrink-0 px-4 py-3 bg-stone-900/90 backdrop-blur-md border-b border-stone-800/80 flex items-center justify-between gap-3 z-30">
+      <header className="flex-shrink-0 px-4 py-3 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 flex items-center justify-between gap-3 z-30">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl glass-dark-icon-btn-active flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-sm text-white">
             <span className="material-symbols-outlined text-[20px]">
@@ -403,7 +403,7 @@ export default function GroupVideoCallStage({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-sm sm:text-base text-stone-100 truncate">
+              <h2 className="font-semibold text-sm sm:text-base text-slate-100 truncate">
                 {chat?.type === 'direct' || callContext === 'DIRECT_CALL'
                   ? `${chat?.title} · Direct Video Call`
                   : `${chat?.title} · Group Video Call`}
@@ -413,7 +413,7 @@ export default function GroupVideoCallStage({
                 {formatTimer(callDuration)}
               </span>
             </div>
-            <p className="text-stone-400 text-xs truncate">
+            <p className="text-slate-400 text-xs truncate">
               {activeParticipants.length} Connected Participant{activeParticipants.length === 1 ? '' : 's'} · High-Precision WebRTC
             </p>
           </div>
@@ -432,7 +432,7 @@ export default function GroupVideoCallStage({
               <span className="text-[10px] underline ml-1">Unpin</span>
             </button>
           ) : (
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-stone-400 bg-stone-800/80 px-2.5 py-1 rounded-lg">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-400 bg-slate-800/80 px-2.5 py-1 rounded-lg">
               <span className="material-symbols-outlined text-[15px] text-emerald-400">graphic_eq</span>
               <span>Auto Active Speaker</span>
             </span>
@@ -441,7 +441,7 @@ export default function GroupVideoCallStage({
           {/* Minimize / PiP button */}
           <button
             onClick={() => setIsMinimized(true)}
-            className="w-9 h-9 rounded-xl glass-dark-icon-btn text-stone-300 hover:text-white flex items-center justify-center transition-all"
+            className="w-9 h-9 rounded-xl glass-dark-icon-btn text-slate-300 hover:text-white flex items-center justify-center transition-all"
             title="Minimize to Picture-in-Picture floating view"
           >
             <span className="material-symbols-outlined text-[19px]">picture_in_picture_alt</span>
@@ -452,21 +452,21 @@ export default function GroupVideoCallStage({
       {/* MAIN VIDEO STAGE AREA */}
       <div className="flex-1 flex overflow-hidden relative">
         {/* VIDEO DISPLAY CANVAS */}
-        <main className="flex-1 flex flex-col p-3 sm:p-4 gap-3 overflow-hidden bg-gradient-to-b from-stone-950 via-stone-900 to-stone-950">
+        <main className="flex-1 flex flex-col p-3 sm:p-4 gap-3 overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
           {layoutMode === 'stage' ? (
             /* STAGE VIEW: One large primary video + row/grid of secondary tiles */
             <div className="flex-1 flex flex-col lg:flex-row gap-3 min-h-0">
               {/* PRIMARY PROMINENT VIDEO STAGE */}
-              <div className="flex-1 relative rounded-2xl overflow-hidden bg-stone-900 border border-stone-800 shadow-2xl flex items-center justify-center group min-h-[280px]">
+              <div className="flex-1 relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl flex items-center justify-center group min-h-[280px]">
                 {/* Screen Share Stage */}
                 {primaryParticipant?.isScreen ? (
-                  <div className="w-full h-full bg-stone-950 flex flex-col items-center justify-center p-4 relative">
+                  <div className="w-full h-full bg-slate-950 flex flex-col items-center justify-center p-4 relative">
                     {/* Simulated or Real Screen Video Feed */}
-                    <div className="w-full h-full rounded-xl bg-stone-900 border border-stone-700 p-4 flex flex-col justify-between shadow-inner">
-                      <div className="flex items-center justify-between pb-3 border-b border-stone-800">
+                    <div className="w-full h-full rounded-xl bg-slate-900 border border-slate-700 p-4 flex flex-col justify-between shadow-inner">
+                      <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                         <div className="flex items-center gap-2">
                           <span className="material-symbols-outlined text-secondary text-[20px]">terminal</span>
-                          <span className="font-mono text-sm font-semibold text-stone-200">
+                          <span className="font-mono text-sm font-semibold text-slate-200">
                             telemetry-cluster-benchmark.timescale.log
                           </span>
                         </div>
@@ -474,13 +474,13 @@ export default function GroupVideoCallStage({
                           14,200 pkg/sec · Ingest OK
                         </span>
                       </div>
-                      <div className="font-mono text-xs text-stone-300 space-y-1.5 overflow-y-auto py-2">
+                      <div className="font-mono text-xs text-slate-300 space-y-1.5 overflow-y-auto py-2">
                         <p className="text-secondary">[INGEST_RUNNER] Ingest thread #4: hypertable chunking 25ms SLA verified.</p>
-                        <p className="text-stone-400">[POSTGRES_EXPLAIN] Execution time: 18.4ms (Bitmap Heap Scan on telemetry_p2026_10)</p>
+                        <p className="text-slate-400">[POSTGRES_EXPLAIN] Execution time: 18.4ms (Bitmap Heap Scan on telemetry_p2026_10)</p>
                         <p className="text-emerald-400">[TIMESCALEDB] Chunk size: 85.4 MB compression ratio: 84.8% lossless.</p>
-                        <p className="text-stone-400">[SIMULATION] Accelerometer 3-axis gyro buffer stability 99.98%.</p>
+                        <p className="text-slate-400">[SIMULATION] Accelerometer 3-axis gyro buffer stability 99.98%.</p>
                       </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-stone-800 text-[11px] text-stone-400">
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-[11px] text-slate-400">
                         <span>Presenting: Sachin Varma (Staff Eng · Systems)</span>
                         <button
                           onClick={handleToggleScreenShare}
@@ -504,27 +504,27 @@ export default function GroupVideoCallStage({
                       />
                     ) : (
                       /* Live simulated realistic camera feed for Sachin */
-                      <div className="w-full h-full bg-gradient-to-br from-stone-800 via-stone-850 to-stone-900 flex flex-col items-center justify-center relative overflow-hidden">
+                      <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-850 to-slate-900 flex flex-col items-center justify-center relative overflow-hidden">
                         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.06)_0,transparent_70%)]" />
                         <div className="relative flex flex-col items-center">
                           <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-primary flex items-center justify-center text-3xl font-bold ring-4 ring-primary-container shadow-2xl text-on-primary">
                             SV
                           </div>
-                          <span className="mt-3 text-stone-200 font-medium text-sm sm:text-base">
+                          <span className="mt-3 text-slate-200 font-medium text-sm sm:text-base">
                             Sachin Varma (You)
                           </span>
-                          <span className="text-xs text-stone-400">Camera Feed Active · 1080p 60fps</span>
+                          <span className="text-xs text-slate-400">Camera Feed Active · 1080p 60fps</span>
                         </div>
                       </div>
                     )
                   ) : (
                     /* Local user camera off */
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-stone-900 gap-2">
-                      <div className="w-24 h-24 rounded-full bg-stone-800 flex items-center justify-center text-3xl font-bold text-stone-400 ring-2 ring-stone-700">
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 gap-2">
+                      <div className="w-24 h-24 rounded-full bg-slate-800 flex items-center justify-center text-3xl font-bold text-slate-400 ring-2 ring-slate-700">
                         SV
                       </div>
-                      <p className="text-stone-300 font-medium">Sachin Varma</p>
-                      <span className="px-2 py-0.5 rounded bg-stone-800 text-stone-400 text-xs flex items-center gap-1">
+                      <p className="text-slate-300 font-medium">Sachin Varma</p>
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-xs flex items-center gap-1">
                         <span className="material-symbols-outlined text-[14px]">videocam_off</span>
                         Camera Off
                       </span>
@@ -533,7 +533,7 @@ export default function GroupVideoCallStage({
                 ) : (
                   /* Remote participant in primary stage */
                   primaryParticipant?.hasCamera ? (
-                    <div className={`w-full h-full bg-gradient-to-br ${primaryParticipant.videoGradient || 'from-stone-800 to-stone-900'} flex items-center justify-center relative overflow-hidden`}>
+                    <div className={`w-full h-full bg-gradient-to-br ${primaryParticipant.videoGradient || 'from-slate-800 to-slate-900'} flex items-center justify-center relative overflow-hidden`}>
                       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.05),transparent)]" />
                       
                       {primaryParticipant.isAi ? (
@@ -545,13 +545,13 @@ export default function GroupVideoCallStage({
                                 {primaryParticipant.icon || 'smart_toy'}
                               </span>
                             </div>
-                            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-stone-900 flex items-center justify-center text-[10px] font-bold">
+                            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-slate-900 flex items-center justify-center text-[10px] font-bold">
                               AI
                             </span>
                           </div>
                           <div className="text-center">
-                            <p className="font-semibold text-lg text-stone-100">{primaryParticipant.name}</p>
-                            <p className="text-xs text-stone-400 font-mono mt-0.5">Autonomous Telemetry Verification Node</p>
+                            <p className="font-semibold text-lg text-slate-100">{primaryParticipant.name}</p>
+                            <p className="text-xs text-slate-400 font-mono mt-0.5">Autonomous Telemetry Verification Node</p>
                             <div className="flex items-center justify-center gap-1 mt-2">
                               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                               <span className="text-[11px] text-emerald-400 font-mono">Real-time Deliberation Active</span>
@@ -561,22 +561,22 @@ export default function GroupVideoCallStage({
                       ) : (
                         /* Human participant with active camera */
                         <div className="flex flex-col items-center gap-2">
-                          <div className={`w-28 h-28 rounded-full bg-stone-700/80 flex items-center justify-center text-3xl font-bold ring-4 ${primaryParticipant.isSpeaking ? 'ring-emerald-400 ring-offset-4 ring-offset-stone-900' : 'ring-stone-600'} shadow-2xl`}>
+                          <div className={`w-28 h-28 rounded-full bg-slate-700/80 flex items-center justify-center text-3xl font-bold ring-4 ${primaryParticipant.isSpeaking ? 'ring-emerald-400 ring-offset-4 ring-offset-slate-900' : 'ring-slate-600'} shadow-2xl`}>
                             {primaryParticipant.avatar}
                           </div>
-                          <p className="font-semibold text-base sm:text-lg text-stone-100">{primaryParticipant.name}</p>
-                          <p className="text-xs text-stone-400">{primaryParticipant.role}</p>
+                          <p className="font-semibold text-base sm:text-lg text-slate-100">{primaryParticipant.name}</p>
+                          <p className="text-xs text-slate-400">{primaryParticipant.role}</p>
                         </div>
                       )}
                     </div>
                   ) : (
                     /* Remote participant camera off */
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-stone-900 gap-2">
-                      <div className="w-24 h-24 rounded-full bg-stone-800 flex items-center justify-center text-3xl font-bold text-stone-400 ring-2 ring-stone-700">
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 gap-2">
+                      <div className="w-24 h-24 rounded-full bg-slate-800 flex items-center justify-center text-3xl font-bold text-slate-400 ring-2 ring-slate-700">
                         {primaryParticipant?.avatar}
                       </div>
-                      <p className="text-stone-300 font-medium">{primaryParticipant?.name}</p>
-                      <span className="px-2 py-0.5 rounded bg-stone-800 text-stone-400 text-xs flex items-center gap-1">
+                      <p className="text-slate-300 font-medium">{primaryParticipant?.name}</p>
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-xs flex items-center gap-1">
                         <span className="material-symbols-outlined text-[14px]">videocam_off</span>
                         Camera Disabled
                       </span>
@@ -587,14 +587,14 @@ export default function GroupVideoCallStage({
                 {/* Primary Stage Bottom Overlay (Name, Role, Mic Status, Pin) */}
                 <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 z-20 pointer-events-none">
                   <div className="flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/10 text-xs pointer-events-auto">
-                    <span className="font-semibold text-stone-100">{primaryParticipant?.name}</span>
+                    <span className="font-semibold text-slate-100">{primaryParticipant?.name}</span>
                     {primaryParticipant?.isAi && (
                       <span className="px-1.5 py-0.2 rounded bg-primary text-white text-[10px] font-mono">
                         AI Agent
                       </span>
                     )}
-                    <span className="text-stone-400">·</span>
-                    <span className="material-symbols-outlined text-[15px] text-stone-300">
+                    <span className="text-slate-400">·</span>
+                    <span className="material-symbols-outlined text-[15px] text-slate-300">
                       {primaryParticipant?.isMuted ? 'mic_off' : 'mic'}
                     </span>
                     {primaryParticipant?.isSpeaking && (
@@ -618,7 +618,7 @@ export default function GroupVideoCallStage({
                     ) : (
                       <button
                         onClick={() => setPinnedParticipantId(primaryParticipant?.id)}
-                        className="px-2.5 py-1 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/10 text-xs text-stone-300 hover:text-white flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/10 text-xs text-slate-300 hover:text-white flex items-center gap-1"
                         title="Pin this participant to stage"
                       >
                         <span className="material-symbols-outlined text-[15px]">push_pin</span>
@@ -640,12 +640,12 @@ export default function GroupVideoCallStage({
                       key={participant.id}
                       onClick={() => handleTileClick(participant.id)}
                       onDoubleClick={() => handleTileClick(participant.id)}
-                      className={`relative w-44 lg:w-full aspect-video rounded-xl overflow-hidden bg-stone-900 border cursor-pointer transition-all hover:scale-[1.02] flex-shrink-0 group ${
+                      className={`relative w-44 lg:w-full aspect-video rounded-xl overflow-hidden bg-slate-900 border cursor-pointer transition-all hover:scale-[1.02] flex-shrink-0 group ${
                         isPinned 
                           ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-lg' 
                           : isSpeaking 
                             ? 'border-emerald-500 ring-2 ring-emerald-500/50 shadow-md' 
-                            : 'border-stone-800 hover:border-stone-700'
+                            : 'border-slate-800 hover:border-slate-700'
                       }`}
                       title="Click to feature on main stage, double-click to pin"
                     >
@@ -661,42 +661,42 @@ export default function GroupVideoCallStage({
                               className="w-full h-full object-cover transform -scale-x-100"
                             />
                           ) : (
-                            <div className="w-full h-full bg-gradient-to-br from-stone-800 to-stone-900 flex items-center justify-center">
+                            <div className="w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center">
                               <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-white font-bold text-sm">
                                 SV
                               </div>
                             </div>
                           )
                         ) : (
-                          <div className="w-full h-full bg-stone-900 flex flex-col items-center justify-center gap-1">
-                            <div className="w-10 h-10 rounded-full bg-stone-800 flex items-center justify-center text-xs font-semibold text-stone-400">
+                          <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center gap-1">
+                            <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-xs font-semibold text-slate-400">
                               SV
                             </div>
-                            <span className="text-[10px] text-stone-400">Camera Off</span>
+                            <span className="text-[10px] text-slate-400">Camera Off</span>
                           </div>
                         )
                       ) : participant.hasCamera ? (
-                        <div className={`w-full h-full bg-gradient-to-br ${participant.videoGradient || 'from-stone-800 to-stone-900'} flex items-center justify-center relative`}>
+                        <div className={`w-full h-full bg-gradient-to-br ${participant.videoGradient || 'from-slate-800 to-slate-900'} flex items-center justify-center relative`}>
                           <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-base font-bold">
                             {participant.avatar}
                           </div>
                         </div>
                       ) : (
-                        <div className="w-full h-full bg-stone-900 flex flex-col items-center justify-center gap-1">
-                          <div className="w-10 h-10 rounded-full bg-stone-800 flex items-center justify-center text-xs font-semibold text-stone-400">
+                        <div className="w-full h-full bg-slate-900 flex flex-col items-center justify-center gap-1">
+                          <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-xs font-semibold text-slate-400">
                             {participant.avatar}
                           </div>
-                          <span className="text-[10px] text-stone-400">Camera Off</span>
+                          <span className="text-[10px] text-slate-400">Camera Off</span>
                         </div>
                       )}
 
                       {/* Participant Tile Footer Overlay */}
                       <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-center justify-between text-[11px]">
-                        <span className="truncate max-w-[120px] font-medium text-stone-200">
+                        <span className="truncate max-w-[120px] font-medium text-slate-200">
                           {participant.name}
                         </span>
                         <div className="flex items-center gap-1">
-                          <span className={`material-symbols-outlined text-[13px] ${participant.isMuted ? 'text-red-400' : 'text-stone-300'}`}>
+                          <span className={`material-symbols-outlined text-[13px] ${participant.isMuted ? 'text-red-400' : 'text-slate-300'}`}>
                             {participant.isMuted ? 'mic_off' : 'mic'}
                           </span>
                           {isPinned && (
@@ -736,12 +736,12 @@ export default function GroupVideoCallStage({
                   <div
                     key={participant.id}
                     onClick={() => handleTileClick(participant.id)}
-                    className={`relative rounded-2xl overflow-hidden bg-stone-900 border cursor-pointer flex items-center justify-center min-h-[180px] transition-all hover:scale-[1.01] ${
+                    className={`relative rounded-2xl overflow-hidden bg-slate-900 border cursor-pointer flex items-center justify-center min-h-[180px] transition-all hover:scale-[1.01] ${
                       isPinned 
                         ? 'border-amber-400 ring-2 ring-amber-400' 
                         : isSpeaking 
                           ? 'border-emerald-500 ring-2 ring-emerald-500' 
-                          : 'border-stone-800'
+                          : 'border-slate-800'
                     }`}
                   >
                     {participant.isSelf ? (
@@ -755,40 +755,40 @@ export default function GroupVideoCallStage({
                             className="w-full h-full object-cover transform -scale-x-100"
                           />
                         ) : (
-                          <div className="w-full h-full bg-stone-800 flex items-center justify-center">
+                          <div className="w-full h-full bg-slate-800 flex items-center justify-center">
                             <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-xl font-bold text-white">
                               SV
                             </div>
                           </div>
                         )
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-stone-900 gap-1.5">
-                          <div className="w-14 h-14 rounded-full bg-stone-800 flex items-center justify-center text-lg font-bold text-stone-400">
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 gap-1.5">
+                          <div className="w-14 h-14 rounded-full bg-slate-800 flex items-center justify-center text-lg font-bold text-slate-400">
                             SV
                           </div>
-                          <span className="text-xs text-stone-400">Camera Off</span>
+                          <span className="text-xs text-slate-400">Camera Off</span>
                         </div>
                       )
                     ) : participant.hasCamera ? (
-                      <div className={`w-full h-full bg-gradient-to-br ${participant.videoGradient || 'from-stone-800 to-stone-900'} flex items-center justify-center`}>
+                      <div className={`w-full h-full bg-gradient-to-br ${participant.videoGradient || 'from-slate-800 to-slate-900'} flex items-center justify-center`}>
                         <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center text-xl font-bold">
                           {participant.avatar}
                         </div>
                       </div>
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center bg-stone-900 gap-1.5">
-                        <div className="w-14 h-14 rounded-full bg-stone-800 flex items-center justify-center text-lg font-bold text-stone-400">
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 gap-1.5">
+                        <div className="w-14 h-14 rounded-full bg-slate-800 flex items-center justify-center text-lg font-bold text-slate-400">
                           {participant.avatar}
                         </div>
-                        <span className="text-xs text-stone-400">Camera Off</span>
+                        <span className="text-xs text-slate-400">Camera Off</span>
                       </div>
                     )}
 
                     {/* Footer Info */}
                     <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-center justify-between text-xs">
-                      <span className="font-medium text-stone-200">{participant.name}</span>
+                      <span className="font-medium text-slate-200">{participant.name}</span>
                       <div className="flex items-center gap-1.5">
-                        <span className={`material-symbols-outlined text-[15px] ${participant.isMuted ? 'text-red-400' : 'text-stone-300'}`}>
+                        <span className={`material-symbols-outlined text-[15px] ${participant.isMuted ? 'text-red-400' : 'text-slate-300'}`}>
                           {participant.isMuted ? 'mic_off' : 'mic'}
                         </span>
                         {isPinned && <span className="material-symbols-outlined text-[15px] text-amber-400">push_pin</span>}
@@ -803,9 +803,9 @@ export default function GroupVideoCallStage({
 
         {/* IN-CALL SECONDARY SIDE DRAWER (Chat or Participants) */}
         {activeSideDrawer && (
-          <aside className="w-80 sm:w-88 flex-shrink-0 bg-stone-900 border-l border-stone-800 flex flex-col z-30 transition-all animate-in slide-in-from-right duration-200">
+          <aside className="w-80 sm:w-88 flex-shrink-0 bg-slate-900 border-l border-slate-800 flex flex-col z-30 transition-all animate-in slide-in-from-right duration-200">
             {/* Drawer Header */}
-            <div className="p-3 border-b border-stone-800 flex items-center justify-between">
+            <div className="p-3 border-b border-slate-800 flex items-center justify-between">
               <h3 className="font-semibold text-sm capitalize flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[18px]">
                   {activeSideDrawer === 'participants' ? 'group' : 'chat'}
@@ -814,7 +814,7 @@ export default function GroupVideoCallStage({
               </h3>
               <button
                 onClick={() => setActiveSideDrawer(null)}
-                className="w-7 h-7 rounded-full glass-dark-icon-btn flex items-center justify-center text-stone-400 hover:text-white"
+                className="w-7 h-7 rounded-full glass-dark-icon-btn flex items-center justify-center text-slate-400 hover:text-white"
               >
                 <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
@@ -826,22 +826,22 @@ export default function GroupVideoCallStage({
                 {activeParticipants.map((p) => (
                   <div
                     key={p.id}
-                    className="p-2 rounded-xl bg-stone-800/60 border border-stone-800 flex items-center justify-between text-xs"
+                    className="p-2 rounded-xl bg-slate-800/60 border border-slate-800 flex items-center justify-between text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-stone-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
                         {p.avatar}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1">
-                          <p className="font-medium text-stone-200 truncate">{p.name}</p>
+                          <p className="font-medium text-slate-200 truncate">{p.name}</p>
                           {p.isAi && (
                             <span className="px-1 py-0.2 rounded bg-primary text-white text-[9px] font-mono">
                               AI
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-stone-400 truncate">
+                        <p className="text-[10px] text-slate-400 truncate">
                           {p.hasCamera ? 'Camera ON' : 'Camera OFF'} · {p.isMuted ? 'Muted' : 'Mic ON'}
                         </p>
                       </div>
@@ -850,7 +850,7 @@ export default function GroupVideoCallStage({
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button
                         onClick={() => handleTileClick(p.id)}
-                        className={`p-1 rounded ${pinnedParticipantId === p.id ? 'text-amber-400' : 'text-stone-400 hover:text-white'}`}
+                        className={`p-1 rounded ${pinnedParticipantId === p.id ? 'text-amber-400' : 'text-slate-400 hover:text-white'}`}
                         title={pinnedParticipantId === p.id ? 'Unpin' : 'Pin to stage'}
                       >
                         <span className="material-symbols-outlined text-[16px]">push_pin</span>
@@ -866,23 +866,23 @@ export default function GroupVideoCallStage({
               <div className="flex-1 flex flex-col min-h-0">
                 <div className="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
                   {inCallMessages.map((msg) => (
-                    <div key={msg.id} className="p-2 rounded-lg bg-stone-800/80 border border-stone-700/60">
-                      <div className="flex items-center justify-between mb-0.5 text-stone-400 text-[10px]">
-                        <span className="font-semibold text-stone-200">{msg.sender}</span>
+                    <div key={msg.id} className="p-2 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                      <div className="flex items-center justify-between mb-0.5 text-slate-400 text-[10px]">
+                        <span className="font-semibold text-slate-200">{msg.sender}</span>
                         <span>{msg.time}</span>
                       </div>
-                      <p className="text-stone-300">{msg.text}</p>
+                      <p className="text-slate-300">{msg.text}</p>
                     </div>
                   ))}
                 </div>
 
-                <form onSubmit={handleInCallSendMessage} className="p-2.5 border-t border-stone-800 flex gap-2">
+                <form onSubmit={handleInCallSendMessage} className="p-2.5 border-t border-slate-800 flex gap-2">
                   <input
                     type="text"
                     value={inCallMessage}
                     onChange={(e) => setInCallMessage(e.target.value)}
                     placeholder="Type in-call message..."
-                    className="flex-1 px-3 py-1.5 rounded-lg bg-stone-800 border border-stone-700 text-xs text-white focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="flex-1 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                   <button
                     type="submit"
@@ -898,7 +898,7 @@ export default function GroupVideoCallStage({
       </div>
 
       {/* BOTTOM FLOATING CALL CONTROLS BAR */}
-      <footer className="flex-shrink-0 p-3 bg-stone-900/90 backdrop-blur-md border-t border-stone-800 flex items-center justify-center gap-2 sm:gap-3 z-30 flex-wrap">
+      <footer className="flex-shrink-0 p-3 bg-slate-900/90 backdrop-blur-md border-t border-slate-800 flex items-center justify-center gap-2 sm:gap-3 z-30 flex-wrap">
         {/* Microphone Toggle */}
         <button
           onClick={() => setIsMicOn(!isMicOn)}
@@ -966,7 +966,7 @@ export default function GroupVideoCallStage({
           title="Toggle participants panel"
         >
           <span className="material-symbols-outlined text-[22px]">group</span>
-          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-stone-700 text-[10px] font-bold border border-stone-900">
+          <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-slate-700 text-[10px] font-bold border border-slate-900">
             {activeParticipants.length}
           </span>
         </button>
@@ -997,3 +997,4 @@ export default function GroupVideoCallStage({
     </div>
   );
 }
+

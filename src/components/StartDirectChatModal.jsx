@@ -178,7 +178,7 @@ export default function StartDirectChatModal({ currentUser, onClose, onSelectCha
                       <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
                         {u.role_title || 'Software Engineer'}
                         {u.is_online ? (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-medium"> · Online</span>
+                          <span className="text-primary font-medium"> · Online</span>
                         ) : u.last_seen_at ? (
                           <span> · {formatLastSeen(u.last_seen_at)}</span>
                         ) : null}

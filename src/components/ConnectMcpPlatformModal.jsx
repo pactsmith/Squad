@@ -9,9 +9,9 @@ const MCP_PLATFORMS = [
     desc: 'Read repositories, explore tree structure, review PRs, and inspect issues.',
     scope: 'Issues, PRs & Commits',
     icon: 'code_blocks',
-    color: 'text-indigo-600',
-    bg: 'bg-indigo-50 dark:bg-indigo-950/40',
-    border: 'border-indigo-200 dark:border-indigo-800'
+    color: 'text-primary',
+    bg: 'bg-primary/5',
+    border: 'border-primary/15'
   },
   {
     id: 'mcp-postgres',
@@ -20,9 +20,9 @@ const MCP_PLATFORMS = [
     desc: 'Inspect database tables, review EXPLAIN query plans, and run read-only queries.',
     scope: 'Read-only Schema & Queries',
     icon: 'database',
-    color: 'text-emerald-600',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/40',
-    border: 'border-emerald-200 dark:border-emerald-800'
+    color: 'text-primary',
+    bg: 'bg-primary/5',
+    border: 'border-primary/15'
   },
   {
     id: 'mcp-filesystem',
@@ -31,9 +31,9 @@ const MCP_PLATFORMS = [
     desc: 'Access workspace files, architectural diagrams, and project markdown specs.',
     scope: 'Directory Read/Write',
     icon: 'folder_open',
-    color: 'text-amber-600',
-    bg: 'bg-amber-50 dark:bg-amber-950/40',
-    border: 'border-amber-200 dark:border-amber-800'
+    color: 'text-secondary',
+    bg: 'bg-secondary/5',
+    border: 'border-secondary/15'
   },
   {
     id: 'mcp-linear',
@@ -42,9 +42,9 @@ const MCP_PLATFORMS = [
     desc: 'Synchronize sprint backlog, create engineering tickets, and update issue states.',
     scope: 'Issue Tracking & Sprints',
     icon: 'task_alt',
-    color: 'text-sky-600',
-    bg: 'bg-sky-50 dark:bg-sky-950/40',
-    border: 'border-sky-200 dark:border-sky-800'
+    color: 'text-primary',
+    bg: 'bg-primary/5',
+    border: 'border-primary/15'
   },
   {
     id: 'mcp-slack',
@@ -53,9 +53,9 @@ const MCP_PLATFORMS = [
     desc: 'Forward incident alerts, sync squad threads, and notify on-call channels.',
     scope: 'Channel Messaging',
     icon: 'forum',
-    color: 'text-purple-600',
-    bg: 'bg-purple-50 dark:bg-purple-950/40',
-    border: 'border-purple-200 dark:border-purple-800'
+    color: 'text-primary',
+    bg: 'bg-primary/5',
+    border: 'border-primary/15'
   },
   {
     id: 'mcp-search',
@@ -64,9 +64,9 @@ const MCP_PLATFORMS = [
     desc: 'Autonomous web research for library documentation, release notes, and debugging.',
     scope: 'Live Web Intelligence',
     icon: 'travel_explore',
-    color: 'text-orange-600',
-    bg: 'bg-orange-50 dark:bg-orange-950/40',
-    border: 'border-orange-200 dark:border-orange-800'
+    color: 'text-secondary',
+    bg: 'bg-secondary/5',
+    border: 'border-secondary/15'
   }
 ];
 
@@ -232,7 +232,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
                         onClick={() => handleTogglePlatform(platform)}
                         className={`px-3 py-1.5 rounded-xl font-label-md text-label-sm font-semibold flex items-center gap-1.5 transition-all shadow-xs ${
                           connected
-                            ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-error-container/40 hover:text-error hover:border-error/30'
+                            ? 'bg-primary/10 border border-primary/20 text-primary hover:bg-error-container/40 hover:text-error hover:border-error/30'
                             : 'glass-icon-btn-active text-white'
                         }`}
                       >

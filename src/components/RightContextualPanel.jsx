@@ -275,7 +275,7 @@ export default function RightContextualPanel({
                           <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
                             {chat.type === 'direct'
                               ? (member.online ? (
-                                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">Active now</span>
+                                  <span className="text-primary font-medium">Active now</span>
                                 ) : (
                                   formatLastSeen(member.lastSeenAt)
                                 ))
@@ -474,8 +474,8 @@ export default function RightContextualPanel({
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-code-sm text-[10px] font-semibold flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                            <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-primary font-code-sm text-[10px] font-semibold flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                               <span>Connected</span>
                             </span>
                             {isAdminOrOwner && (
@@ -639,7 +639,7 @@ export default function RightContextualPanel({
                         </span>
                         <span className="font-medium text-on-surface text-[12px]">{tool.name}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-code-sm text-[10px] font-semibold">
+                      <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-code-sm text-[10px] font-semibold">
                         Connected
                       </span>
                     </div>

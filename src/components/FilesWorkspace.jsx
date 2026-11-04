@@ -668,8 +668,8 @@ export default function FilesWorkspace() {
                   {activeMode === 'code' ? currentContent : currentDiff}
                 </pre>
               ) : (
-                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-400 space-y-2">
-                  <span className="material-symbols-outlined text-4xl text-zinc-600">code</span>
+                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400 space-y-2">
+                  <span className="material-symbols-outlined text-4xl text-slate-600">code</span>
                   <p className="text-xs font-medium">Select a file from the repository tree on the left.</p>
                 </div>
               )}

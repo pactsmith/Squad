@@ -534,7 +534,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         isMuted: false,
         isSpeaking: false,
         isAi: false,
-        videoGradient: 'from-blue-900/40 via-stone-800 to-indigo-950/60'
+        videoGradient: 'from-blue-900/40 via-slate-800 to-indigo-950/60'
       }
     ];
 
@@ -582,11 +582,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     }
 
     const gradients = [
-      'from-amber-900/40 via-stone-800 to-amber-950/60',
-      'from-cyan-900/40 via-stone-800 to-slate-900',
+      'from-amber-900/40 via-slate-800 to-amber-950/60',
+      'from-cyan-900/40 via-slate-800 to-slate-900',
       'from-indigo-950 via-slate-900 to-blue-950',
-      'from-emerald-950 via-stone-900 to-teal-950',
-      'from-rose-950 via-stone-900 to-purple-950'
+      'from-emerald-950 via-slate-900 to-teal-950',
+      'from-rose-950 via-slate-900 to-purple-950'
     ];
 
     const groupParticipantObjects = [
@@ -1137,7 +1137,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       {chat.title}
                     </span>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || 'Today'}</span>
+                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || 'Today'}</span>
                       {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                       <button
                         onClick={(e) => handleOpenChatMenu(chat, e)}
@@ -1183,13 +1183,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       {(chat.isUnread || (chat.unreadCount > 0)) && (
                         chat.unreadCount > 0 ? (
                           <span 
-                            className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald-600 text-white font-code-sm text-[11px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-95 duration-150"
+                            className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary font-code-sm text-[11px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-95 duration-150"
                             title={`${chat.unreadCount} unread message${chat.unreadCount > 1 ? 's' : ''}`}
                           >
                             {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
                           </span>
                         ) : (
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" title="Unread message" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
                         )
                       )}
                     </div>
@@ -1294,8 +1294,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 <span>
                   {currentChat?.type === 'direct'
                     ? (currentChat?.online ? (
-                        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium text-xs">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        <span className="inline-flex items-center gap-1.5 text-primary font-medium text-xs">
+                          <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                           <span>Online</span>
                         </span>
                       ) : (
@@ -1990,7 +1990,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       position: { x: e.clientX, y: e.clientY }
                     });
                   }}
-                  className={`max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border border-surface-container-high/60 relative group`}
+                  className={`max-w-xl sm:max-w-2xl ${msg.isSelf ? 'bg-surface-container-low border-surface-container-high' : 'bg-surface-container-lowest border-surface-container-high/60'} rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border relative group`}
                 >
                   {/* Hover Dropdown Chevron Button (WhatsApp style) */}
                   <button
@@ -2126,7 +2126,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         {isRead ? (
                           // Double Blue Tick (Seen / Read by recipient)
                           <span 
-                            className="material-symbols-outlined text-[16px] text-[#53bdeb] transition-colors" 
+                            className="material-symbols-outlined text-[16px] text-primary transition-colors font-medium" 
                             title={`Read by ${otherReaders.map((r) => r.user_name || 'Recipient').join(', ')}`}
                           >
                             done_all
@@ -2134,7 +2134,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         ) : isDelivered ? (
                           // Double Grey Tick (Delivered to recipient device)
                           <span 
-                            className="material-symbols-outlined text-[16px] text-stone-400 transition-colors" 
+                            className="material-symbols-outlined text-[16px] text-outline transition-colors" 
                             title={`Delivered to ${otherDelivered.map((d) => d.user_name || 'Recipient').join(', ')}`}
                           >
                             done_all
@@ -2142,7 +2142,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         ) : (
                           // Single Grey Tick (Sent to server)
                           <span 
-                            className="material-symbols-outlined text-[16px] text-stone-400 transition-colors" 
+                            className="material-symbols-outlined text-[16px] text-outline transition-colors" 
                             title="Sent to server"
                           >
                             done
@@ -2283,10 +2283,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </div>
             </div>
           ) : currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner ? (
-            <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl text-xs font-medium">
+            <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 px-4 py-3 rounded-2xl text-xs font-medium">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="material-symbols-outlined text-[18px] text-amber-700 dark:text-amber-300">campaign</span>
+                  <span className="material-symbols-outlined text-[18px] text-amber-700">campaign</span>
                 </div>
                 <div>
                   <p className="font-semibold text-body-sm text-on-surface">Broadcast / Announcement Mode Active</p>
@@ -2924,8 +2924,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
       {/* TOAST NOTIFICATION FEEDBACK */}
       {showToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181b] text-zinc-100 px-4 py-2.5 rounded-2xl shadow-2xl border border-zinc-700/80 text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-          <span className="material-symbols-outlined text-[17px] text-primary">check_circle</span>
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-on-primary px-4 py-2.5 rounded-2xl shadow-2xl border border-primary-container text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <span className="material-symbols-outlined text-[17px] text-surface-container-low">check_circle</span>
           <span>{toastMessage}</span>
         </div>
       )}

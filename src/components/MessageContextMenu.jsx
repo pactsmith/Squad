@@ -68,7 +68,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
     <div
       ref={menuRef}
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="fixed z-50 w-52 bg-[#1b1e24] text-stone-200 border border-stone-800/80 rounded-2xl shadow-2xl p-1.5 select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
+      className="fixed z-50 w-52 bg-surface-container-lowest text-on-surface border border-surface-container-high rounded-2xl shadow-2xl p-1.5 select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="space-y-0.5">
@@ -78,9 +78,9 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('info', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-stone-300 group-hover:text-white">
+          <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
             info
           </span>
           <span className="text-[13.5px] font-normal">Message info</span>
@@ -92,9 +92,9 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('reply', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-stone-300 group-hover:text-white">
+          <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
             reply
           </span>
           <span className="text-[13.5px] font-normal">Reply</span>
@@ -106,9 +106,9 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('copy', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-stone-300 group-hover:text-white">
+          <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
             content_copy
           </span>
           <span className="text-[13.5px] font-normal">Copy</span>
@@ -120,9 +120,9 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('forward', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-stone-300 group-hover:text-white">
+          <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
             forward
           </span>
           <span className="text-[13.5px] font-normal">Forward</span>
@@ -134,9 +134,9 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('pin', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-stone-300 group-hover:text-white">
+          <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
             push_pin
           </span>
           <span className="text-[13.5px] font-normal">{isPinned ? 'Unpin' : 'Pin'}</span>
@@ -148,12 +148,12 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('ask-ai', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-indigo-400 group-hover:text-indigo-300">
+          <span className="material-symbols-outlined text-[19px] text-secondary group-hover:text-secondary">
             smart_toy
           </span>
-          <span className="text-[13.5px] font-normal">Ask Synapse AI</span>
+          <span className="text-[13.5px] font-normal text-secondary font-medium">Ask Synapse AI</span>
         </button>
 
         {/* 7. Star / Unstar */}
@@ -162,16 +162,16 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('star', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className={`material-symbols-outlined text-[19px] ${isStarred ? 'text-amber-400' : 'text-stone-300 group-hover:text-white'}`}>
+          <span className={`material-symbols-outlined text-[19px] ${isStarred ? 'text-amber-500' : 'text-on-surface-variant group-hover:text-primary'}`}>
             star
           </span>
           <span className="text-[13.5px] font-normal">{isStarred ? 'Unstar' : 'Star'}</span>
         </button>
 
         {/* Divider before Select */}
-        <div className="my-1 border-t border-stone-800" />
+        <div className="my-1 border-t border-surface-container" />
 
         {/* 8. Select */}
         <button
@@ -179,16 +179,16 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('select', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-stone-800 hover:text-white transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-stone-300 group-hover:text-white">
+          <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
             check_box
           </span>
           <span className="text-[13.5px] font-normal">Select</span>
         </button>
 
         {/* Divider before Delete */}
-        <div className="my-1 border-t border-stone-800" />
+        <div className="my-1 border-t border-surface-container" />
 
         {/* 9. Delete */}
         <button
@@ -196,9 +196,9 @@ export default function MessageContextMenu({ message, position, onClose, onActio
             onAction('delete', message);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors group cursor-pointer"
+          className="w-full px-3 py-2 rounded-xl flex items-center gap-3 text-left hover:bg-error-container/40 text-error hover:text-error transition-colors group cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[19px] text-red-400 group-hover:text-red-300">
+          <span className="material-symbols-outlined text-[19px] text-error group-hover:text-error">
             delete
           </span>
           <span className="text-[13.5px] font-normal">Delete</span>
@@ -207,4 +207,3 @@ export default function MessageContextMenu({ message, position, onClose, onActio
     </div>
   );
 }
-

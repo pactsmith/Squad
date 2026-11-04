@@ -58,7 +58,7 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
     <div
       ref={menuRef}
       style={{ left: `${left}px`, top: `${top}px` }}
-      className="fixed z-50 w-56 bg-[#18181b] text-zinc-200 border border-zinc-800 rounded-2xl shadow-2xl p-1.5 select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
+      className="fixed z-50 w-56 bg-surface-container-lowest text-on-surface border border-surface-container-high rounded-2xl shadow-2xl p-1.5 select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="space-y-0.5">
@@ -68,10 +68,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
             onAction('archive', chat);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+            <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
               {chat.isArchived ? 'unarchive' : 'archive'}
             </span>
             <span className="text-[13px] font-normal">{chat.isArchived ? 'Unarchive chat' : 'Archive chat'}</span>
@@ -93,10 +93,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
                 setActiveSubmenu(activeSubmenu === 'mute' ? null : 'mute');
               }
             }}
-            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+              <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
                 {chat.isMuted ? 'notifications_active' : 'notifications_off'}
               </span>
               <span className="text-[13px] font-normal">
@@ -104,7 +104,7 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
               </span>
             </div>
             {!chat.isMuted && (
-              <span className="material-symbols-outlined text-[16px] text-zinc-400">
+              <span className="material-symbols-outlined text-[16px] text-outline">
                 arrow_right
               </span>
             )}
@@ -112,7 +112,7 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
 
           {/* Mute Flyout Submenu */}
           {activeSubmenu === 'mute' && !chat.isMuted && (
-            <div className="absolute left-[calc(100%+4px)] top-0 w-36 bg-[#18181b] border border-zinc-800 rounded-xl shadow-2xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute left-[calc(100%+4px)] top-0 w-36 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-2xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100">
               {['8 hours', '1 week', 'Always'].map((duration) => (
                 <button
                   key={duration}
@@ -120,7 +120,7 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
                     onAction('mute', { chat, duration });
                     onClose();
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12px] text-zinc-200 hover:bg-zinc-800 hover:text-white transition-colors capitalize"
+                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-[12px] text-on-surface hover:bg-surface-container-low hover:text-primary transition-colors capitalize cursor-pointer"
                 >
                   {duration}
                 </button>
@@ -135,10 +135,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
             onAction('pin', chat);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+            <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
               push_pin
             </span>
             <span className="text-[13px] font-normal">{chat.isPinned ? 'Unpin chat' : 'Pin chat'}</span>
@@ -151,10 +151,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
             onAction('unread', chat);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+            <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
               {chat.isUnread ? 'mark_chat_read' : 'mark_chat_unread'}
             </span>
             <span className="text-[13px] font-normal">{chat.isUnread ? 'Mark as read' : 'Mark as unread'}</span>
@@ -167,10 +167,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
             onAction('favourite', chat);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+            <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
               {chat.isFavourite ? 'heart_broken' : 'favorite_border'}
             </span>
             <span className="text-[13px] font-normal">{chat.isFavourite ? 'Remove from favourites' : 'Add to favourites'}</span>
@@ -184,10 +184,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
               onAction('close', chat);
               onClose();
             }}
-            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+              <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
                 cancel
               </span>
               <span className="text-[13px] font-normal">Close chat</span>
@@ -203,22 +203,22 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
         >
           <button
             onClick={() => setActiveSubmenu(activeSubmenu === 'list' ? null : 'list')}
-            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+              <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
                 playlist_add
               </span>
               <span className="text-[13px] font-normal">Add to list</span>
             </div>
-            <span className="material-symbols-outlined text-[16px] text-zinc-400">
+            <span className="material-symbols-outlined text-[16px] text-outline">
               arrow_right
             </span>
           </button>
 
           {/* List Flyout Submenu */}
           {activeSubmenu === 'list' && (
-            <div className="absolute left-[calc(100%+4px)] top-0 w-40 bg-[#18181b] border border-zinc-800 rounded-xl shadow-2xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute left-[calc(100%+4px)] top-0 w-40 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-2xl p-1 z-50 animate-in fade-in zoom-in-95 duration-100">
               {['Work', 'Personal', 'Priority', 'Engineering Squad'].map((tag) => {
                 const isTagged = (chat.listTags || []).includes(tag);
                 return (
@@ -228,11 +228,11 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
                       onAction('listTag', { chat, tag });
                       onClose();
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-left text-[12px] text-zinc-200 hover:bg-zinc-800 hover:text-white transition-colors"
+                    className="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between text-left text-[12px] text-on-surface hover:bg-surface-container-low hover:text-primary transition-colors cursor-pointer"
                   >
                     <span>{tag}</span>
                     {isTagged && (
-                      <span className="material-symbols-outlined text-[14px] text-emerald-400">check</span>
+                      <span className="material-symbols-outlined text-[14px] text-primary">check</span>
                     )}
                   </button>
                 );
@@ -248,10 +248,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
               onAction('block', chat);
               onClose();
             }}
-            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+              <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
                 block
               </span>
               <span className="text-[13px] font-normal">{chat.isBlocked ? 'Unblock' : 'Block'}</span>
@@ -265,10 +265,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
             onAction('clear', chat);
             onClose();
           }}
-          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-zinc-800 hover:text-white transition-colors group"
+          className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-surface-container-low hover:text-primary transition-colors group cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-[19px] text-zinc-300 group-hover:text-white">
+            <span className="material-symbols-outlined text-[19px] text-on-surface-variant group-hover:text-primary">
               remove_circle_outline
             </span>
             <span className="text-[13px] font-normal">Clear chat</span>
@@ -282,10 +282,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
               onAction('exitGroup', chat);
               onClose();
             }}
-            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors group border-t border-zinc-800/80 mt-1"
+            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-error-container/40 text-error hover:text-error transition-colors group border-t border-surface-container mt-1 cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[19px] text-red-400 group-hover:text-red-300">
+              <span className="material-symbols-outlined text-[19px] text-error group-hover:text-error">
                 logout
               </span>
               <span className="text-[13px] font-medium">Exit group</span>
@@ -300,10 +300,10 @@ export default function ChatContextMenu({ chat, position, onClose, onAction }) {
               onAction('delete', chat);
               onClose();
             }}
-            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors group border-t border-zinc-800/80 mt-1"
+            className="w-full px-3 py-2 rounded-xl flex items-center justify-between text-left hover:bg-error-container/40 text-error hover:text-error transition-colors group border-t border-surface-container mt-1 cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <span className="material-symbols-outlined text-[19px] text-red-400 group-hover:text-red-300">
+              <span className="material-symbols-outlined text-[19px] text-error group-hover:text-error">
                 delete_outline
               </span>
               <span className="text-[13px] font-medium">Delete chat</span>

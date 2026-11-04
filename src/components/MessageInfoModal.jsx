@@ -145,8 +145,8 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
           <div className="flex items-start gap-4">
             <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
               isRead 
-                ? 'bg-sky-500/10 text-[#53bdeb]' 
-                : 'bg-surface-container text-stone-400'
+                ? 'bg-primary/10 text-primary' 
+                : 'bg-surface-container text-on-surface-variant/50'
             }`}>
               <span className="material-symbols-outlined text-[20px]">
                 done_all
@@ -156,7 +156,7 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
               <div className="flex items-center justify-between">
                 <h4 className="font-headline-sm text-body-md font-semibold text-on-surface flex items-center gap-1.5">
                   <span>Read</span>
-                  {isRead && <span className="w-1.5 h-1.5 rounded-full bg-[#53bdeb]" />}
+                  {isRead && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
                 </h4>
                 <span className={`font-code-sm text-code-sm ${isRead ? 'text-on-surface font-semibold' : 'text-on-surface-variant/50'}`}>
                   {readFormatted ? readFormatted.time : '—'}
@@ -176,8 +176,8 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
           <div className="flex items-start gap-4">
             <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
               isDelivered 
-                ? 'bg-surface-container-high text-stone-300' 
-                : 'bg-surface-container text-stone-400'
+                ? 'bg-surface-container-high text-on-surface-variant' 
+                : 'bg-surface-container text-on-surface-variant/50'
             }`}>
               <span className="material-symbols-outlined text-[20px]">
                 {isDelivered ? 'done_all' : 'done'}
@@ -204,7 +204,7 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
 
           {/* 3. SENT STATUS */}
           <div className="flex items-start gap-4">
-            <div className="w-9 h-9 rounded-full bg-surface-container text-stone-400 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="w-9 h-9 rounded-full bg-surface-container text-on-surface-variant/50 flex items-center justify-center flex-shrink-0 mt-0.5">
               <span className="material-symbols-outlined text-[20px]">
                 done
               </span>

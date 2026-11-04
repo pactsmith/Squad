@@ -63,7 +63,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
 
         {/* Informative Guidance */}
         {!isAdminOrOwner ? (
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800">
             <span className="material-symbols-outlined text-[18px] text-amber-600 flex-shrink-0">shield</span>
             <p>
               <strong>Read-Only Mode:</strong> Autonomous agent workforce routing is restricted to Squad Admins and the Squad Owner.
