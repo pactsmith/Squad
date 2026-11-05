@@ -73,6 +73,15 @@ const INITIAL_CHATS = {
         isSelf: true
       },
       {
+        id: 'msg-1b',
+        time: '12:41 PM',
+        type: 'message',
+        sender: 'Aman Sharma',
+        role: 'Staff Systems Eng',
+        text: 'I checked our ingest broker buffer metrics. Network bandwidth is fine, but the telemetry deserializer worker pool is hitting 85% CPU saturation during peak bursts.',
+        isSelf: false
+      },
+      {
         id: 'msg-2',
         time: '12:42 PM',
         type: 'message',
@@ -83,6 +92,15 @@ const INITIAL_CHATS = {
         isAgent: true,
         text: 'I examined the ingest pipeline benchmarks. The ingestion buffer worker pool can comfortably sustain up to 18,500 pkg/sec when batching 50ms windows. However, TimescaleDB compression policies require pre-defined column typing for hypertable chunks, so arbitrary sensor JSON payloads might cause compression bottlenecks.',
         toolUsed: 'PostgreSQL MCP'
+      },
+      {
+        id: 'msg-2b',
+        time: '12:43 PM',
+        type: 'message',
+        sender: 'Priya Shah',
+        role: 'Staff Product Manager',
+        text: 'Fleet partners need these raw crash telemetry packets saved without latency penalties—emergency dispatch SLAs depend on sub-200ms processing.',
+        isSelf: false
       },
       {
         id: 'msg-3',
@@ -600,7 +618,7 @@ function hydrateChat(chat) {
   };
 }
 
-const STORAGE_KEY = 'synapse_squad_chats_v1';
+const STORAGE_KEY = 'synapse_squad_chats_v2';
 export const STORAGE_KEY_PREFERENCES = 'synapse_chat_preferences_v1';
 
 export const THEME_PRESETS = {
@@ -680,7 +698,8 @@ export const DEFAULT_THEME_PREFERENCES = {
   fontSize: 'medium',      // 'small' | 'medium' | 'large'
   wallpaper: 'clean',      // 'clean' | 'grid' | 'dots'
   highlightSelf: true,
-  distinctAgentBorders: true
+  distinctAgentBorders: true,
+  distinctUserColors: true
 };
 
 function loadInitialPreferences() {

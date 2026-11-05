@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useChatStore, useThemePreferences } from '../data/chatStore';
-import { getAgentVisualIdentity } from '../data/agentRegistry';
+import { getAgentVisualIdentity, getHumanVisualIdentity } from '../data/agentRegistry';
 import GroupVideoCallStage from './GroupVideoCallStage';
 import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
@@ -1318,15 +1318,23 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             // STANDARD HUMAN MESSAGE (Self or Team member)
             const isSelf = Boolean(msg.isSelf);
             const initials = getHumanInitials(msg.sender);
+            const isDark = preferences.theme === 'midnight';
+            const humanVisual = getHumanVisualIdentity(msg.sender, msg.senderId || msg.sender, isDark);
+            const useColor = preferences.distinctUserColors !== false && !isSelf;
 
             return (
               <article key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'} my-1.5 sm:my-2`}>
                 <div className={`flex items-start gap-2.5 max-w-xl sm:max-w-2xl ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}>
                   
-                  {/* Human Avatar Pill with Initials (Self vs Peers) */}
+                  {/* Human Avatar Pill with Initials (Each user has their distinct color!) */}
                   {!isSelf ? (
                     <div 
-                      className="w-7 h-7 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs border border-surface-container mt-1 select-none"
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs border mt-1 select-none transition-transform hover:scale-105"
+                      style={{
+                        backgroundColor: useColor ? humanVisual.avatarBg : '#EEECE4',
+                        color: useColor ? humanVisual.avatarText : '#152434',
+                        borderColor: useColor ? `${humanVisual.accentColor}40` : '#E0DED4'
+                      }}
                       title={`${msg.sender} (${msg.role || 'Human Member'})`}
                     >
                       {initials}
@@ -1340,17 +1348,33 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     </div>
                   )}
 
-                  {/* Message Bubble Card */}
+                  {/* Message Bubble Card with Distinct User Color Accents */}
                   <div 
                     className={`rounded-2xl ${isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border relative group transition-all`}
                     style={{
-                      backgroundColor: isSelf && preferences.highlightSelf ? themePreset.humanSelfBg : themePreset.cardBg,
-                      borderColor: isSelf && preferences.highlightSelf ? themePreset.humanSelfBorder : themePreset.borderColor
+                      borderLeftWidth: useColor ? '3.5px' : '1px',
+                      borderLeftColor: useColor 
+                        ? humanVisual.accentColor 
+                        : (isSelf && preferences.highlightSelf ? themePreset.humanSelfBorder : themePreset.borderColor),
+                      backgroundColor: isSelf && preferences.highlightSelf 
+                        ? themePreset.humanSelfBg 
+                        : (useColor ? humanVisual.bubbleBg : themePreset.cardBg),
+                      borderColor: isSelf && preferences.highlightSelf 
+                        ? themePreset.humanSelfBorder 
+                        : (useColor ? humanVisual.bubbleBorder : themePreset.borderColor)
                     }}
                   >
                     <div className="flex items-center justify-between gap-3 mb-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-headline-sm text-label-md font-semibold text-primary" style={{ color: themePreset.textPrimary }}>
+                        {/* Member Name in their assigned distinct color */}
+                        <span 
+                          className="font-headline-sm text-label-md font-semibold"
+                          style={{ 
+                            color: isSelf 
+                              ? themePreset.textPrimary 
+                              : (useColor ? humanVisual.nameColor : themePreset.textPrimary) 
+                          }}
+                        >
                           {isSelf ? `You (${msg.sender})` : msg.sender}
                         </span>
                         {isSelf && (

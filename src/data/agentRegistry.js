@@ -490,3 +490,185 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
 export function getAgent(agentId) {
   return ALL_AGENTS[agentId] || null;
 }
+
+/**
+ * Distinct, accessible color palettes for human team members in group chats.
+ * Gives each user a unique personal color for their name, initial avatar, and message border.
+ */
+export const HUMAN_COLOR_PALETTES = [
+  {
+    id: 'indigo',
+    name: 'Indigo',
+    light: {
+      accentColor: '#4F46E5',
+      avatarBg: '#EEF2FF',
+      avatarText: '#3730A3',
+      nameColor: '#312E81',
+      bubbleBg: 'rgba(79, 70, 229, 0.035)',
+      bubbleBorder: 'rgba(79, 70, 229, 0.22)'
+    },
+    dark: {
+      accentColor: '#818CF8',
+      avatarBg: 'rgba(99, 102, 241, 0.25)',
+      avatarText: '#C7D2FE',
+      nameColor: '#A5B4FC',
+      bubbleBg: 'rgba(99, 102, 241, 0.12)',
+      bubbleBorder: 'rgba(99, 102, 241, 0.35)'
+    }
+  },
+  {
+    id: 'emerald',
+    name: 'Emerald',
+    light: {
+      accentColor: '#059669',
+      avatarBg: '#ECFDF5',
+      avatarText: '#065F46',
+      nameColor: '#047857',
+      bubbleBg: 'rgba(5, 150, 105, 0.035)',
+      bubbleBorder: 'rgba(5, 150, 105, 0.22)'
+    },
+    dark: {
+      accentColor: '#34D399',
+      avatarBg: 'rgba(16, 185, 129, 0.25)',
+      avatarText: '#A7F3D0',
+      nameColor: '#6EE7B7',
+      bubbleBg: 'rgba(16, 185, 129, 0.12)',
+      bubbleBorder: 'rgba(16, 185, 129, 0.35)'
+    }
+  },
+  {
+    id: 'rose',
+    name: 'Rose',
+    light: {
+      accentColor: '#E11D48',
+      avatarBg: '#FFF1F2',
+      avatarText: '#9F1239',
+      nameColor: '#BE123C',
+      bubbleBg: 'rgba(225, 29, 72, 0.035)',
+      bubbleBorder: 'rgba(225, 29, 72, 0.22)'
+    },
+    dark: {
+      accentColor: '#FB7185',
+      avatarBg: 'rgba(244, 63, 94, 0.25)',
+      avatarText: '#FECDD3',
+      nameColor: '#FDA4AF',
+      bubbleBg: 'rgba(244, 63, 94, 0.12)',
+      bubbleBorder: 'rgba(244, 63, 94, 0.35)'
+    }
+  },
+  {
+    id: 'amber',
+    name: 'Amber',
+    light: {
+      accentColor: '#D97706',
+      avatarBg: '#FFFBEB',
+      avatarText: '#92400E',
+      nameColor: '#B45309',
+      bubbleBg: 'rgba(217, 119, 6, 0.035)',
+      bubbleBorder: 'rgba(217, 119, 6, 0.22)'
+    },
+    dark: {
+      accentColor: '#FBBF24',
+      avatarBg: 'rgba(245, 158, 11, 0.25)',
+      avatarText: '#FDE68A',
+      nameColor: '#FCD34D',
+      bubbleBg: 'rgba(245, 158, 11, 0.12)',
+      bubbleBorder: 'rgba(245, 158, 11, 0.35)'
+    }
+  },
+  {
+    id: 'violet',
+    name: 'Violet',
+    light: {
+      accentColor: '#7C3AED',
+      avatarBg: '#F5F3FF',
+      avatarText: '#5B21B6',
+      nameColor: '#6D28D9',
+      bubbleBg: 'rgba(124, 58, 237, 0.035)',
+      bubbleBorder: 'rgba(124, 58, 237, 0.22)'
+    },
+    dark: {
+      accentColor: '#A78BFA',
+      avatarBg: 'rgba(139, 92, 246, 0.25)',
+      avatarText: '#DDD6FE',
+      nameColor: '#C4B5FD',
+      bubbleBg: 'rgba(139, 92, 246, 0.12)',
+      bubbleBorder: 'rgba(139, 92, 246, 0.35)'
+    }
+  },
+  {
+    id: 'cyan',
+    name: 'Cyan',
+    light: {
+      accentColor: '#0891B2',
+      avatarBg: '#ECFEFF',
+      avatarText: '#155E75',
+      nameColor: '#0E7490',
+      bubbleBg: 'rgba(8, 145, 178, 0.035)',
+      bubbleBorder: 'rgba(8, 145, 178, 0.22)'
+    },
+    dark: {
+      accentColor: '#22D3EE',
+      avatarBg: 'rgba(6, 182, 212, 0.25)',
+      avatarText: '#A5F3FC',
+      nameColor: '#67E8F9',
+      bubbleBg: 'rgba(6, 182, 212, 0.12)',
+      bubbleBorder: 'rgba(6, 182, 212, 0.35)'
+    }
+  },
+  {
+    id: 'orange',
+    name: 'Orange',
+    light: {
+      accentColor: '#EA580C',
+      avatarBg: '#FFF7ED',
+      avatarText: '#9A3412',
+      nameColor: '#C2410C',
+      bubbleBg: 'rgba(234, 88, 12, 0.035)',
+      bubbleBorder: 'rgba(234, 88, 12, 0.22)'
+    },
+    dark: {
+      accentColor: '#FB923C',
+      avatarBg: 'rgba(249, 115, 22, 0.25)',
+      avatarText: '#FED7AA',
+      nameColor: '#FDBA74',
+      bubbleBg: 'rgba(249, 115, 22, 0.12)',
+      bubbleBorder: 'rgba(249, 115, 22, 0.35)'
+    }
+  },
+  {
+    id: 'teal',
+    name: 'Teal',
+    light: {
+      accentColor: '#0D9488',
+      avatarBg: '#F0FDFA',
+      avatarText: '#115E59',
+      nameColor: '#0F766E',
+      bubbleBg: 'rgba(13, 148, 136, 0.035)',
+      bubbleBorder: 'rgba(13, 148, 136, 0.22)'
+    },
+    dark: {
+      accentColor: '#2DD4BF',
+      avatarBg: 'rgba(20, 184, 166, 0.25)',
+      avatarText: '#99F6E4',
+      nameColor: '#5EEAD4',
+      bubbleBg: 'rgba(20, 184, 166, 0.12)',
+      bubbleBorder: 'rgba(20, 184, 166, 0.35)'
+    }
+  }
+];
+
+/**
+ * Deterministically assigns a stable, distinctive color identity to any human user based on their name or ID.
+ * Guarantees that Aman Sharma is always one color, Rahul is another, Priya is another, etc.
+ */
+export function getHumanVisualIdentity(senderName = '', userId = '', isDark = false) {
+  const seed = (userId || senderName || 'User').trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const index = Math.abs(hash) % HUMAN_COLOR_PALETTES.length;
+  const palette = HUMAN_COLOR_PALETTES[index];
+  return isDark ? palette.dark : palette.light;
+}

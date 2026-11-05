@@ -296,4 +296,31 @@
   transform: translateY(-1.5px) scale(1.05);
 }
 
+/* Chat Wallpaper Canvas Patterns */
+.chat-pattern-grid {
+  background-image: 
+    linear-gradient(to right, rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.chat-pattern-dots {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1.2px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+/* Dark mode wallpaper pattern overrides */
+.theme-midnight .chat-pattern-grid,
+[data-theme="midnight"] .chat-pattern-grid {
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+}
+
+.theme-midnight .chat-pattern-dots,
+[data-theme="midnight"] .chat-pattern-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1.2px, transparent 1.2px);
+}
+
+
 
