@@ -601,6 +601,105 @@ function hydrateChat(chat) {
 }
 
 const STORAGE_KEY = 'synapse_squad_chats_v1';
+export const STORAGE_KEY_PREFERENCES = 'synapse_chat_preferences_v1';
+
+export const THEME_PRESETS = {
+  ivory: {
+    id: 'ivory',
+    name: 'Anthropic Ivory Light',
+    desc: 'Default warm cream & slate aesthetic',
+    tag: 'Default',
+    canvasBg: '#FAF9F5',
+    surfaceBg: '#FAF2EE',
+    cardBg: '#FFFFFF',
+    textPrimary: '#152434',
+    textSecondary: '#526071',
+    accentColor: '#9B4500',
+    borderColor: '#E7E5DC',
+    humanSelfBg: 'rgba(21, 36, 52, 0.05)',
+    humanSelfBorder: 'rgba(21, 36, 52, 0.15)',
+    agentCardBg: '#FFFFFF',
+    badge: 'Default'
+  },
+  midnight: {
+    id: 'midnight',
+    name: 'Midnight Slate',
+    desc: 'High-contrast dark mode for night operations',
+    tag: 'Dark Mode',
+    canvasBg: '#0F172A',
+    surfaceBg: '#1E293B',
+    cardBg: '#111827',
+    textPrimary: '#F8FAFC',
+    textSecondary: '#94A3B8',
+    accentColor: '#818CF8',
+    borderColor: '#334155',
+    humanSelfBg: 'rgba(99, 102, 241, 0.16)',
+    humanSelfBorder: 'rgba(99, 102, 241, 0.35)',
+    agentCardBg: '#1E293B',
+    badge: 'Dark'
+  },
+  cyber: {
+    id: 'cyber',
+    name: 'Cyber Teal',
+    desc: 'Fresh mint & clinical telemetry cyan',
+    tag: 'Cool Mint',
+    canvasBg: '#F0FDFA',
+    surfaceBg: '#CCFBF1',
+    cardBg: '#FFFFFF',
+    textPrimary: '#134E4A',
+    textSecondary: '#0F766E',
+    accentColor: '#0D9488',
+    borderColor: '#99F6E4',
+    humanSelfBg: 'rgba(13, 148, 136, 0.08)',
+    humanSelfBorder: 'rgba(13, 148, 136, 0.25)',
+    agentCardBg: '#FFFFFF',
+    badge: 'Cool'
+  },
+  solar: {
+    id: 'solar',
+    name: 'Solar Warmth',
+    desc: 'Inviting golden amber & warm paper tone',
+    tag: 'Warm Amber',
+    canvasBg: '#FFFBEB',
+    surfaceBg: '#FEF3C7',
+    cardBg: '#FFFFFF',
+    textPrimary: '#78350F',
+    textSecondary: '#92400E',
+    accentColor: '#D97706',
+    borderColor: '#FDE68A',
+    humanSelfBg: 'rgba(217, 119, 6, 0.08)',
+    humanSelfBorder: 'rgba(217, 119, 6, 0.25)',
+    agentCardBg: '#FFFFFF',
+    badge: 'Warm'
+  }
+};
+
+export const DEFAULT_THEME_PREFERENCES = {
+  theme: 'ivory',
+  density: 'comfortable', // 'compact' | 'comfortable'
+  fontSize: 'medium',      // 'small' | 'medium' | 'large'
+  wallpaper: 'clean',      // 'clean' | 'grid' | 'dots'
+  highlightSelf: true,
+  distinctAgentBorders: true
+};
+
+function loadInitialPreferences() {
+  if (typeof window === 'undefined') return { ...DEFAULT_THEME_PREFERENCES };
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_PREFERENCES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return { ...DEFAULT_THEME_PREFERENCES, ...parsed };
+      }
+    }
+  } catch (e) {
+    console.warn('Could not hydrate preferences from localStorage:', e);
+  }
+  return { ...DEFAULT_THEME_PREFERENCES };
+}
+
+let storePreferences = loadInitialPreferences();
 
 function loadInitialChats() {
   if (typeof window === 'undefined') return { ...INITIAL_CHATS };
@@ -628,6 +727,19 @@ function emitChange() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(storeChats));
     } catch (e) {
       console.warn('Could not persist chats to localStorage:', e);
+    }
+  }
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function emitPreferencesChange() {
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(STORAGE_KEY_PREFERENCES, JSON.stringify(storePreferences));
+    } catch (e) {
+      console.warn('Could not persist preferences to localStorage:', e);
     }
   }
   for (const listener of listeners) {
@@ -1263,6 +1375,32 @@ export const chatStore = {
     emitChange();
   },
 
+  getPreferences() {
+    return { ...storePreferences };
+  },
+
+  updatePreferences(updates) {
+    storePreferences = {
+      ...storePreferences,
+      ...updates
+    };
+    emitPreferencesChange();
+    return { ...storePreferences };
+  },
+
+  resetPreferences() {
+    storePreferences = { ...DEFAULT_THEME_PREFERENCES };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(STORAGE_KEY_PREFERENCES);
+      } catch (e) {
+        console.warn('Failed to clear preferences localStorage:', e);
+      }
+    }
+    emitPreferencesChange();
+    return { ...storePreferences };
+  },
+
   resetToDefaults() {
     storeChats = { ...INITIAL_CHATS };
     if (typeof window !== 'undefined') {
@@ -1305,4 +1443,23 @@ export function useChatStore(selector) {
   }, [selector]);
 
   return chatStore;
+}
+
+// React hook for observing theme and chat appearance preferences
+export function useThemePreferences() {
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    return chatStore.subscribe(() => setTick((t) => t + 1));
+  }, []);
+
+  const preferences = chatStore.getPreferences();
+  const themePreset = THEME_PRESETS[preferences.theme] || THEME_PRESETS.ivory;
+
+  return {
+    preferences,
+    themePreset,
+    updatePreferences: (updates) => chatStore.updatePreferences(updates),
+    resetPreferences: () => chatStore.resetPreferences()
+  };
 }

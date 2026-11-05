@@ -1,21 +1,31 @@
 import { useState, useEffect, useRef } from 'react';
-import { useChatStore } from '../data/chatStore';
+import { useChatStore, useThemePreferences } from '../data/chatStore';
 import { getAgentVisualIdentity } from '../data/agentRegistry';
 import GroupVideoCallStage from './GroupVideoCallStage';
 import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
 import SquadGovernanceModal from './SquadGovernanceModal';
+import ChatCustomizationModal from './ChatCustomizationModal';
 import ChatContextMenu from './ChatContextMenu';
 import ConfirmModal from './ConfirmModal';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
   const chatsMap = store.getChats();
+  const { preferences, themePreset } = useThemePreferences();
 
   const [selectedChat, setSelectedChat] = useState('accident-detection');
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
+  const [showCustomizationModal, setShowCustomizationModal] = useState(false);
+
+  const getHumanInitials = (sender) => {
+    if (!sender) return 'H';
+    const parts = sender.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
 
   // WhatsApp-style Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
@@ -713,9 +723,23 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       </aside>
 
       {/* 2. MAIN CONVERSATION / VIDEO STAGE COLUMN */}
-      <section className="flex flex-col flex-1 h-full min-w-0 bg-surface relative overflow-hidden">
-        {/* Fixed WhatsApp/Telegram Vector Doodle Background Pattern Layer */}
-        <div className="chat-doodle-bg" aria-hidden="true" />
+      <section 
+        className={`flex flex-col flex-1 h-full min-w-0 relative overflow-hidden transition-colors duration-200 ${
+          preferences.theme === 'midnight' ? 'dark chat-theme-midnight' : ''
+        }`}
+        style={{
+          backgroundColor: themePreset.canvasBg,
+          color: themePreset.textPrimary
+        }}
+      >
+        {/* Dynamic Background Pattern Layer */}
+        {preferences.wallpaper === 'grid' ? (
+          <div className="absolute inset-0 pointer-events-none z-0 chat-pattern-grid opacity-75" aria-hidden="true" />
+        ) : preferences.wallpaper === 'dots' ? (
+          <div className="absolute inset-0 pointer-events-none z-0 chat-pattern-dots opacity-80" aria-hidden="true" />
+        ) : (
+          <div className="chat-doodle-bg" aria-hidden="true" />
+        )}
         {activeCall && activeCall.type === 'video' && !isCallMinimized ? (
           <GroupVideoCallStage
             chat={currentChat}
@@ -830,6 +854,15 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               title="Search conversation"
             >
               <span className="material-symbols-outlined text-[20px]">search</span>
+            </button>
+
+            {/* Chat Customization & Theme Switcher */}
+            <button 
+              onClick={() => setShowCustomizationModal(true)}
+              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none transition-all"
+              title="Customize Chat Theme, Font & Appearance"
+            >
+              <span className="material-symbols-outlined text-[20px]">palette</span>
             </button>
 
             {/* Chat-Scoped Audio Call */}
@@ -975,7 +1008,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <div 
           ref={messagesContainerRef}
           onScroll={handleScroll}
-          className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
+          className={`flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg bg-transparent min-w-0 relative z-10 ${
+            preferences.density === 'compact' ? 'space-y-2' : 'space-y-3.5'
+          }`}
+          style={{
+            fontSize: preferences.fontSize === 'small' ? '13px' : preferences.fontSize === 'large' ? '16px' : '14px'
+          }}
         >
           {/* EMPTY MESSAGES STATE */}
           {messages.length === 0 && (
@@ -1191,19 +1229,25 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 msg.agentType || (msg.isSpecialist ? 'temporary' : 'permanent')
               );
 
+              const isSpecialist = msg.agentType === 'temporary' || msg.isSpecialist || identity.label === 'SPECIALIST';
+              const badgeLabel = isSpecialist ? 'TEMPORARY SPECIALIST' : 'PERMANENT AGENT';
+
               return (
-                <article key={msg.id} className="flex justify-start my-2">
+                <article key={msg.id} className="flex justify-start my-1.5 sm:my-2">
                   <div 
-                    className="max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl rounded-tl-xs p-space-md shadow-xs border border-surface-container-high/70 relative group transition-all"
+                    className="max-w-xl sm:max-w-2xl rounded-2xl rounded-tl-xs p-space-md shadow-xs border relative group transition-all"
                     style={{
-                      borderLeftWidth: '3px',
-                      borderLeftColor: identity.accentColor
+                      borderLeftWidth: preferences.distinctAgentBorders ? '3.5px' : '1px',
+                      borderLeftColor: identity.accentColor,
+                      borderColor: themePreset.borderColor,
+                      backgroundColor: themePreset.agentCardBg || themePreset.cardBg
                     }}
                   >
                     <div className="flex items-center justify-between gap-3 mb-1.5">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        {/* Geometric Agent Avatar */}
                         <div 
-                          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
+                          className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 shadow-xs"
                           style={{
                             backgroundColor: identity.avatarBg,
                             color: identity.avatarText
@@ -1213,45 +1257,54 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                             {identity.icon}
                           </span>
                         </div>
+
                         <span 
                           className="font-headline-sm text-label-md font-semibold truncate"
                           style={{ color: identity.nameColor }}
                         >
                           {msg.sender || identity.name}
                         </span>
+
                         {msg.role && (
-                          <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline truncate">
+                          <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline truncate" style={{ color: themePreset.textSecondary }}>
                             ({msg.role})
                           </span>
                         )}
+
+                        {/* Prominent Agent Identity Badge */}
                         <span 
-                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 flex-shrink-0"
-                          style={{
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 flex-shrink-0 ${
+                            isSpecialist
+                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                              : 'bg-surface-container text-on-surface-variant border border-surface-container-high'
+                          }`}
+                          style={!isSpecialist ? {
                             backgroundColor: identity.badgeBg,
                             color: identity.badgeText,
-                            border: `1px solid ${identity.badgeBorder}`
-                          }}
+                            borderColor: identity.badgeBorder
+                          } : {}}
                         >
                           <span 
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: identity.dotColor }}
+                            className={`w-1.5 h-1.5 rounded-full ${isSpecialist ? 'bg-amber-600 animate-pulse' : ''}`}
+                            style={!isSpecialist ? { backgroundColor: identity.dotColor } : {}}
                           />
-                          {identity.label}
+                          {badgeLabel}
                         </span>
                       </div>
-                      <span className="font-code-sm text-code-sm text-on-surface-variant flex-shrink-0">
+
+                      <span className="font-code-sm text-code-sm text-on-surface-variant flex-shrink-0" style={{ color: themePreset.textSecondary }}>
                         {msg.time}
                       </span>
                     </div>
 
-                    <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">
+                    <p className="font-body-md text-body-md leading-relaxed whitespace-pre-line" style={{ color: themePreset.textPrimary }}>
                       {msg.text}
                     </p>
 
                     {/* Subtle tool attribution if used */}
                     {msg.toolUsed && (
                       <div className="pt-2 mt-2 border-t border-surface-container/60 flex items-center justify-between text-body-sm">
-                        <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container">
+                        <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container" style={{ color: themePreset.textSecondary }}>
                           <span className="material-symbols-outlined text-[12px] text-primary">extension</span>
                           <span>Used {msg.toolUsed}</span>
                         </span>
@@ -1263,70 +1316,109 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             }
 
             // STANDARD HUMAN MESSAGE (Self or Team member)
+            const isSelf = Boolean(msg.isSelf);
+            const initials = getHumanInitials(msg.sender);
+
             return (
-              <article key={msg.id} className={`flex ${msg.isSelf ? 'justify-end' : 'justify-start'} my-2`}>
-                <div className={`max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border border-surface-container-high/60 relative group`}>
-                  <div className="flex items-center justify-between gap-3 mb-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-headline-sm text-label-md text-primary font-semibold">
-                        {msg.sender}
-                      </span>
-                      {msg.role && (
-                        <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline">
-                          ({msg.role})
+              <article key={msg.id} className={`flex ${isSelf ? 'justify-end' : 'justify-start'} my-1.5 sm:my-2`}>
+                <div className={`flex items-start gap-2.5 max-w-xl sm:max-w-2xl ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}>
+                  
+                  {/* Human Avatar Pill with Initials (Self vs Peers) */}
+                  {!isSelf ? (
+                    <div 
+                      className="w-7 h-7 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs border border-surface-container mt-1 select-none"
+                      title={`${msg.sender} (${msg.role || 'Human Member'})`}
+                    >
+                      {initials}
+                    </div>
+                  ) : (
+                    <div 
+                      className="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold flex-shrink-0 shadow-xs mt-1 select-none"
+                      title="You"
+                    >
+                      {initials}
+                    </div>
+                  )}
+
+                  {/* Message Bubble Card */}
+                  <div 
+                    className={`rounded-2xl ${isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border relative group transition-all`}
+                    style={{
+                      backgroundColor: isSelf && preferences.highlightSelf ? themePreset.humanSelfBg : themePreset.cardBg,
+                      borderColor: isSelf && preferences.highlightSelf ? themePreset.humanSelfBorder : themePreset.borderColor
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-3 mb-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-headline-sm text-label-md font-semibold text-primary" style={{ color: themePreset.textPrimary }}>
+                          {isSelf ? `You (${msg.sender})` : msg.sender}
                         </span>
-                      )}
-                    </div>
-                    <span className="font-code-sm text-code-sm text-on-surface-variant/70">{msg.time}</span>
-                  </div>
-
-                  <p className="font-body-md text-body-md text-on-surface leading-relaxed">{msg.text}</p>
-
-                  {/* Message Reactions Pills */}
-                  {msg.reactions && Object.keys(msg.reactions).length > 0 && (
-                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                      {Object.entries(msg.reactions).map(([emoji, users]) => {
-                        const hasReacted = users.includes(currentUser.name);
-                        return (
-                          <button
-                            key={emoji}
-                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
-                            className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
-                              hasReacted
-                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold'
-                                : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
-                            }`}
-                            title={`Reacted by: ${users.join(', ')}`}
-                          >
-                            <span>{emoji}</span>
-                            <span className="text-[10px]">{users.length}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Hover Quick Reaction Toolbar */}
-                  <div className="absolute -top-3 right-3 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
-                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
-                      <button
-                        key={emoji}
-                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
-                        className="hover:scale-125 transition-transform p-1 text-xs"
-                        title={`React with ${emoji}`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-
-                  {msg.isSelf && (
-                    <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
-                      <span className="material-symbols-outlined text-[16px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        done_all
+                        {isSelf && (
+                          <span className="px-1.5 py-0.2 rounded text-[10px] bg-primary/10 text-primary font-semibold">
+                            Self
+                          </span>
+                        )}
+                        {msg.role && !isSelf && (
+                          <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline" style={{ color: themePreset.textSecondary }}>
+                            ({msg.role})
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-code-sm text-code-sm text-on-surface-variant/70" style={{ color: themePreset.textSecondary }}>
+                        {msg.time}
                       </span>
                     </div>
-                  )}
+
+                    <p className="font-body-md text-body-md leading-relaxed" style={{ color: themePreset.textPrimary }}>
+                      {msg.text}
+                    </p>
+
+                    {/* Message Reactions Pills */}
+                    {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                        {Object.entries(msg.reactions).map(([emoji, users]) => {
+                          const hasReacted = users.includes(currentUser.name);
+                          return (
+                            <button
+                              key={emoji}
+                              onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                              className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
+                                hasReacted
+                                  ? 'bg-primary/15 text-primary border border-primary/30 font-semibold'
+                                  : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
+                              }`}
+                              title={`Reacted by: ${users.join(', ')}`}
+                            >
+                              <span>{emoji}</span>
+                              <span className="text-[10px]">{users.length}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Hover Quick Reaction Toolbar */}
+                    <div className="absolute -top-3 right-3 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
+                      {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
+                        <button
+                          key={emoji}
+                          onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                          className="hover:scale-125 transition-transform p-1 text-xs"
+                          title={`React with ${emoji}`}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+
+                    {isSelf && (
+                      <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
+                        <span className="material-symbols-outlined text-[16px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
+                          done_all
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -1781,6 +1873,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         isDanger={confirmDialog.isDanger}
         onConfirm={confirmDialog.onConfirm}
         onCancel={() => setConfirmDialog((prev) => ({ ...prev, isOpen: false }))}
+      />
+
+      {/* CHAT APPEARANCE & THEME CUSTOMIZATION MODAL */}
+      <ChatCustomizationModal
+        isOpen={showCustomizationModal}
+        onClose={() => setShowCustomizationModal(false)}
       />
 
     </div>
