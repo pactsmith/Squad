@@ -3,9 +3,8 @@ import { useChatStore } from '../data/chatStore';
 import ConfirmModal from './ConfirmModal';
 
 export default function SquadGovernanceModal({ chat, onClose }) {
-  if (!chat || chat.type === 'direct') return null;
   const store = useChatStore();
-  const currentRole = store.getUserRole(chat.id);
+  const currentRole = chat?.id ? store.getUserRole(chat.id) : null;
   const isOwner = currentRole === 'owner';
   const isAdminOrOwner = isOwner || currentRole === 'admin';
 
@@ -20,11 +19,13 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   });
   
   // General details
-  const [title, setTitle] = useState(chat.title || '');
-  const [description, setDescription] = useState(chat.description || '');
-  const [icon, setIcon] = useState(chat.icon || 'e911_emergency');
-  const [tags, setTags] = useState(chat.tags || ['Telematics', 'Edge-ML', 'High-Priority']);
+  const [title, setTitle] = useState(chat?.title || '');
+  const [description, setDescription] = useState(chat?.description || '');
+  const [icon, setIcon] = useState(chat?.icon || 'e911_emergency');
+  const [tags, setTags] = useState(chat?.tags || ['Telematics', 'Edge-ML', 'High-Priority']);
   const [newTagInput, setNewTagInput] = useState('');
+
+  if (!chat || chat.type === 'direct') return null;
 
   const AVAILABLE_ICONS = [
     { id: 'e911_emergency', label: 'Emergency' },
@@ -64,7 +65,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   });
 
   // Transfer ownership selection
-  const otherMembers = (chat.humans || []).filter((h) => !h.isOwner && h.name !== chat.createdBy);
+  const otherMembers = (chat.humans || []).filter(Boolean).filter((h) => !h?.isOwner && h?.name !== chat.createdBy);
   const [selectedNewOwner, setSelectedNewOwner] = useState(otherMembers[0]?.id || '');
 
   const handleToggle = (key) => {
@@ -81,7 +82,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
 
   const handleTransferOwnership = () => {
     if (!isOwner || !selectedNewOwner) return;
-    const targetMember = chat.humans.find((h) => h.id === selectedNewOwner);
+    const targetMember = (chat.humans || []).filter(Boolean).find((h) => h?.id === selectedNewOwner);
     setConfirmDialog({
       isOpen: true,
       title: 'Transfer Squad Ownership',
@@ -478,8 +479,8 @@ export default function SquadGovernanceModal({ chat, onClose }) {
                       onChange={(e) => setSelectedNewOwner(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest border border-surface-container text-body-sm text-on-surface focus:outline-none"
                     >
-                      {otherMembers.map((m) => (
-                        <option key={m.id} value={m.id}>
+                      {otherMembers.filter(Boolean).map((m) => (
+                        <option key={m?.id || m?.name} value={m?.id}>
                           {m.name} ({m.role}) {m.isAdmin ? '· Admin' : ''}
                         </option>
                       ))}

@@ -3,15 +3,16 @@ import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
 import { useChatStore } from '../data/chatStore';
 
 export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
-  if (!chat || chat.type === 'direct') return null;
   const store = useChatStore();
-  const userRole = store.getUserRole(chat.id);
+  const userRole = chat?.id ? store.getUserRole(chat.id) : null;
   const isOwner = userRole === 'owner';
   const isAdmin = userRole === 'admin';
   const isAdminOrOwner = isOwner || isAdmin;
 
-  const currentPermanentIds = chat.permanentAgentIds || [];
+  const currentPermanentIds = chat?.permanentAgentIds || [];
   const [selectedIds, setSelectedIds] = useState([...currentPermanentIds]);
+
+  if (!chat || chat.type === 'direct') return null;
 
   const toggleAgent = (agentId) => {
     if (!isAdminOrOwner) return;
@@ -22,11 +23,11 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
 
   // Filter all known agents except router
   const allCandidateAgents = Object.values(ALL_AGENTS).filter(
-    (agent) => agent.id !== 'workspace-router'
+    (agent) => agent?.id && agent.id !== 'workspace-router'
   );
 
-  const permanentList = allCandidateAgents.filter((agent) => selectedIds.includes(agent.id));
-  const availableList = allCandidateAgents.filter((agent) => !selectedIds.includes(agent.id));
+  const permanentList = allCandidateAgents.filter((agent) => agent && selectedIds.includes(agent.id));
+  const availableList = allCandidateAgents.filter((agent) => agent && !selectedIds.includes(agent.id));
 
   const handleSave = () => {
     if (!isAdminOrOwner) return;
@@ -62,7 +63,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
 
         {/* Informative Guidance */}
         {!isAdminOrOwner ? (
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800">
             <span className="material-symbols-outlined text-[18px] text-amber-600 flex-shrink-0">shield</span>
             <p>
               <strong>Read-Only Mode:</strong> Autonomous agent workforce routing is restricted to Squad Admins and the Squad Owner.

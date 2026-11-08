@@ -1,6 +1,32 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useAuthStore, authStore } from '../data/authStore';
+import { apiService } from '../data/apiService';
 
 export default function SettingsWorkspace() {
+  const auth = useAuthStore();
+  const currentUser = auth.getCurrentUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM' };
+  const fileInputRef = useRef(null);
+
+  // Profile Form State
+  const [profileName, setProfileName] = useState(currentUser.name || '');
+  const [profileUsername, setProfileUsername] = useState(currentUser.username || '');
+  const [profileRole, setProfileRole] = useState(currentUser.role || '');
+  const [profileBio, setProfileBio] = useState(currentUser.bio || '');
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState(currentUser.avatarUrl || '');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [profileError, setProfileError] = useState('');
+
+  // Sync profile form state when currentUser updates (e.g., from Supabase on mount or realtime sync)
+  useEffect(() => {
+    if (currentUser) {
+      setProfileName(currentUser.name || '');
+      setProfileUsername(currentUser.username || '');
+      setProfileRole(currentUser.role || '');
+      setProfileBio(currentUser.bio || '');
+      setProfileAvatarUrl(currentUser.avatarUrl || '');
+    }
+  }, [currentUser?.name, currentUser?.username, currentUser?.role, currentUser?.bio, currentUser?.avatarUrl]);
   // Navigation & Search State
   const [activeSection, setActiveSection] = useState('ai-agents');
   const [searchQuery, setSearchQuery] = useState('');
@@ -32,10 +58,12 @@ export default function SettingsWorkspace() {
     };
   }, [isDragging]);
 
+  const prefs = currentUser?.preferences || {};
+
   // AI & Guardrails State
-  const [activeMode, setActiveMode] = useState('multi-agent');
-  const [specialistExpiresIn, setSpecialistExpiresIn] = useState('1h 48m');
-  const [dataResidency, setDataResidency] = useState('in-mumbai');
+  const [activeMode, setActiveMode] = useState(prefs.activeMode || 'multi-agent');
+  const [specialistExpiresIn, setSpecialistExpiresIn] = useState(prefs.specialistExpiresIn || '1h 48m');
+  const [dataResidency, setDataResidency] = useState(prefs.dataResidency || 'in-mumbai');
 
   // Toggle Switches State
   const [toggles, setToggles] = useState({
@@ -52,14 +80,35 @@ export default function SettingsWorkspace() {
     noiseSuppression: true,
     backgroundBlur: false,
     readReceipts: true,
+    ...(prefs.toggles || {})
   });
 
   // Preferences & Customization State
-  const [doodleOpacity, setDoodleOpacity] = useState(0.15);
-  const [fontScale, setFontScale] = useState(14);
-  const [theme, setTheme] = useState('ivory'); // 'ivory' | 'dark' | 'system'
-  const [disappearingTimer, setDisappearingTimer] = useState('off');
-  const [selectedLanguage, setSelectedLanguage] = useState('en');
+  const [doodleOpacity, setDoodleOpacity] = useState(prefs.doodleOpacity ?? 0.15);
+  const [fontScale, setFontScale] = useState(prefs.fontScale ?? 14);
+  const [theme, setTheme] = useState(prefs.theme || 'ivory'); // 'ivory' | 'dark' | 'system'
+  const [disappearingTimer, setDisappearingTimer] = useState(prefs.disappearingTimer || 'off');
+  const [selectedLanguage, setSelectedLanguage] = useState(prefs.selectedLanguage || 'en');
+
+  // Live cross-device sync: listen to authStore changes (which gets updated when other devices update profile preferences)
+  useEffect(() => {
+    const unsub = authStore.subscribe(() => {
+      const u = authStore.getCurrentUser();
+      if (u?.preferences) {
+        const p = u.preferences;
+        if (p.theme !== undefined) setTheme(p.theme);
+        if (p.fontScale !== undefined) setFontScale(p.fontScale);
+        if (p.doodleOpacity !== undefined) setDoodleOpacity(p.doodleOpacity);
+        if (p.selectedLanguage !== undefined) setSelectedLanguage(p.selectedLanguage);
+        if (p.dataResidency !== undefined) setDataResidency(p.dataResidency);
+        if (p.activeMode !== undefined) setActiveMode(p.activeMode);
+        if (p.specialistExpiresIn !== undefined) setSpecialistExpiresIn(p.specialistExpiresIn);
+        if (p.disappearingTimer !== undefined) setDisappearingTimer(p.disappearingTimer);
+        if (p.toggles) setToggles((prev) => ({ ...prev, ...p.toggles }));
+      }
+    });
+    return unsub;
+  }, []);
 
   // Modals & Active Data State
   const [showAddMcpModal, setShowAddMcpModal] = useState(false);
@@ -67,10 +116,17 @@ export default function SettingsWorkspace() {
   const [newMcpUrl, setNewMcpUrl] = useState('');
   const [showQrModal, setShowQrModal] = useState(false);
 
-  // Mock Active Linked Devices
+  const getDeviceInfo = () => {
+    if (typeof window === 'undefined') return 'Desktop Browser';
+    const ua = navigator.userAgent;
+    const os = ua.includes('Mac') ? 'macOS' : ua.includes('Win') ? 'Windows' : ua.includes('Linux') ? 'Linux' : 'Desktop';
+    const browser = ua.includes('Chrome') ? 'Chrome' : ua.includes('Firefox') ? 'Firefox' : ua.includes('Safari') ? 'Safari' : ua.includes('Edge') ? 'Edge' : 'Web';
+    return `${os} · ${browser}`;
+  };
+
+  // Active Linked Device Session
   const [activeSessions, setActiveSessions] = useState([
-    { id: 1, name: 'MacBook Pro 16" · Chrome', location: 'Mumbai, India', ip: '103.22.41.12', active: 'Active now (This Device)', icon: 'laptop_mac' },
-    { id: 2, name: 'Linux Dev Workstation · VS Code', location: 'Pune, India', ip: '103.22.42.88', active: 'Active 2h ago', icon: 'desktop_windows' }
+    { id: 1, name: getDeviceInfo(), location: 'Primary Web Session', ip: 'Current Device', active: 'Active now (This Device)', icon: 'desktop_windows' }
   ]);
 
   // Mock Connected MCP Tool Servers
@@ -81,7 +137,11 @@ export default function SettingsWorkspace() {
   ]);
 
   const toggleSwitch = (key) => {
-    setToggles((prev) => ({ ...prev, [key]: !prev[key] }));
+    setToggles((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      authStore.updatePreferences({ toggles: next });
+      return next;
+    });
   };
 
   const triggerToast = (msg) => {
@@ -90,8 +150,111 @@ export default function SettingsWorkspace() {
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
-  const handleSave = () => {
-    triggerToast('Settings updated & saved successfully!');
+  const handleAvatarFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Please upload a valid image file (PNG, JPG, WebP, GIF).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError('Image size must be less than 5MB.');
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    setProfileError('');
+
+    const userId = currentUser.id || currentUser.dbId;
+    const { data, error } = await apiService.storage.uploadAvatar(userId, file);
+    setIsUploadingAvatar(false);
+
+    if (error) {
+      setProfileError(`Avatar upload failed: ${error}`);
+      return;
+    }
+
+    if (data?.publicUrl) {
+      setProfileAvatarUrl(data.publicUrl);
+      const res = await authStore.updateProfile({ avatarUrl: data.publicUrl });
+      if (res.success) {
+        triggerToast('Profile photo updated & saved to Supabase!');
+      } else {
+        setProfileError(res.error || 'Failed to update avatar URL.');
+      }
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setProfileAvatarUrl('');
+    const res = await authStore.updateProfile({ avatarUrl: null });
+    if (res.success) {
+      triggerToast('Profile picture removed (initials restored)');
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e?.preventDefault();
+    setProfileError('');
+
+    const trimmedName = profileName.trim();
+    const cleanUsername = profileUsername.trim().toLowerCase().replace(/^@/, '');
+
+    if (!trimmedName) {
+      setProfileError('Full name is required.');
+      return;
+    }
+    if (!cleanUsername) {
+      setProfileError('Username is required.');
+      return;
+    }
+
+    setIsSavingProfile(true);
+
+    const res = await authStore.updateProfile({
+      name: trimmedName,
+      username: cleanUsername,
+      role: profileRole.trim() || 'Software Engineer',
+      bio: profileBio.trim(),
+      avatarUrl: profileAvatarUrl || null
+    });
+
+    setIsSavingProfile(false);
+
+    if (res.success) {
+      triggerToast('Profile successfully saved to Supabase!');
+    } else {
+      setProfileError(res.error || 'Could not save profile changes.');
+    }
+  };
+
+  const handleSave = async () => {
+    const newPrefs = {
+      theme,
+      fontScale,
+      doodleOpacity,
+      selectedLanguage,
+      dataResidency,
+      activeMode,
+      specialistExpiresIn,
+      disappearingTimer,
+      toggles
+    };
+    await authStore.updatePreferences(newPrefs);
+
+    if (profileName.trim()) {
+      await authStore.updateProfile({
+        name: profileName.trim(),
+        username: profileUsername.trim().toLowerCase().replace(/^@/, ''),
+        role: profileRole.trim(),
+        bio: profileBio.trim(),
+        avatarUrl: profileAvatarUrl || null
+      });
+    }
+
+    triggerToast('All settings and profile saved to Supabase & synced!');
   };
 
   // Helper for rendering left menu item
@@ -137,8 +300,8 @@ export default function SettingsWorkspace() {
     { id: 'chats-settings', group: 'Account & Communication', icon: 'chat', label: 'Chats & Wallpapers', subtext: 'Vector pattern, text scale, enter key' },
     { id: 'notifications', group: 'Account & Communication', icon: 'notifications', label: 'Notifications', subtext: 'Sound alerts & quiet hours' },
     { id: 'calls-settings', group: 'Account & Communication', icon: 'call', label: 'Calls & Hardware', subtext: 'Mic/camera, AI noise cancellation' },
-    { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: '4.2 GB used · 2.4M tokens', badge: '4.2 GB' },
-    { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: '2 active (MacBook, Linux)', badge: `${activeSessions.length} active` },
+    { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Client cache & local database', badge: 'Ready' },
+    { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: `${activeSessions.length} active session`, badge: `${activeSessions.length} active` },
 
     { id: 'appearance', group: 'Preferences & Support', icon: 'palette', label: 'Appearance', subtext: 'Ivory Light / Dark Slate theme' },
     { id: 'language', group: 'Preferences & Support', icon: 'language', label: 'Language & Accessibility', subtext: 'Language, contrast & motion' },
@@ -197,9 +360,17 @@ export default function SettingsWorkspace() {
         <div className="p-space-md border-b border-surface-container-low bg-surface-container-low/40">
           <div className="flex items-center gap-3">
             <div className="relative flex-shrink-0">
-              <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
-                SV
-              </div>
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.name}
+                  className="w-11 h-11 rounded-full object-cover shadow-xs border border-surface-container-high"
+                />
+              ) : (
+                <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
+                  {currentUser.avatar || 'ME'}
+                </div>
+              )}
               <span
                 className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-tertiary-fixed border-2 border-surface-container-lowest"
                 title="Online & Synchronized"
@@ -208,14 +379,14 @@ export default function SettingsWorkspace() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-label-md text-on-surface truncate font-semibold">
-                  Sachin Varma
+                  {currentUser.name}
                 </h3>
                 <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
-                  Staff Eng
+                  {currentUser.role?.split(' ')?.[0] || 'Member'}
                 </span>
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant truncate">
-                Staff Systems Engineer · AI Squads
+                {currentUser.role || 'Software Engineer'}
               </p>
               <button 
                 onClick={() => setActiveSection('account-security')}
@@ -385,26 +556,14 @@ export default function SettingsWorkspace() {
               {/* Specialist Agents Lifecycle */}
               <section className="space-y-space-sm">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Agents & Specialist Lifecycle</h2>
-                <div className="space-y-2">
-                  <div className="p-space-md rounded-xl bg-secondary-fixed/20 border border-secondary-fixed flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl glass-icon-badge text-secondary flex items-center justify-center flex-shrink-0">
-                        <span className="material-symbols-outlined text-[22px]">schema</span>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-headline-sm text-body-lg text-on-surface font-semibold">Data Architect Agent</h3>
-                          <span className="px-2 py-0.2 rounded bg-secondary-fixed text-on-secondary-fixed font-code-sm text-[10px] uppercase font-bold">Temporary Specialist</span>
-                          <span className="px-2 py-0.2 rounded-full bg-secondary text-on-secondary font-code-sm text-[10px]">Expires in {specialistExpiresIn}</span>
-                        </div>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Invited for high-velocity telemetry schema benchmark & TimescaleDB evaluation.</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <button onClick={() => { setSpecialistExpiresIn('3h 48m'); triggerToast('Specialist time extended by +2 hours'); }} className="px-3 py-1.5 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm border border-secondary-fixed hover:bg-surface-container">Extend Time</button>
-                      <button onClick={() => triggerToast('Data Architect agent session revoked')} className="px-3 py-1.5 rounded-lg bg-secondary text-on-secondary font-label-sm text-label-sm hover:bg-secondary-container">Revoke Now</button>
-                    </div>
+                <div className="p-space-md rounded-xl bg-surface-container-lowest border border-dashed border-surface-container-high text-center space-y-2">
+                  <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center mx-auto">
+                    <span className="material-symbols-outlined text-[20px]">smart_toy</span>
                   </div>
+                  <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Temporary Specialist Agents Active</h3>
+                  <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+                    Specialist agents temporarily invoked during squad deliberations will appear here with TTL session management.
+                  </p>
                 </div>
               </section>
             </div>
@@ -425,7 +584,7 @@ export default function SettingsWorkspace() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-                {mcpServers.map((server) => (
+                {mcpServers.filter(Boolean).map((server) => (
                   <div key={server.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-xs shadow-xs">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
@@ -491,46 +650,192 @@ export default function SettingsWorkspace() {
             <div className="space-y-space-md">
               <div className="flex items-center justify-between">
                 <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Agent Activity & Decision Audit Trace</h2>
-                <button onClick={() => triggerToast('Audit log CSV exported!')} className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1">
+                <button onClick={() => triggerToast('Audit log is clean')} className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1">
                   <span className="material-symbols-outlined text-[16px]">file_download</span> Export CSV
                 </button>
               </div>
 
-              <div className="bg-surface-container-lowest rounded-xl border border-surface-container-high divide-y divide-surface-container-low font-code-sm text-[12px] shadow-xs">
-                {[
-                  { time: '10:42:15 AM', agent: 'Tech Lead Agent', action: 'Invoked MCP GitHub tool: create_issue #841', status: 'Approved', color: 'text-emerald-600' },
-                  { time: '10:38:00 AM', agent: 'Data Architect Agent', action: 'Evaluated TimescaleDB hypertable partition schema', status: 'Completed', color: 'text-primary' },
-                  { time: '10:15:22 AM', agent: 'QA Verification Agent', action: 'Ran regression suite spec: 142 tests passed', status: 'Passed', color: 'text-emerald-600' },
-                  { time: '09:50:11 AM', agent: 'System Sentinel', action: 'Verified zero-retention memory enclave handshake', status: 'Verified', color: 'text-secondary' }
-                ].map((log, idx) => (
-                  <div key={idx} className="p-3 flex items-center justify-between gap-3 hover:bg-surface-container-low/50">
-                    <div className="flex items-center gap-3">
-                      <span className="text-on-surface-variant/70">{log.time}</span>
-                      <span className="font-semibold text-on-surface">{log.agent}:</span>
-                      <span className="text-on-surface-variant truncate">{log.action}</span>
-                    </div>
-                    <span className={`font-semibold ${log.color}`}>{log.status}</span>
-                  </div>
-                ))}
+              <div className="bg-surface-container-lowest rounded-xl border border-dashed border-surface-container-high p-8 text-center space-y-2 shadow-xs">
+                <div className="w-12 h-12 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-xs">
+                  <span className="material-symbols-outlined text-[24px]">history_toggle_drop_down</span>
+                </div>
+                <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Audit Logs Recorded Yet</h3>
+                <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+                  Autonomous agent tool executions, GitHub PR proposals, and policy approvals will be recorded here in real-time.
+                </p>
               </div>
             </div>
           )}
 
-          {/* VIEW 5: ACCOUNT & SECURITY */}
+          {/* VIEW 5: ACCOUNT & SECURITY (COMPREHENSIVE SUPABASE PROFILE EDITOR) */}
           {activeSection === 'account-security' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Account & Security Details</h2>
-              <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Full Name</label>
-                    <input defaultValue="Sachin Varma" className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
+              <div>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Account & Profile Settings</h2>
+                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                  Manage your public profile details, profile picture, and workspace credentials.
+                </p>
+              </div>
+
+              {/* Profile Card */}
+              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+                {/* 1. Profile Picture & Supabase Storage Upload */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-space-md border-b border-surface-container-low">
+                  <div className="flex items-center gap-4">
+                    <div className="relative">
+                      {profileAvatarUrl ? (
+                        <img
+                          src={profileAvatarUrl}
+                          alt={profileName}
+                          className="w-16 h-16 rounded-full object-cover border-2 border-primary shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                          {currentUser.avatar || 'SV'}
+                        </div>
+                      )}
+                      {isUploadingAvatar && (
+                        <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center text-white">
+                          <span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <h4 className="font-headline-sm text-label-md text-on-surface font-semibold">Profile Photo</h4>
+                      <p className="font-body-sm text-[11px] text-on-surface-variant">
+                        Stored in Supabase Storage. Supports JPG, PNG, WebP up to 5MB.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Role Title</label>
-                    <input defaultValue="Staff Systems Engineer" className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFileChange}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploadingAvatar}
+                      className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-sm flex items-center gap-1.5 transition-all hover:text-primary disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">upload</span>
+                      <span>{isUploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                    </button>
+                    {profileAvatarUrl && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveAvatar}
+                        disabled={isUploadingAvatar}
+                        className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface-variant font-label-md text-label-sm hover:text-error transition-all"
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {/* 2. Profile Form Fields */}
+                <form onSubmit={handleSaveProfile} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Full Name <span className="text-error">*</span>
+                      </label>
+                      <input
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        placeholder="e.g. Jane Doe"
+                        className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Unique Username <span className="text-error">*</span>
+                      </label>
+                      <div className="flex items-center rounded-xl bg-surface-container-low border border-surface-container-high overflow-hidden focus-within:border-primary">
+                        <span className="px-3 text-on-surface-variant font-code-sm text-xs font-semibold">@</span>
+                        <input
+                          value={profileUsername}
+                          onChange={(e) => setProfileUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                          placeholder="username"
+                          className="w-full py-2.5 pr-2.5 bg-transparent text-on-surface font-body-sm focus:outline-none"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Role Title
+                      </label>
+                      <input
+                        value={profileRole}
+                        onChange={(e) => setProfileRole(e.target.value)}
+                        placeholder="e.g. Senior Backend Engineer"
+                        className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                        Email Address
+                      </label>
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-body-sm">
+                        <span className="truncate text-on-surface-variant">{currentUser.email || 'user@synapse.ai'}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[10px] font-semibold flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[13px]">verified</span> Verified
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                      Bio / Professional Summary
+                    </label>
+                    <textarea
+                      value={profileBio}
+                      onChange={(e) => setProfileBio(e.target.value)}
+                      placeholder="Share your engineering focus, areas of expertise, or agent collaboration preferences..."
+                      rows={3}
+                      className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary resize-none"
+                    />
+                  </div>
+
+                  {profileError && (
+                    <div className="p-3 rounded-xl bg-error-container/40 border border-error/30 text-error text-xs flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[18px]">error</span>
+                      <span>{profileError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container-low">
+                    <button
+                      type="submit"
+                      disabled={isSavingProfile}
+                      className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold shadow-xs hover:bg-primary/95 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isSavingProfile ? (
+                        <>
+                          <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
+                          <span>Saving to Supabase...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-[16px]">save</span>
+                          <span>Save Profile</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
                   <div>
@@ -610,7 +915,7 @@ export default function SettingsWorkspace() {
                     className="w-full accent-secondary cursor-pointer"
                   />
                   <p style={{ fontSize: `${fontScale}px` }} className="p-2 rounded bg-surface-container-low text-on-surface transition-all">
-                    Sample Message Preview: "Tech Lead Agent created GitHub issue #841."
+                    Preview: "The autonomous agent team is ready to collaborate on your engineering tasks."
                   </p>
                 </div>
 
@@ -662,15 +967,15 @@ export default function SettingsWorkspace() {
                   <div>
                     <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Microphone Input</label>
                     <select className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                      <option>Default - MacBook Pro Microphone</option>
-                      <option>External USB Headset</option>
+                      <option>System Default Microphone</option>
+                      <option>External Headset / Input</option>
                     </select>
                   </div>
                   <div>
                     <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Speakers / Headphones</label>
                     <select className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                      <option>Default - MacBook Pro Speakers</option>
-                      <option>External Audio Output</option>
+                      <option>System Default Audio Output</option>
+                      <option>External Speakers / Headset</option>
                     </select>
                   </div>
                 </div>
@@ -695,18 +1000,16 @@ export default function SettingsWorkspace() {
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-headline-sm text-label-md text-on-surface font-semibold">Local Storage Usage (4.2 GB of 10 GB)</span>
-                    <span className="font-code-sm text-[12px] text-primary font-bold">42% Used</span>
+                    <span className="font-headline-sm text-label-md text-on-surface font-semibold">Local Storage & Cache State</span>
+                    <span className="font-code-sm text-[12px] text-primary font-bold">Ready</span>
                   </div>
-                  <div className="w-full h-3 rounded-full bg-surface-container-high overflow-hidden flex">
-                    <div className="h-full bg-primary" style={{ width: '25%' }} title="Media & Files (2.5 GB)" />
-                    <div className="h-full bg-secondary" style={{ width: '12%' }} title="Chat Logs (1.2 GB)" />
-                    <div className="h-full bg-tertiary-fixed" style={{ width: '5%' }} title="Cache (0.5 GB)" />
+                  <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden flex">
+                    <div className="h-full bg-primary" style={{ width: '10%' }} title="IndexedDB & Local State" />
+                    <div className="h-full bg-secondary" style={{ width: '5%' }} title="Realtime Cache" />
                   </div>
                   <div className="flex items-center gap-4 mt-2 font-code-sm text-[11px] text-on-surface-variant">
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Media (2.5 GB)</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-secondary" /> Messages (1.2 GB)</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-tertiary-fixed" /> Cache (0.5 GB)</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Persistent Local State</span>
+                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-secondary" /> Ephemeral Sync Cache</span>
                   </div>
                 </div>
 
@@ -715,7 +1018,7 @@ export default function SettingsWorkspace() {
                     <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Clear Local Temporary Cache</h3>
                     <p className="font-body-sm text-body-sm text-on-surface-variant">Frees temporary cached files without affecting conversation history.</p>
                   </div>
-                  <button onClick={() => triggerToast('Local cache cleared (0.5 GB freed)')} className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md">
+                  <button onClick={() => triggerToast('Local temporary cache cleared successfully.')} className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md">
                     Clear Cache
                   </button>
                 </div>
@@ -735,7 +1038,7 @@ export default function SettingsWorkspace() {
               </div>
 
               <div className="space-y-2">
-                {activeSessions.map((session) => (
+                {activeSessions.filter(Boolean).map((session) => (
                   <div key={session.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high flex items-center justify-between gap-4 shadow-xs">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center">
@@ -770,13 +1073,17 @@ export default function SettingsWorkspace() {
                   <label className="font-headline-sm text-label-md text-on-surface font-semibold block mb-2">Color Palette Theme</label>
                   <div className="grid grid-cols-3 gap-space-sm">
                     {[
-                      { id: 'ivory', name: 'Ivory Light (#FCF2FF)', icon: 'light_mode', desc: 'Active soft pastel ivory surface' },
+                      { id: 'ivory', name: 'Ivory Light (#FAF9F5)', icon: 'light_mode', desc: 'Active Anthropic Ivory Canvas' },
                       { id: 'dark', name: 'Dark Slate', icon: 'dark_mode', desc: 'High contrast dark mode' },
                       { id: 'system', name: 'System Default', icon: 'desktop_windows', desc: 'Match OS preference' }
                     ].map((item) => (
                       <div
                         key={item.id}
-                        onClick={() => { setTheme(item.id); triggerToast(`Theme set to ${item.name}`); }}
+                        onClick={() => {
+                          setTheme(item.id);
+                          authStore.updatePreferences({ theme: item.id });
+                          triggerToast(`Theme set to ${item.name} & synced across devices!`);
+                        }}
                         className={`p-space-sm rounded-xl cursor-pointer border transition-all ${
                           theme === item.id ? 'border-2 border-primary bg-surface-container-low shadow-xs' : 'border-surface-container-high hover:bg-surface-container-low'
                         }`}

@@ -7,15 +7,37 @@ import ManageAgentPoolModal from './ManageAgentPoolModal';
 import SquadGovernanceModal from './SquadGovernanceModal';
 import ChatContextMenu from './ChatContextMenu';
 import ConfirmModal from './ConfirmModal';
+import CreateSquadModal from './CreateSquadModal';
+import StartDirectChatModal from './StartDirectChatModal';
+import MessageContextMenu from './MessageContextMenu';
+import MessageInfoModal from './MessageInfoModal';
+import ForwardMessageModal from './ForwardMessageModal';
+import AskAiModal from './AskAiModal';
+import DeleteMessageModal from './DeleteMessageModal';
+import { authStore } from '../data/authStore';
+import { apiService } from '../data/apiService';
+import { syncManager } from '../data/syncManager';
+import { formatLastSeen } from '../data/timeUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
-  const chatsMap = store.getChats();
+  const currentUser = authStore.getCurrentUser() || store.getActiveUser() || {
+    id: 'user',
+    name: 'Team Member',
+    role: 'Software Engineer',
+    avatar: 'TM'
+  };
+  const chatsMap = store.getChats(currentUser?.id);
 
-  const [selectedChat, setSelectedChat] = useState('accident-detection');
+  const [selectedChat, setSelectedChat] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
+  const [, setPresenceTicker] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setPresenceTicker((t) => t + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   // WhatsApp-style Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
@@ -31,6 +53,20 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
   const [isAiWorking, setIsAiWorking] = useState(false);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [chatError, setChatError] = useState(null);
+
+  // WhatsApp-style Message Context Menu, Modals & Actions State
+  const [messageContextMenuState, setMessageContextMenuState] = useState(null); // { message, position: { x, y } } | null
+  const [messageInfoModal, setMessageInfoModal] = useState(null); // message | null
+  const [forwardModal, setForwardModal] = useState(null); // message | null
+  const [askAiModal, setAskAiModal] = useState(null); // message | null
+  const [deleteMessageModalState, setDeleteMessageModalState] = useState(null); // message | null
+  const [replyingTo, setReplyingTo] = useState(null); // { id, sender, text } | null
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState(new Set());
+  const messageInputRef = useRef(null);
 
   // Modals & Panels
   const [showSecurityModal, setShowSecurityModal] = useState(false);
@@ -39,10 +75,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [pendingCallType, setPendingCallType] = useState('video'); // 'voice' | 'video'
   const [selectedCallMembers, setSelectedCallMembers] = useState([]);
   const [addMemberModal, setAddMemberModal] = useState(false);
-  const [newMemberName, setNewMemberName] = useState('');
-  const [newMemberRole, setNewMemberRole] = useState('Software Engineer');
+  const [memberSearchQuery, setMemberSearchQuery] = useState('');
+  const [memberSearchResults, setMemberSearchResults] = useState([]);
+  const [selectedProfileToAdd, setSelectedProfileToAdd] = useState(null);
+  const [isSearchingUser, setIsSearchingUser] = useState(false);
+  const [addMemberRole, setAddMemberRole] = useState('member');
+  const [addMemberError, setAddMemberError] = useState('');
   const [showManagePoolModal, setShowManagePoolModal] = useState(false);
   const [showGovernanceModal, setShowGovernanceModal] = useState(false);
+  const [showCreateSquadModal, setShowCreateSquadModal] = useState(false);
+  const [showDirectChatModal, setShowDirectChatModal] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState({
     isOpen: false,
     title: '',
@@ -89,8 +131,97 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [hasUnreadBelow, setHasUnreadBelow] = useState(false);
   const prevMessagesLength = useRef(0);
 
-  const currentChat = chatsMap[selectedChat] || chatsMap['accident-detection'];
-  const messages = currentChat.messages || [];
+  const availableChatIds = Object.keys(chatsMap);
+  const currentChat = chatsMap[selectedChat] || (availableChatIds.length > 0 ? chatsMap[availableChatIds[0]] : null);
+  const messages = currentChat?.messages || [];
+  const pinnedMessage = messages.find((m) => m && m.isPinned);
+
+  // Auto-select valid chat if selectedChat is not found in user's visible chats
+  useEffect(() => {
+    if (availableChatIds.length > 0 && (!selectedChat || !chatsMap[selectedChat])) {
+      setSelectedChat(availableChatIds[0]);
+    }
+  }, [chatsMap, selectedChat]);
+
+  // Load conversation messages from Supabase backend & subscribe to Realtime updates
+  useEffect(() => {
+    if (!selectedChat) {
+      syncManager.setActiveChat(null);
+      return;
+    }
+
+    syncManager.setActiveChat(selectedChat);
+    store.markChatAsRead(selectedChat);
+
+    let isMounted = true;
+    setIsLoadingMessages(true);
+    setChatError(null);
+
+    // 1. Fetch conversation history from Supabase
+    apiService.messages.getMessages(selectedChat, currentUser?.id)
+      .then(({ data, error }) => {
+        if (!isMounted) return;
+        setIsLoadingMessages(false);
+        if (error) {
+          console.warn('Could not fetch messages from Supabase:', error);
+          if (!currentChat?.messages || currentChat.messages.length === 0) {
+            setChatError('Could not load latest messages from server.');
+          }
+        } else if (data) {
+          store.setSquadMessages(selectedChat, data);
+          // Mark incoming unread messages as read & delivered for this active user
+          const uid = currentUser?.id || currentUser?.dbId;
+          if (uid) {
+            store.markChatAsRead(selectedChat);
+            store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
+          }
+        }
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        setIsLoadingMessages(false);
+        console.error('Error fetching messages:', err);
+      });
+
+    // 2. Realtime Postgres subscription for squad messages
+    const unsubscribe = apiService.messages.subscribeToSquadMessages(
+      selectedChat,
+      {
+        onInsert: (newMsg) => {
+          store.addMessage(selectedChat, newMsg);
+          const uid = currentUser?.id || currentUser?.dbId;
+          if (uid && newMsg.senderId !== uid) {
+            store.markChatAsRead(selectedChat);
+            store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
+          }
+        },
+        onUpdate: (updated) => {
+          if (updated && updated.id) {
+            store.updateMessage(selectedChat, updated.id, {
+              text: updated.text,
+              reactions: updated.reactions || {},
+              replyTo: updated.replyTo || null,
+              isPinned: updated.isPinned,
+              isStarred: updated.isStarred,
+              readBy: updated.readBy || [],
+              deliveredTo: updated.deliveredTo || []
+            });
+          }
+        },
+        onDelete: (deletedId) => {
+          if (deletedId) {
+            store.deleteMessage(selectedChat, deletedId);
+          }
+        }
+      },
+      currentUser?.id
+    );
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [selectedChat, currentUser?.id]);
 
   // Active call timer effect
   useEffect(() => {
@@ -99,7 +230,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       setActiveCall((prev) => (prev ? { ...prev, seconds: prev.seconds + 1 } : null));
     }, 1000);
     return () => clearInterval(interval);
-  }, [activeCall]);
+  }, [Boolean(activeCall)]);
 
   const formatTimer = (totalSec) => {
     const mins = Math.floor(totalSec / 60);
@@ -152,57 +283,228 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     prevMessagesLength.current = messages.length;
   }, [messages, isAtBottom]);
 
-  // Current logged in user in this workspace
-  const currentUser = currentChat.humans.find((h) => h.isSelf) || store.getActiveUser() || {
-    id: 'h-sachin',
-    name: 'Sachin Varma',
-    role: 'Staff Eng · Systems',
-    isSelf: true,
-    isAdmin: true,
-    online: true,
-    avatar: 'SV'
-  };
-
-  const isGroup = currentChat.type === 'group';
-  const activeUserRole = isGroup && store.getUserRole ? store.getUserRole(selectedChat, currentUser.id) : null;
+  const isGroup = currentChat?.type === 'group';
+  const activeUserRole = isGroup && store.getUserRole && currentChat?.id ? store.getUserRole(currentChat.id, currentUser?.id) : null;
   const isOwner = isGroup && activeUserRole === 'owner';
   const isAdmin = isGroup && activeUserRole === 'admin';
   const isAdminOrOwner = isGroup && (isOwner || isAdmin);
 
   // Handle message sending
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e?.preventDefault();
-    if (!messageInput.trim()) return;
+    if (!messageInput.trim() || isSending) return;
 
     // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
-    if (currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner) {
+    if (currentChat?.type === 'group' && currentChat?.governance?.adminOnlyMessaging && !isAdminOrOwner) {
+      showToastFeedback('Only Admins or the Squad Owner can send messages in this squad.');
       return;
     }
 
     const userText = messageInput.trim();
-    setMessageInput('');
+    const activeReplyTo = replyingTo ? {
+      id: replyingTo.id,
+      sender: replyingTo.sender,
+      text: replyingTo.text
+    } : null;
 
-    const newMsg = {
+    setMessageInput('');
+    setReplyingTo(null);
+    setIsSending(true);
+
+    const clientMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const roleTitle = currentChat?.type === 'direct'
+      ? currentUser.role
+      : (currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member'));
+
+    const optimisticMsg = {
+      id: clientMsgId,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'message',
       sender: currentUser.name,
-      role: currentChat.type === 'direct'
-        ? currentUser.role
-        : (currentUser.role || (isOwner ? 'Squad Owner' : isAdmin ? 'Squad Admin' : 'Member')),
+      senderId: currentUser.id || currentUser.dbId || 'user',
+      role: roleTitle,
       text: userText,
+      replyTo: activeReplyTo,
+      readBy: [],
+      deliveredTo: [],
+      createdAt: new Date().toISOString(),
       isSelf: true
     };
 
-    store.addMessage(selectedChat, newMsg);
+    // 1. Optimistic local update
+    store.addMessage(selectedChat, optimisticMsg);
     setTimeout(() => scrollToBottom('smooth'), 40);
 
-    // Background multi-agent orchestration (Invisible orchestration, user speaks normally)
-    if (currentChat.type === 'group') {
+    const messagePayload = {
+      id: clientMsgId,
+      squadId: selectedChat,
+      senderId: currentUser.id || currentUser.dbId || 'user',
+      senderName: currentUser.name,
+      roleTitle,
+      text: userText,
+      type: 'message',
+      replyTo: activeReplyTo
+    };
+
+    // 2. Persist to Supabase backend or queue if offline
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      syncManager.queueAction('SEND_MESSAGE', messagePayload);
+      showToastFeedback('Offline · Message queued for delivery');
+      setIsSending(false);
+    } else {
+      const { error } = await apiService.messages.sendMessage(messagePayload);
+      setIsSending(false);
+
+      if (error) {
+        console.error('Failed to send message to Supabase:', error);
+        syncManager.queueAction('SEND_MESSAGE', messagePayload);
+        showToastFeedback('Network interrupted · Message queued to retry');
+      }
+    }
+
+    // Background multi-agent orchestration telemetry (Invisible orchestration, user speaks normally)
+    if (currentChat?.type === 'group') {
       setIsAiWorking(true);
       setTimeout(() => {
         setIsAiWorking(false);
-      }, 1500);
+      }, 1200);
       store.triggerBackgroundOrchestration(selectedChat, userText);
     }
+  };
+
+  // WhatsApp-style Message Context Menu Action Router
+  const handleMessageAction = async (action, msg) => {
+    switch (action) {
+      case 'info':
+        setMessageInfoModal(msg);
+        break;
+
+      case 'reply':
+        setReplyingTo({
+          id: msg.id,
+          sender: msg.sender,
+          text: msg.text
+        });
+        setTimeout(() => messageInputRef.current?.focus(), 60);
+        break;
+
+      case 'copy':
+        if (msg.text) {
+          navigator.clipboard.writeText(msg.text);
+          showToastFeedback('Message copied to clipboard');
+        }
+        break;
+
+      case 'forward':
+        setForwardModal(msg);
+        break;
+
+      case 'pin': {
+        const isPinnedNow = store.togglePinMessage(selectedChat, msg.id);
+        showToastFeedback(isPinnedNow ? 'Message pinned to chat' : 'Message unpinned');
+        break;
+      }
+
+      case 'ask-ai':
+        setAskAiModal(msg);
+        break;
+
+      case 'star': {
+        const isStarredNow = store.toggleStarMessage(selectedChat, msg.id);
+        showToastFeedback(isStarredNow ? 'Message starred' : 'Message unstarred');
+        break;
+      }
+
+      case 'select':
+        setSelectionMode(true);
+        setSelectedMessageIds(new Set([msg.id]));
+        break;
+
+      case 'delete':
+        setDeleteMessageModalState(msg);
+        break;
+
+      default:
+        break;
+    }
+  };
+
+  // WhatsApp-style Delete Message Handlers:
+  // 1. Delete for Me: Message disappears ONLY for current user; stays for other users!
+  const handleDeleteForMe = async (msg) => {
+    if (!msg || !selectedChat) return;
+    store.deleteMessage(selectedChat, msg.id);
+    const uid = currentUser?.id || currentUser?.dbId || 'user';
+    await apiService.messages.deleteMessageForUser(msg.id, uid);
+    showToastFeedback('Message deleted for you');
+  };
+
+  // 2. Delete for Everyone: Message removed globally from Supabase
+  const handleDeleteForEveryone = async (msg) => {
+    if (!msg || !selectedChat) return;
+    store.deleteMessage(selectedChat, msg.id);
+    await apiService.messages.deleteMessage(msg.id);
+    showToastFeedback('Message deleted for everyone');
+  };
+
+  // Multi-message selection toggle
+  const toggleMessageSelection = (msgId) => {
+    setSelectedMessageIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(msgId)) {
+        next.delete(msgId);
+      } else {
+        next.add(msgId);
+      }
+      return next;
+    });
+  };
+
+  // Forward message to selected chats
+  const handleForwardMessage = async (targetChatIds, msgToForward) => {
+    for (const targetId of targetChatIds) {
+      const fwdMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      const fwdPayload = {
+        id: fwdMsgId,
+        squadId: targetId,
+        senderId: currentUser.id || currentUser.dbId || 'user',
+        senderName: currentUser.name,
+        roleTitle: currentUser.role || 'Member',
+        text: msgToForward.text,
+        type: 'message',
+        forwarded: true
+      };
+      store.addMessage(targetId, {
+        ...fwdPayload,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isSelf: true
+      });
+      await apiService.messages.sendMessage(fwdPayload);
+    }
+    showToastFeedback(`Forwarded message to ${targetChatIds.length} ${targetChatIds.length === 1 ? 'chat' : 'chats'}`);
+  };
+
+  // Post Synapse AI answer into chat
+  const handleSendAiResponse = async (aiText) => {
+    const aiMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const aiPayload = {
+      id: aiMsgId,
+      squadId: selectedChat,
+      senderId: 'synapse-ai',
+      senderName: 'Synapse AI',
+      roleTitle: 'Autonomous Intelligence',
+      text: aiText,
+      type: 'message',
+      isAgent: true,
+      agentId: 'workspace-router'
+    };
+    store.addMessage(selectedChat, {
+      ...aiPayload,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      isSelf: false
+    });
+    await apiService.messages.sendMessage(aiPayload);
+    showToastFeedback('Synapse AI response posted to chat');
   };
 
   // DIRECT_CALL: Initiated directly with target contact (caller + target person ONLY)
@@ -232,7 +534,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         isMuted: false,
         isSpeaking: false,
         isAi: false,
-        videoGradient: 'from-blue-900/40 via-stone-800 to-indigo-950/60'
+        videoGradient: 'from-blue-900/40 via-slate-800 to-indigo-950/60'
       }
     ];
 
@@ -264,13 +566,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // GROUP_CALL: Initiated with explicitly selected group members (caller + selected ONLY)
   const startGroupCall = (type = 'voice', selectedMemberIds = []) => {
+    if (!currentChat) return;
     // Validation: Must have at least 1 explicitly selected participant
     if (!selectedMemberIds || selectedMemberIds.length === 0) {
       console.warn('Cannot start GROUP_CALL: No participants selected');
       return;
     }
 
-    const selectedHumans = currentChat.humans.filter(
+    const selectedHumans = (currentChat.humans || []).filter(Boolean).filter(
       (h) => !h.isSelf && selectedMemberIds.includes(h.id)
     );
 
@@ -279,11 +582,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     }
 
     const gradients = [
-      'from-amber-900/40 via-stone-800 to-amber-950/60',
-      'from-cyan-900/40 via-stone-800 to-slate-900',
+      'from-amber-900/40 via-slate-800 to-amber-950/60',
+      'from-cyan-900/40 via-slate-800 to-slate-900',
       'from-indigo-950 via-slate-900 to-blue-950',
-      'from-emerald-950 via-stone-900 to-teal-950',
-      'from-rose-950 via-stone-900 to-purple-950'
+      'from-emerald-950 via-slate-900 to-teal-950',
+      'from-rose-950 via-slate-900 to-purple-950'
     ];
 
     const groupParticipantObjects = [
@@ -317,10 +620,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
     setActiveCall({
       context: 'GROUP_CALL',
-      workspaceId: currentChat.id,
+      workspaceId: currentChat?.id,
       type,
       selectedParticipantIds: selectedMemberIds,
-      title: `${currentChat.title} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
+      title: `${currentChat?.title || 'Squad'} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
       participants: groupParticipantObjects.map((p) => p.name),
       participantIds: groupParticipantObjects.map((p) => p.id),
       participantObjects: groupParticipantObjects,
@@ -333,13 +636,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // Initiation of call: explicitly distinguishes DIRECT_CALL vs GROUP_CALL
   const handleInitiateCall = (type = 'voice', specificTarget = null) => {
+    if (!currentChat) return;
     // Reset participant selection state to guarantee fresh call context
     setSelectedCallMembers([]);
     setPendingCallType(type);
 
     if (specificTarget) {
       const targetIdentifier = Array.isArray(specificTarget) ? specificTarget[0] : specificTarget;
-      const targetHuman = currentChat.humans.find(
+      const targetHuman = (currentChat.humans || []).filter(Boolean).find(
         (h) => h.id === targetIdentifier || h.name === targetIdentifier
       );
       if (targetHuman && !targetHuman.isSelf) {
@@ -348,11 +652,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       }
     }
 
-    if (currentChat.type === 'direct') {
+    if (currentChat?.type === 'direct') {
       // 1-to-1 conversation: target is the other person in this conversation
-      const contact = currentChat.humans.find((h) => !h.isSelf) || currentChat.humans[0];
-      startDirectCall(type, contact);
-    } else {
+      const contact = (currentChat?.humans || []).find((h) => h && !h.isSelf) || currentChat?.humans?.[0];
+      if (contact) startDirectCall(type, contact);
+    } else if (currentChat) {
       // Group conversation: DO NOT preselect members!
       // Opens participant selection with empty list so user must explicitly choose.
       setSelectedCallMembers([]);
@@ -397,24 +701,46 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setSelectedCallMembers([]);
   };
 
-  // Member management (Squad groups only)
-  const handleAddMemberSubmit = (e) => {
+  // Member search by unique username
+  const handleMemberSearchChange = async (val) => {
+    setMemberSearchQuery(val);
+    setSelectedProfileToAdd(null);
+    setAddMemberError('');
+    const clean = val.trim().toLowerCase().replace(/^@/, '');
+    if (clean.length >= 1) {
+      const { data } = await apiService.auth.searchProfiles(clean);
+      setMemberSearchResults(data || []);
+    } else {
+      setMemberSearchResults([]);
+    }
+  };
+
+  // Member management by unique username (Squad groups only)
+  const handleAddMemberSubmit = async (e) => {
     e?.preventDefault();
-    if (currentChat.type !== 'group' || !newMemberName.trim()) return;
+    if (!currentChat || currentChat.type !== 'group') return;
 
-    const newMember = {
-      id: `h-${Date.now()}`,
-      name: newMemberName.trim(),
-      role: newMemberRole,
-      isSelf: false,
-      isAdmin: false,
-      online: true,
-      avatar: newMemberName.trim().slice(0, 2).toUpperCase()
-    };
+    const targetUsername = (selectedProfileToAdd?.username || memberSearchQuery).trim();
+    if (!targetUsername) {
+      setAddMemberError('Please enter a valid @username.');
+      return;
+    }
 
-    store.addHumanMember(selectedChat, newMember);
-    setNewMemberName('');
-    setAddMemberModal(false);
+    setAddMemberError('');
+    setIsSearchingUser(true);
+
+    const res = await store.addMemberByUsername(selectedChat, targetUsername, addMemberRole);
+    setIsSearchingUser(false);
+
+    if (res.success) {
+      showToastFeedback(`Added @${res.member.username || targetUsername} to ${currentChat.title}!`);
+      setMemberSearchQuery('');
+      setSelectedProfileToAdd(null);
+      setMemberSearchResults([]);
+      setAddMemberModal(false);
+    } else {
+      setAddMemberError(res.error || `User "@${targetUsername}" not found. Verify their username.`);
+    }
   };
 
   // WhatsApp-style context menu triggers and handlers
@@ -491,7 +817,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           confirmLabel: 'Clear Messages',
           isDanger: true,
           onConfirm: () => {
-            store.clearChat(targetChat.id);
+            if (targetChat?.id) {
+              store.clearChat(targetChat.id, currentUser?.id);
+            }
             showToastFeedback(`Cleared conversation history`);
             setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
           }
@@ -543,10 +871,45 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   };
 
   const chatsList = Object.values(chatsMap);
+  const archivedChats = chatsList.filter((c) => c && c.isArchived);
+  const archivedCount = archivedChats.length;
+  const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || (c.unreadCount > 0) || c.isWarning)).length;
+
+  // Helper to extract the most recent activity timestamp for reliable WhatsApp-style sorting
+  const getChatTimestamp = (c) => {
+    if (!c) return 0;
+    if (c.lastActivity) {
+      const t = new Date(c.lastActivity).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    if (Array.isArray(c.messages) && c.messages.length > 0) {
+      const last = c.messages[c.messages.length - 1];
+      if (last?.createdAt) {
+        const t = new Date(last.createdAt).getTime();
+        if (!isNaN(t) && t > 0) return t;
+      }
+      if (last?.time) {
+        const t = new Date(last.time).getTime();
+        if (!isNaN(t) && t > 0) return t;
+      }
+    }
+    if (c.updatedAt || c.updated_at) {
+      const t = new Date(c.updatedAt || c.updated_at).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    if (c.createdAt || c.created_at) {
+      const t = new Date(c.createdAt || c.created_at).getTime();
+      if (!isNaN(t) && t > 0) return t;
+    }
+    return 0;
+  };
+
   const filteredChats = chatsList
     .filter((c) => {
+      if (!c || !c.id) return false;
+      if (activeTab === 'archived') return Boolean(c.isArchived);
       if (c.isArchived && activeTab !== 'archived') return false;
-      if (activeTab === 'unread') return c.isUnread || c.isWarning || c.id === 'accident-detection';
+      if (activeTab === 'unread') return c.isUnread || (c.unreadCount > 0) || c.isWarning;
       if (activeTab === 'favourites') return c.isFavourite;
       if (activeTab === 'groups') return c.type === 'group';
       if (activeTab === 'direct') return c.type === 'direct';
@@ -555,7 +918,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     .sort((a, b) => {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
-      return 0;
+      const timeA = getChatTimestamp(a);
+      const timeB = getChatTimestamp(b);
+      return timeB - timeA;
     });
 
   return (
@@ -582,16 +947,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             <span className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">Messages</span>
             <div className="flex items-center gap-1.5">
               <button 
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
-                title="Filter conversations"
+                onClick={() => setShowDirectChatModal(true)}
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-on-surface" 
+                title="Start Personal Chat (Direct Message)"
               >
-                <span className="material-symbols-outlined text-[18px]">tune</span>
+                <span className="material-symbols-outlined text-[18px]">chat</span>
               </button>
               <button 
+                type="button"
+                onClick={() => setShowCreateSquadModal(true)}
                 className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
-                title="New conversation"
+                title="Create New Squad (Group)"
               >
-                <span className="material-symbols-outlined text-[18px]">edit_square</span>
+                <span className="material-symbols-outlined text-[18px]">group_add</span>
               </button>
             </div>
           </div>
@@ -606,27 +974,111 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             />
           </div>
 
-          {/* Category Tabs (All, Unread, Favourites, Groups, Direct) */}
+          {/* Category Tabs (All, Unread, Favourites, Groups, Direct, Archived) */}
           <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar">
-            {['all', 'unread', 'favourites', 'groups', 'direct'].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap capitalize transition-all ${
-                  activeTab === tab
-                    ? 'bg-primary text-on-primary font-medium shadow-xs'
-                    : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+            {['all', 'unread', 'favourites', 'groups', 'direct', 'archived'].map((tab) => {
+              const isArchived = tab === 'archived';
+              const countBadge = isArchived ? archivedCount : (tab === 'unread' ? unreadCount : null);
+              return (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap capitalize transition-all flex items-center gap-1.5 ${
+                    activeTab === tab
+                      ? 'bg-primary text-on-primary font-medium shadow-xs'
+                      : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                  }`}
+                >
+                  <span>{tab}</span>
+                  {countBadge > 0 && (
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      activeTab === tab ? 'bg-white/20 text-white' : 'bg-primary/15 text-primary'
+                    }`}>
+                      {countBadge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
+
+          {/* WhatsApp-style Archived Row entry when archived chats exist */}
+          {archivedCount > 0 && activeTab !== 'archived' && (
+            <button
+              onClick={() => setActiveTab('archived')}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high/40 text-on-surface transition-all group"
+            >
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-lg glass-icon-badge text-primary flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[15px]">archive</span>
+                </div>
+                <span className="font-headline-sm text-xs font-semibold group-hover:text-primary transition-colors">
+                  Archived Chats
+                </span>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold font-code-sm">
+                {archivedCount}
+              </span>
+            </button>
+          )}
+
+          {/* Banner when viewing Archived tab */}
+          {activeTab === 'archived' && (
+            <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high/50 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="material-symbols-outlined text-primary text-[18px]">inventory_2</span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-on-surface">Archived ({archivedCount})</p>
+                  <p className="text-[10px] text-on-surface-variant truncate">Hidden from main chats</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setActiveTab('all')}
+                className="px-2 py-1 rounded-lg glass-icon-btn text-[11px] font-medium text-primary hover:text-on-surface whitespace-nowrap"
+              >
+                ← All Chats
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Chat List */}
         <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-          {filteredChats.map((chat) => {
+          {filteredChats.length === 0 ? (
+            <div className="py-8 px-4 text-center space-y-2">
+              <span className="material-symbols-outlined text-3xl text-on-surface-variant/40">
+                {activeTab === 'archived' ? 'inventory_2' : 'forum'}
+              </span>
+              <p className="text-xs font-semibold text-on-surface">
+                {activeTab === 'archived' ? 'No archived chats' : 'No conversations yet'}
+              </p>
+              <p className="text-[11px] text-on-surface-variant">
+                {activeTab === 'archived' 
+                  ? 'Right-click any conversation and select "Archive" to move it here.' 
+                  : 'Start a personal chat or create a squad to get started.'}
+              </p>
+              {activeTab !== 'archived' && (
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDirectChatModal(true)}
+                    className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-xs hover:bg-primary/90 transition-all flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">chat</span>
+                    <span>Start Personal Chat</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateSquadModal(true)}
+                    className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface text-xs font-medium hover:text-primary transition-all"
+                  >
+                    + Create Squad
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            filteredChats.filter((c) => c && c.id).map((chat) => {
             const isSelected = selectedChat === chat.id;
             const lastMsg = chat.messages?.[chat.messages.length - 1];
             const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
@@ -636,8 +1088,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 key={chat.id}
                 onClick={() => {
                   setSelectedChat(chat.id);
-                  if (chat.isUnread) {
-                    store.toggleUnreadChat(chat.id);
+                  if (chat.isUnread || (chat.unreadCount > 0)) {
+                    store.markChatAsRead(chat.id);
+                    const uid = currentUser?.id || currentUser?.dbId;
+                    if (uid) store.markMessagesRead(chat.id, uid, currentUser?.name || 'Member');
                   }
                 }}
                 onContextMenu={(e) => handleOpenChatContextMenu(chat, e)}
@@ -648,15 +1102,27 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 }`}
               >
                 <div className="relative flex-shrink-0">
-                  <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                      chat.isWarning
-                        ? 'glass-icon-btn-active text-on-primary'
-                        : 'glass-icon-btn text-primary'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
-                  </div>
+                  {chat.type === 'direct' && chat.avatarUrl ? (
+                    <img 
+                      src={chat.avatarUrl} 
+                      alt={chat.title} 
+                      className="w-10 h-10 rounded-full object-cover ring-1 ring-surface-container-high" 
+                    />
+                  ) : chat.type === 'direct' ? (
+                    <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                      {chat.avatar || chat.title.slice(0, 2).toUpperCase()}
+                    </div>
+                  ) : (
+                    <div
+                      className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                        chat.isWarning
+                          ? 'glass-icon-btn-active text-on-primary'
+                          : 'glass-icon-btn text-primary'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
+                    </div>
+                  )}
                   {chat.online && (
                     <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
                   )}
@@ -671,7 +1137,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       {chat.title}
                     </span>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className="font-code-sm text-code-sm text-on-surface-variant/70">{lastMsg?.time || 'Today'}</span>
+                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || 'Today'}</span>
                       {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                       <button
                         onClick={(e) => handleOpenChatMenu(chat, e)}
@@ -683,8 +1149,22 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-1">
-                    <p className="font-body-sm text-body-sm text-on-surface-variant truncate">{previewText}</p>
+                    <p className={`font-body-sm text-body-sm truncate ${chat.unreadCount > 0 ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}`}>{previewText}</p>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {chat.isArchived && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const isArch = store.toggleArchiveChat(chat.id);
+                            showToastFeedback(isArch ? `Archived "${chat.title}"` : `Unarchived "${chat.title}"`);
+                          }}
+                          className="px-2 py-0.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 transition-all"
+                          title="Unarchive chat"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">unarchive</span>
+                          <span>Unarchive</span>
+                        </button>
+                      )}
                       {chat.isMuted && (
                         <span className="material-symbols-outlined text-[14px] text-on-surface-variant/70" title={`Muted (${chat.isMuted})`}>
                           notifications_off
@@ -700,15 +1180,24 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           favorite
                         </span>
                       )}
-                      {chat.isUnread && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
+                      {(chat.isUnread || (chat.unreadCount > 0)) && (
+                        chat.unreadCount > 0 ? (
+                          <span 
+                            className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary font-code-sm text-[11px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-95 duration-150"
+                            title={`${chat.unreadCount} unread message${chat.unreadCount > 1 ? 's' : ''}`}
+                          >
+                            {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+                          </span>
+                        ) : (
+                          <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
+                        )
                       )}
                     </div>
                   </div>
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
       </aside>
 
@@ -726,16 +1215,64 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             isMinimized={false}
             setIsMinimized={setIsCallMinimized}
           />
+        ) : !currentChat ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10">
+            <div className="max-w-md w-full bg-surface-container-lowest/90 backdrop-blur-xl p-8 rounded-3xl border border-surface-container-high shadow-xl space-y-5">
+              <div className="w-16 h-16 rounded-3xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
+                <span className="material-symbols-outlined text-[36px]">hub</span>
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-on-surface font-headline-md">
+                  Welcome to Synapse, {currentUser.name}!
+                </h2>
+                <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
+                  You are not a member of any squads yet. Launch a new squad to begin collaborating with autonomous background AI agents, or invite your team members.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDirectChatModal(true)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-[18px]">chat</span>
+                  <span>Start Personal Chat</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateSquadModal(true)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl glass-icon-btn text-on-surface text-xs font-semibold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-[18px]">group_add</span>
+                  <span>Create Squad</span>
+                </button>
+              </div>
+            </div>
+          </div>
         ) : (
           <>
             {/* SIMPLIFIED CONVERSATION-SCOPED HEADER */}
         <header className="flex-shrink-0 bg-surface-container-lowest px-4 sm:px-space-md py-space-sm border-b border-surface-container-high/60 shadow-[0_1px_3px_rgba(0,0,0,0.02)] z-20 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative flex-shrink-0">
-              <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
-                <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
-              </div>
-              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Active conversation" />
+              {currentChat.type === 'direct' && currentChat.avatarUrl ? (
+                <img 
+                  src={currentChat.avatarUrl} 
+                  alt={currentChat.title} 
+                  className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/20 shadow-xs" 
+                />
+              ) : currentChat.type === 'direct' ? (
+                <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                  {currentChat.avatar || currentChat.title.slice(0, 2).toUpperCase()}
+                </div>
+              ) : (
+                <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
+                  <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
+                </div>
+              )}
+              {currentChat.online && (
+                <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Online" />
+              )}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -755,11 +1292,21 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               {/* Dynamic member count */}
               <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant truncate">
                 <span>
-                  {currentChat.type === 'direct'
-                    ? (currentChat.online ? 'Online' : 'Offline')
-                    : `${currentChat.humans.length + currentChat.agents.length} members (${currentChat.humans.length} Humans, ${currentChat.agents.length} AI)`}
+                  {currentChat?.type === 'direct'
+                    ? (currentChat?.online ? (
+                        <span className="inline-flex items-center gap-1.5 text-primary font-medium text-xs">
+                          <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                          <span>Online</span>
+                        </span>
+                      ) : (
+                        <span className="text-on-surface-variant text-xs flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
+                          <span>{formatLastSeen(currentChat?.lastSeenAt)}</span>
+                        </span>
+                      ))
+                    : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
                 </span>
-                {currentChat.agents.length > 0 && (
+                {(currentChat?.agents || []).length > 0 && (
                   <>
                     <span>·</span>
                     <button
@@ -783,36 +1330,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
           {/* Action buttons: strictly scoped to CURRENT conversation */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* Live Role & Persona Switcher (Squad groups only) */}
-            {currentChat.type === 'group' && (
-              <div className="hidden lg:flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded-full border border-surface-container-high/80 text-xs shadow-2xs mr-1">
-                <span className="text-[10px] font-semibold text-on-surface-variant uppercase tracking-wider mr-1 select-none">
-                  Role:
-                </span>
-                {[
-                  { id: 'h-sachin', label: 'Sachin', badge: '👑 Owner' },
-                  { id: 'h-aman', label: 'Aman', badge: '🛡️ Admin' },
-                  { id: 'h-rahul', label: 'Rahul', badge: '👤 Member' }
-                ].map((p) => {
-                  const isActive = currentUser.id === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      onClick={() => store.setActiveUserId(p.id)}
-                      className={`px-2 py-0.5 rounded-full font-label-sm text-[11px] font-medium transition-all ${
-                        isActive
-                          ? 'bg-primary text-on-primary shadow-xs'
-                          : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                      }`}
-                      title={`Switch persona to ${p.label} (${p.badge})`}
-                    >
-                      <span>{p.badge}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
             {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
             {currentChat.type === 'group' && isAdminOrOwner && (
               <button
@@ -874,7 +1391,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             )}
 
             {/* AI Activity Button (if agents exist) */}
-            {currentChat.agents.length > 0 && (
+            {(currentChat?.agents || []).length > 0 && (
               <button
                 onClick={() => {
                   if (isDrawerOpen && drawerTab === 'activity') {
@@ -917,6 +1434,26 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             </button>
           </div>
         </header>
+
+        {/* ARCHIVED CHAT NOTICE BANNER */}
+        {currentChat?.isArchived && (
+          <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between gap-3 text-xs text-on-surface z-20">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-amber-600 text-[18px]">archive</span>
+              <span>This conversation is in your archives.</span>
+            </div>
+            <button
+              onClick={() => {
+                const isArch = store.toggleArchiveChat(currentChat.id);
+                showToastFeedback(isArch ? `Archived "${currentChat.title}"` : `Unarchived "${currentChat.title}"`);
+              }}
+              className="px-3 py-1 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all flex items-center gap-1 shadow-xs"
+            >
+              <span className="material-symbols-outlined text-[14px]">unarchive</span>
+              <span>Unarchive Chat</span>
+            </button>
+          </div>
+        )}
 
         {/* ACTIVE IN-CHAT AUDIO CALL FLOATING DOCK (If voice call is active in this chat) */}
         {activeCall && activeCall.type === 'voice' && (
@@ -971,14 +1508,84 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           </div>
         )}
 
+        {/* PINNED MESSAGE BANNER (WhatsApp / Telegram style) */}
+        {pinnedMessage && (
+          <div 
+            onClick={() => {
+              const el = document.getElementById(`msg-${pinnedMessage.id}`);
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.add('ring-2', 'ring-primary', 'transition-all');
+                setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
+              }
+            }}
+            className="bg-surface-container-low/95 border-b border-surface-container-high/80 px-4 py-2 flex items-center justify-between gap-3 shadow-2xs z-20 cursor-pointer hover:bg-surface-container transition-colors flex-shrink-0"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="material-symbols-outlined text-[18px] text-primary flex-shrink-0">push_pin</span>
+              <div className="min-w-0 text-xs">
+                <span className="font-semibold text-primary mr-1">Pinned Message:</span>
+                <span className="font-medium text-on-surface mr-1">{pinnedMessage.sender}:</span>
+                <span className="text-on-surface-variant truncate italic">{pinnedMessage.text}</span>
+              </div>
+            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                store.togglePinMessage(selectedChat, pinnedMessage.id);
+                showToastFeedback('Message unpinned');
+              }}
+              className="w-6 h-6 rounded-md hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer"
+              title="Unpin message"
+            >
+              <span className="material-symbols-outlined text-[15px]">close</span>
+            </button>
+          </div>
+        )}
+
         {/* CHAT MESSAGE CANVAS WITH AUTOMATIC & USER-AWARE SCROLLING */}
         <div 
           ref={messagesContainerRef}
           onScroll={handleScroll}
           className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
         >
+          {/* LOADING STATE */}
+          {isLoadingMessages && messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center min-h-[300px] text-center p-space-lg text-on-surface-variant space-y-3">
+              <span className="material-symbols-outlined text-[36px] text-primary animate-spin">
+                progress_activity
+              </span>
+              <p className="font-body-sm text-body-sm text-on-surface-variant font-medium">
+                Loading messages...
+              </p>
+            </div>
+          )}
+
+          {/* ERROR BANNER */}
+          {chatError && (
+            <div className="flex items-center justify-between gap-3 bg-error-container/40 border border-error/30 text-on-surface px-4 py-2.5 rounded-xl text-body-sm mb-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-error text-[20px]">error_outline</span>
+                <span>{chatError}</span>
+              </div>
+              <button
+                onClick={() => {
+                  setIsLoadingMessages(true);
+                  setChatError(null);
+                  apiService.messages.getMessages(selectedChat, currentUser?.id).then(({ data, error }) => {
+                    setIsLoadingMessages(false);
+                    if (!error && data) store.setSquadMessages(selectedChat, data);
+                  });
+                }}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
           {/* EMPTY MESSAGES STATE */}
-          {messages.length === 0 && (
+          {!isLoadingMessages && messages.length === 0 && (
             <div className="flex flex-col items-center justify-center min-h-[360px] text-center p-space-lg text-on-surface-variant space-y-space-sm">
               <div className="w-14 h-14 rounded-2xl bg-surface-container-high text-primary flex items-center justify-center shadow-xs">
                 <span className="material-symbols-outlined text-[32px]">chat_bubble_outline</span>
@@ -986,14 +1593,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <div className="max-w-md space-y-1">
                 <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">No messages in this chat</h3>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Start the conversation with <span className="font-medium text-on-surface">{currentChat.title}</span>. Send a message, share files, or start a call using the buttons above.
+                  Start the conversation with <span className="font-medium text-on-surface">{currentChat?.title || 'this squad'}</span>. Send a message, share files, or start a call using the buttons above.
                 </p>
               </div>
             </div>
           )}
 
           {/* RENDER MESSAGES & CALL EVENTS */}
-          {messages.map((msg) => {
+          {messages.filter(Boolean).map((msg) => {
             // CALL EVENT IN CONVERSATION TIMELINE (Like WhatsApp)
             if (msg.type === 'call-event') {
               const isMissed = msg.status === 'missed';
@@ -1053,7 +1660,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   </div>
                   <p className="font-body-md text-body-md text-on-surface-variant mb-3 leading-relaxed">
                     {isResolved 
-                      ? '✅ Arbitrated in favor of PostgreSQL + TimescaleDB with JSONB payload fallback for dynamic vendor telemetry.'
+                      ? (msg.resolutionText || '✅ Decision marked as resolved by engineering lead.')
                       : msg.summary}
                   </p>
                   <div className="flex items-center justify-end gap-2 flex-wrap">
@@ -1133,7 +1740,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       ) : (
                         <span className="px-3 py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold flex items-center gap-1.5">
                           <span className="material-symbols-outlined text-[15px]">check</span>
-                          Issue Created #841
+                          {msg.issueNumber ? `Issue Created #${msg.issueNumber}` : 'Action Approved & Executed'}
                         </span>
                       )}
                     </div>
@@ -1190,17 +1797,61 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 agentId,
                 msg.agentType || (msg.isSpecialist ? 'temporary' : 'permanent')
               );
+              const isSelected = selectedMessageIds.has(msg.id);
 
               return (
-                <article key={msg.id} className="flex justify-start my-2">
+                <article 
+                  key={msg.id} 
+                  id={`msg-${msg.id}`}
+                  className="flex items-start justify-start my-2 group/msg-row"
+                >
+                  {selectionMode && (
+                    <div 
+                      onClick={() => toggleMessageSelection(msg.id)}
+                      className="pt-3 pr-2.5 cursor-pointer flex-shrink-0"
+                    >
+                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
+                        isSelected 
+                          ? 'bg-primary border-primary text-white shadow-2xs' 
+                          : 'border-surface-container-highest bg-surface-container-low text-transparent'
+                      }`}>
+                        <span className="material-symbols-outlined text-[15px]">check</span>
+                      </div>
+                    </div>
+                  )}
+
                   <div 
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setMessageContextMenuState({
+                        message: msg,
+                        position: { x: e.clientX, y: e.clientY }
+                      });
+                    }}
                     className="max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl rounded-tl-xs p-space-md shadow-xs border border-surface-container-high/70 relative group transition-all"
                     style={{
                       borderLeftWidth: '3px',
                       borderLeftColor: identity.accentColor
                     }}
                   >
-                    <div className="flex items-center justify-between gap-3 mb-1.5">
+                    {/* Hover Dropdown Chevron Button (WhatsApp style) */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setMessageContextMenuState({
+                          message: msg,
+                          position: { x: rect.right - 180, y: rect.bottom + 4 }
+                        });
+                      }}
+                      className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-surface-container/90 hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10"
+                      title="Message options"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
+                    </button>
+
+                    <div className="flex items-center justify-between gap-3 mb-1.5 pr-6">
                       <div className="flex items-center gap-2 min-w-0 flex-wrap">
                         <div 
                           className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
@@ -1239,10 +1890,55 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           {identity.label}
                         </span>
                       </div>
-                      <span className="font-code-sm text-code-sm text-on-surface-variant flex-shrink-0">
-                        {msg.time}
-                      </span>
+
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        {msg.isPinned && (
+                          <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned message">
+                            push_pin
+                          </span>
+                        )}
+                        {msg.isStarred && (
+                          <span className="material-symbols-outlined text-[14px] text-amber-400" title="Starred message">
+                            star
+                          </span>
+                        )}
+                        <span className="font-code-sm text-code-sm text-on-surface-variant">
+                          {msg.time}
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Forwarded banner if message was forwarded */}
+                    {msg.forwarded && (
+                      <div className="flex items-center gap-1 text-[11px] italic text-on-surface-variant/80 mb-1.5 font-body-sm">
+                        <span className="material-symbols-outlined text-[13px]">forward</span>
+                        <span>Forwarded</span>
+                      </div>
+                    )}
+
+                    {/* Quoted Reply Snippet */}
+                    {msg.replyTo && (
+                      <div 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const el = document.getElementById(`msg-${msg.replyTo.id}`);
+                          if (el) {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            el.classList.add('ring-2', 'ring-primary', 'transition-all');
+                            setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
+                          }
+                        }}
+                        className="mb-2 p-2 rounded-xl bg-surface-container-low/80 border-l-3 border-l-primary/80 border border-surface-container/60 cursor-pointer hover:bg-surface-container transition-colors text-xs"
+                      >
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mb-0.5">
+                          <span className="material-symbols-outlined text-[13px]">reply</span>
+                          <span>{msg.replyTo.sender}</span>
+                        </div>
+                        <p className="text-on-surface-variant truncate italic text-[11.5px]">
+                          {msg.replyTo.text}
+                        </p>
+                      </div>
+                    )}
 
                     <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">
                       {msg.text}
@@ -1263,10 +1959,56 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             }
 
             // STANDARD HUMAN MESSAGE (Self or Team member)
+            const isSelected = selectedMessageIds.has(msg.id);
             return (
-              <article key={msg.id} className={`flex ${msg.isSelf ? 'justify-end' : 'justify-start'} my-2`}>
-                <div className={`max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border border-surface-container-high/60 relative group`}>
-                  <div className="flex items-center justify-between gap-3 mb-1">
+              <article 
+                key={msg.id} 
+                id={`msg-${msg.id}`}
+                className={`flex items-start ${msg.isSelf ? 'justify-end' : 'justify-start'} my-2 group/msg-row`}
+              >
+                {selectionMode && !msg.isSelf && (
+                  <div 
+                    onClick={() => toggleMessageSelection(msg.id)}
+                    className="pt-3 pr-2.5 cursor-pointer flex-shrink-0"
+                  >
+                    <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
+                      isSelected 
+                        ? 'bg-primary border-primary text-white shadow-2xs' 
+                        : 'border-surface-container-highest bg-surface-container-low text-transparent'
+                    }`}>
+                      <span className="material-symbols-outlined text-[15px]">check</span>
+                    </div>
+                  </div>
+                )}
+
+                <div 
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setMessageContextMenuState({
+                      message: msg,
+                      position: { x: e.clientX, y: e.clientY }
+                    });
+                  }}
+                  className={`max-w-xl sm:max-w-2xl ${msg.isSelf ? 'bg-surface-container-low border-surface-container-high' : 'bg-surface-container-lowest border-surface-container-high/60'} rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border relative group`}
+                >
+                  {/* Hover Dropdown Chevron Button (WhatsApp style) */}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setMessageContextMenuState({
+                        message: msg,
+                        position: { x: rect.right - 180, y: rect.bottom + 4 }
+                      });
+                    }}
+                    className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-surface-container/90 hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10"
+                    title="Message options"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
+                  </button>
+
+                  <div className="flex items-center justify-between gap-3 mb-1 pr-6">
                     <div className="flex items-center gap-2">
                       <span className="font-headline-sm text-label-md text-primary font-semibold">
                         {msg.sender}
@@ -1277,29 +2019,77 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         </span>
                       )}
                     </div>
-                    <span className="font-code-sm text-code-sm text-on-surface-variant/70">{msg.time}</span>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      {msg.isPinned && (
+                        <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned message">
+                          push_pin
+                        </span>
+                      )}
+                      {msg.isStarred && (
+                        <span className="material-symbols-outlined text-[14px] text-amber-400" title="Starred message">
+                          star
+                        </span>
+                      )}
+                      <span className="font-code-sm text-code-sm text-on-surface-variant/70">{msg.time}</span>
+                    </div>
                   </div>
 
-                  <p className="font-body-md text-body-md text-on-surface leading-relaxed">{msg.text}</p>
+                  {/* Forwarded banner if message was forwarded */}
+                  {msg.forwarded && (
+                    <div className="flex items-center gap-1 text-[11px] italic text-on-surface-variant/80 mb-1.5 font-body-sm">
+                      <span className="material-symbols-outlined text-[13px]">forward</span>
+                      <span>Forwarded</span>
+                    </div>
+                  )}
+
+                  {/* Quoted Reply Snippet */}
+                  {msg.replyTo && (
+                    <div 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const el = document.getElementById(`msg-${msg.replyTo.id}`);
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          el.classList.add('ring-2', 'ring-primary', 'transition-all');
+                          setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
+                        }
+                      }}
+                      className="mb-2 p-2 rounded-xl bg-surface-container-low/80 border-l-3 border-l-primary/80 border border-surface-container/60 cursor-pointer hover:bg-surface-container transition-colors text-xs"
+                    >
+                      <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mb-0.5">
+                        <span className="material-symbols-outlined text-[13px]">reply</span>
+                        <span>{msg.replyTo.sender}</span>
+                      </div>
+                      <p className="text-on-surface-variant truncate italic text-[11.5px]">
+                        {msg.replyTo.text}
+                      </p>
+                    </div>
+                  )}
+
+                  <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">{msg.text}</p>
 
                   {/* Message Reactions Pills */}
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                       {Object.entries(msg.reactions).map(([emoji, users]) => {
-                        const hasReacted = users.includes(currentUser.name);
+                        const userIdentifier = currentUser?.username || currentUser?.name || 'User';
+                        const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
+                        const hasReacted = (users || []).some(
+                          (u) => userAlts.includes(u)
+                        );
                         return (
                           <button
                             key={emoji}
-                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
+                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
                             className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
                               hasReacted
-                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold'
+                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold shadow-2xs'
                                 : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
                             }`}
-                            title={`Reacted by: ${users.join(', ')}`}
+                            title={`Reacted by: ${(users || []).join(', ')}`}
                           >
                             <span>{emoji}</span>
-                            <span className="text-[10px]">{users.length}</span>
+                            <span className="text-[10px] font-semibold">{users.length}</span>
                           </button>
                         );
                       })}
@@ -1307,27 +2097,76 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   )}
 
                   {/* Hover Quick Reaction Toolbar */}
-                  <div className="absolute -top-3 right-3 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
-                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => (
-                      <button
-                        key={emoji}
-                        onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, currentUser.name)}
-                        className="hover:scale-125 transition-transform p-1 text-xs"
-                        title={`React with ${emoji}`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
+                  <div className="absolute -top-3 right-10 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
+                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => {
+                      const userIdentifier = currentUser?.username || currentUser?.name || 'User';
+                      const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
+                      return (
+                        <button
+                          key={emoji}
+                          onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
+                          className="hover:scale-125 transition-transform p-1 text-xs"
+                          title={`React with ${emoji}`}
+                        >
+                          {emoji}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {msg.isSelf && (
-                    <div className="flex items-center justify-end gap-1 mt-1 text-on-surface-variant">
-                      <span className="material-symbols-outlined text-[16px] text-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        done_all
-                      </span>
-                    </div>
-                  )}
+                  {msg.isSelf && (() => {
+                    const currentUid = currentUser?.id || currentUser?.dbId || 'user';
+                    const otherReaders = Array.isArray(msg.readBy) ? msg.readBy.filter((r) => r.user_id !== currentUid && r.user_id !== msg.senderId) : [];
+                    const otherDelivered = Array.isArray(msg.deliveredTo) ? msg.deliveredTo.filter((d) => d.user_id !== currentUid && d.user_id !== msg.senderId) : [];
+                    const isRead = otherReaders.length > 0;
+                    const isDelivered = otherDelivered.length > 0 || isRead;
+
+                    return (
+                      <div className="flex items-center justify-end gap-1 mt-1">
+                        {isRead ? (
+                          // Double Blue Tick (Seen / Read by recipient)
+                          <span 
+                            className="material-symbols-outlined text-[16px] text-primary transition-colors font-medium" 
+                            title={`Read by ${otherReaders.map((r) => r.user_name || 'Recipient').join(', ')}`}
+                          >
+                            done_all
+                          </span>
+                        ) : isDelivered ? (
+                          // Double Grey Tick (Delivered to recipient device)
+                          <span 
+                            className="material-symbols-outlined text-[16px] text-outline transition-colors" 
+                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || 'Recipient').join(', ')}`}
+                          >
+                            done_all
+                          </span>
+                        ) : (
+                          // Single Grey Tick (Sent to server)
+                          <span 
+                            className="material-symbols-outlined text-[16px] text-outline transition-colors" 
+                            title="Sent to server"
+                          >
+                            done
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
+
+                {selectionMode && msg.isSelf && (
+                  <div 
+                    onClick={() => toggleMessageSelection(msg.id)}
+                    className="pt-3 pl-2.5 cursor-pointer flex-shrink-0"
+                  >
+                    <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
+                      isSelected 
+                        ? 'bg-primary border-primary text-white shadow-2xs' 
+                        : 'border-surface-container-highest bg-surface-container-low text-transparent'
+                    }`}>
+                      <span className="material-symbols-outlined text-[15px]">check</span>
+                    </div>
+                  </div>
+                )}
               </article>
             );
           })}
@@ -1359,13 +2198,95 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           </button>
         )}
 
-        {/* ULTRA-CLEAN MESSAGE COMPOSER (Normal Chat Composer, Background Orchestration) */}
+        {/* ULTRA-CLEAN MESSAGE COMPOSER & SELECTION BAR */}
         <footer className="flex-shrink-0 bg-surface-container-lowest p-3 sm:p-space-sm border-t border-surface-container-high/60 z-20 min-w-0">
-          {currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner ? (
-            <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl text-xs font-medium">
+          {selectionMode ? (
+            <div className="flex items-center justify-between gap-3 bg-surface-container-low px-4 py-2.5 rounded-2xl border border-surface-container shadow-xs animate-in slide-in-from-bottom-2 duration-150">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedMessageIds.size === messages.length) {
+                      setSelectedMessageIds(new Set());
+                    } else {
+                      setSelectedMessageIds(new Set(messages.map((m) => m.id)));
+                    }
+                  }}
+                  className="flex items-center gap-1.5 text-xs font-medium text-on-surface hover:text-primary transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[19px]">
+                    {selectedMessageIds.size === messages.length && messages.length > 0 ? 'check_box' : 'check_box_outline_blank'}
+                  </span>
+                  <span>{selectedMessageIds.size === messages.length && messages.length > 0 ? 'Deselect All' : 'Select All'}</span>
+                </button>
+                <span className="text-body-sm font-semibold text-on-surface">
+                  {selectedMessageIds.size} {selectedMessageIds.size === 1 ? 'message' : 'messages'} selected
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedMsgs = messages.filter((m) => selectedMessageIds.has(m.id));
+                    const joinedText = selectedMsgs.map((m) => `[${m.sender}]: ${m.text}`).join('\n');
+                    navigator.clipboard.writeText(joinedText);
+                    showToastFeedback(`Copied ${selectedMsgs.length} messages`);
+                    setSelectionMode(false);
+                    setSelectedMessageIds(new Set());
+                  }}
+                  disabled={selectedMessageIds.size === 0}
+                  className="px-3.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-medium disabled:opacity-40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                  <span>Copy</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDialog({
+                      isOpen: true,
+                      title: `Delete ${selectedMessageIds.size} Messages`,
+                      message: `Delete ${selectedMessageIds.size} selected messages from your chat? Other participants will still be able to see them.`,
+                      confirmLabel: 'Delete for me',
+                      isDanger: true,
+                      onConfirm: async () => {
+                        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+                        const idsArray = Array.from(selectedMessageIds);
+                        store.deleteMultipleMessages(selectedChat, idsArray);
+                        const uid = currentUser?.id || currentUser?.dbId || 'user';
+                        await apiService.messages.deleteMultipleMessagesForUser(idsArray, uid);
+                        showToastFeedback(`Deleted ${idsArray.length} messages for you`);
+                        setSelectionMode(false);
+                        setSelectedMessageIds(new Set());
+                      }
+                    });
+                  }}
+                  disabled={selectedMessageIds.size === 0}
+                  className="px-3.5 py-1.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 text-red-500 font-label-md text-xs font-semibold disabled:opacity-40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">delete</span>
+                  <span>Delete</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectionMode(false);
+                    setSelectedMessageIds(new Set());
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-xs transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner ? (
+            <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 px-4 py-3 rounded-2xl text-xs font-medium">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="material-symbols-outlined text-[18px] text-amber-700 dark:text-amber-300">campaign</span>
+                  <span className="material-symbols-outlined text-[18px] text-amber-700">campaign</span>
                 </div>
                 <div>
                   <p className="font-semibold text-body-sm text-on-surface">Broadcast / Announcement Mode Active</p>
@@ -1377,57 +2298,85 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </span>
             </div>
           ) : (
-            <form 
-              onSubmit={handleSendMessage} 
-              className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
-            >
-              {/* Attachment Button */}
-              <button 
-                type="button" 
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-                title="Add attachment"
-              >
-                <span className="material-symbols-outlined text-[19px]">add</span>
-              </button>
+            <div>
+              {/* WhatsApp-style Replying Quote Banner */}
+              {replyingTo && (
+                <div className="mb-2 p-2.5 rounded-2xl bg-surface-container-low border-l-4 border-l-primary border border-surface-container/70 flex items-center justify-between gap-3 shadow-xs animate-in slide-in-from-bottom-2 duration-150">
+                  <div className="min-w-0 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[18px] flex-shrink-0">reply</span>
+                    <div className="min-w-0 text-xs">
+                      <p className="font-semibold text-primary truncate">Replying to {replyingTo.sender}</p>
+                      <p className="text-on-surface-variant truncate max-w-md italic">"{replyingTo.text}"</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    className="w-6 h-6 rounded-full hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer flex-shrink-0"
+                    title="Cancel reply"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                </div>
+              )}
 
-              {/* Text Input */}
-              <textarea
-                value={messageInput}
-                onChange={(e) => setMessageInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-                placeholder={`Message ${currentChat.title}...`}
-                rows={1}
-              />
-
-              {/* Voice Input */}
-              <button 
-                type="button" 
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-                title="Voice note"
+              <form 
+                onSubmit={handleSendMessage} 
+                className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
               >
-                <span className="material-symbols-outlined text-[19px]">mic</span>
-              </button>
+                {/* Attachment Button */}
+                <button 
+                  type="button" 
+                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+                  title="Add attachment"
+                >
+                  <span className="material-symbols-outlined text-[19px]">add</span>
+                </button>
 
-              {/* Send Button */}
-              <button 
-                type="submit" 
-                disabled={!messageInput.trim()}
-                className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                  messageInput.trim()
-                    ? 'glass-icon-btn-active cursor-pointer'
-                    : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
-                }`}
-                title="Send message (Enter)"
-              >
-                <span className="material-symbols-outlined text-[18px]">send</span>
-              </button>
-            </form>
+                {/* Text Input */}
+                <textarea
+                  ref={messageInputRef}
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
+                  placeholder={`Message ${currentChat.title}...`}
+                  rows={1}
+                />
+
+                {/* Voice Input */}
+                <button 
+                  type="button" 
+                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+                  title="Voice note"
+                >
+                  <span className="material-symbols-outlined text-[19px]">mic</span>
+                </button>
+
+                {/* Send Button */}
+                <button 
+                  type="submit" 
+                  disabled={!messageInput.trim() || isSending}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                    messageInput.trim() && !isSending
+                      ? 'glass-icon-btn-active cursor-pointer'
+                      : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
+                  }`}
+                  title="Send message (Enter)"
+                >
+                  {isSending ? (
+                    <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                  ) : (
+                    <span className="material-symbols-outlined text-[18px]">send</span>
+                  )}
+                </button>
+              </form>
+            </div>
           )}
         </footer>
 
@@ -1448,19 +2397,21 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   </section>
 
       {/* 3. CONVERSATION-SCOPED DETAILS & ACTIVITY PANEL (RIGHT DRAWER) */}
-      <RightContextualPanel
-        chat={currentChat}
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        activeTab={drawerTab}
-        setActiveTab={setDrawerTab}
-        onOpenManagePool={() => setShowManagePoolModal(true)}
-        onAddHumanMember={() => setAddMemberModal(true)}
-        onStartCall={handleInitiateCall}
-      />
+      {currentChat && (
+        <RightContextualPanel
+          chat={currentChat}
+          isOpen={isDrawerOpen}
+          onClose={() => setIsDrawerOpen(false)}
+          activeTab={drawerTab}
+          setActiveTab={setDrawerTab}
+          onOpenManagePool={() => setShowManagePoolModal(true)}
+          onAddHumanMember={() => setAddMemberModal(true)}
+          onStartCall={handleInitiateCall}
+        />
+      )}
 
       {/* MODAL: MANAGE AGENT POOL */}
-      {showManagePoolModal && (
+      {showManagePoolModal && currentChat && (
         <ManageAgentPoolModal
           chat={currentChat}
           onClose={() => setShowManagePoolModal(false)}
@@ -1471,7 +2422,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       )}
 
       {/* MODAL: GROUP CALL PARTICIPANT SELECTION (Strictly scoped to current group) */}
-      {groupCallModal && (
+      {groupCallModal && currentChat && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
@@ -1499,13 +2450,15 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
             {/* Scoped Member Checkbox List (Eligible non-self group members) */}
             <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
-              {currentChat.humans
-                .filter((member) => !member.isSelf)
+              {(currentChat?.humans || [])
+                .filter(Boolean)
+                .filter((member) => !member?.isSelf)
                 .map((member) => {
-                  const isSelected = selectedCallMembers.includes(member.id);
+                  const memberId = member?.id || member?.username || member?.name;
+                  const isSelected = selectedCallMembers.includes(memberId);
                   return (
                     <label 
-                      key={member.id}
+                      key={memberId}
                       className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
                         isSelected 
                           ? 'bg-primary-container/10 border-primary text-on-surface' 
@@ -1526,9 +2479,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         checked={isSelected}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedCallMembers((prev) => [...prev, member.id]);
+                            setSelectedCallMembers((prev) => [...prev, memberId]);
                           } else {
-                            setSelectedCallMembers((prev) => prev.filter((id) => id !== member.id));
+                            setSelectedCallMembers((prev) => prev.filter((id) => id !== memberId));
                           }
                         }}
                         className="w-4 h-4 rounded text-primary focus:ring-primary"
@@ -1562,81 +2515,201 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         </div>
       )}
 
-      {/* MODAL: ADD MEMBER TO GROUP (Squad groups only) */}
-      {addMemberModal && currentChat.type === 'group' && (
+      {/* MODAL: ADD MEMBER TO GROUP BY @USERNAME (Squad groups only) */}
+      {addMemberModal && currentChat?.type === 'group' && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <form 
             onSubmit={handleAddMemberSubmit}
-            className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md"
+            className="bg-surface-container-lowest rounded-3xl max-w-md w-full p-6 shadow-2xl border border-surface-container-high space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between border-b border-surface-container pb-3">
+              <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-[20px]">person_add</span>
                 </div>
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Add Member to Group
-                </h3>
+                <div>
+                  <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
+                    Add Member to Squad
+                  </h3>
+                  <p className="text-[11px] text-on-surface-variant font-code-sm">
+                    {currentChat.title}
+                  </p>
+                </div>
               </div>
               <button 
-                type="button"
-                onClick={() => setAddMemberModal(false)}
+                type="button" 
+                onClick={() => {
+                  setAddMemberModal(false);
+                  setMemberSearchQuery('');
+                  setSelectedProfileToAdd(null);
+                  setMemberSearchResults([]);
+                  setAddMemberError('');
+                }}
                 className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
             </div>
 
+            {addMemberError && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px]">error</span>
+                <span>{addMemberError}</span>
+              </div>
+            )}
+
             <div className="space-y-3">
               <div>
-                <label className="font-label-md text-label-sm text-on-surface-variant block mb-1">
-                  Full Name
+                <label className="font-label-md text-xs font-semibold text-on-surface block mb-1">
+                  Unique Username or Email *
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={newMemberName}
-                  onChange={(e) => setNewMemberName(e.target.value)}
-                  placeholder="e.g. Maya Chen"
-                  className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-primary">
+                    alternate_email
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={memberSearchQuery}
+                    onChange={(e) => handleMemberSearchChange(e.target.value)}
+                    placeholder="Search by @username (e.g. raghav, sachin)..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 font-code-sm"
+                  />
+                </div>
+
+                {/* Live Search Suggestions Dropdown */}
+                {memberSearchResults.length > 0 && !selectedProfileToAdd && (
+                  <div className="mt-1.5 max-h-40 overflow-y-auto rounded-xl border border-surface-container-high bg-surface-container-lowest shadow-lg divide-y divide-surface-container-low">
+                    {memberSearchResults.map((prof) => (
+                      <button
+                        key={prof.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedProfileToAdd(prof);
+                          setMemberSearchQuery(prof.username || prof.email);
+                          setMemberSearchResults([]);
+                        }}
+                        className="w-full p-2 text-left hover:bg-surface-container-low flex items-center justify-between transition-colors group"
+                      >
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center">
+                            {prof.avatar_initials || 'ME'}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-on-surface group-hover:text-primary">
+                              {prof.full_name}
+                            </p>
+                            <p className="text-[10px] text-on-surface-variant font-code-sm">
+                              @{prof.username || prof.email} · {prof.role_title}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="material-symbols-outlined text-[16px] text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                          check_circle
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Selected Profile Card */}
+                {selectedProfileToAdd && (
+                  <div className="mt-2 p-2.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center">
+                        {selectedProfileToAdd.avatar_initials || 'ME'}
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-on-surface">
+                          {selectedProfileToAdd.full_name}
+                        </p>
+                        <p className="text-[10px] text-primary font-code-sm font-semibold">
+                          @{selectedProfileToAdd.username} · {selectedProfileToAdd.role_title}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProfileToAdd(null);
+                        setMemberSearchQuery('');
+                      }}
+                      className="text-on-surface-variant hover:text-red-600 p-1"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">cancel</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div>
-                <label className="font-label-md text-label-sm text-on-surface-variant block mb-1">
-                  Engineering Role
+                <label className="font-label-md text-xs font-semibold text-on-surface block mb-1">
+                  Squad Role & Permissions
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={newMemberRole}
-                  onChange={(e) => setNewMemberRole(e.target.value)}
-                  placeholder="e.g. Sensor Pipeline Engineer"
-                  className="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-surface-container text-body-sm text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAddMemberRole('member')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      addMemberRole === 'member'
+                        ? 'border-2 border-primary bg-primary/5 shadow-2xs'
+                        : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-on-surface">👤 Member</p>
+                    <p className="text-[10px] text-on-surface-variant mt-0.5">Chat, video calls & reactions</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAddMemberRole('admin')}
+                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                      addMemberRole === 'admin'
+                        ? 'border-2 border-primary bg-primary/5 shadow-2xs'
+                        : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+                    }`}
+                  >
+                    <p className="text-xs font-bold text-on-surface">🛡️ Admin</p>
+                    <p className="text-[10px] text-on-surface-variant mt-0.5">Manage members & AI agent pool</p>
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-surface-container">
+            <div className="flex justify-end gap-2 pt-3 border-t border-surface-container">
               <button
                 type="button"
-                onClick={() => setAddMemberModal(false)}
-                className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md"
+                onClick={() => {
+                  setAddMemberModal(false);
+                  setMemberSearchQuery('');
+                  setSelectedProfileToAdd(null);
+                  setMemberSearchResults([]);
+                  setAddMemberError('');
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors"
+                disabled={isSearchingUser}
+                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-xs font-semibold shadow-xs hover:bg-primary-container transition-colors flex items-center gap-1.5"
               >
-                Add to Squad
+                {isSearchingUser ? (
+                  <>
+                    <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
+                    <span>Adding...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[15px]">person_add</span>
+                    <span>Add to Squad</span>
+                  </>
+                )}
               </button>
             </div>
           </form>
         </div>
       )}
-
-
 
       {/* MODAL: ARBITRATE ARCHITECTURE */}
       {arbitrateModal && (
@@ -1648,7 +2721,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   <span className="material-symbols-outlined text-[20px]">gavel</span>
                 </div>
                 <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Consensus Matrix: TimescaleDB vs MongoDB
+                  Consensus Matrix & Architectural Trade-offs
                 </h3>
               </div>
               <button 
@@ -1660,19 +2733,19 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-body-sm">
               <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <h4 className="font-headline-sm text-primary font-bold mb-1">TimescaleDB</h4>
+                <h4 className="font-headline-sm text-primary font-bold mb-1">Option A: Relational / Time-Series Engine</h4>
                 <ul className="list-disc pl-4 space-y-1 text-on-surface-variant text-[12px]">
-                  <li>ACID transactional safety for crash verification</li>
-                  <li>Native hypertable compression (85% footprint reduction)</li>
-                  <li>Roll-over window aggregation functions</li>
+                  <li>ACID transactional safety for mission-critical telemetry</li>
+                  <li>Native chunk compression and time-bucket indexing</li>
+                  <li>Standard SQL analytics and relational foreign keys</li>
                 </ul>
               </div>
               <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <h4 className="font-headline-sm text-secondary font-bold mb-1">MongoDB</h4>
+                <h4 className="font-headline-sm text-secondary font-bold mb-1">Option B: Document / Key-Value Store</h4>
                 <ul className="list-disc pl-4 space-y-1 text-on-surface-variant text-[12px]">
-                  <li>Dynamic nested document schema</li>
-                  <li>Zero-migration firmware schema evolutions</li>
-                  <li>Native horizontal sharding</li>
+                  <li>Dynamic nested JSON payload schema without pre-migrations</li>
+                  <li>High write concurrency across distributed sensor nodes</li>
+                  <li>Native horizontal scaling and partition sharding</li>
                 </ul>
               </div>
             </div>
@@ -1685,15 +2758,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </button>
               <button 
                 onClick={() => {
-                  const decisionMsg = currentChat.messages.find((m) => m.type === 'decision-card');
+                  const decisionMsg = (currentChat?.messages || []).find((m) => m?.type === 'decision-card');
                   if (decisionMsg) {
-                    store.updateMessage(selectedChat, decisionMsg.id, { status: 'resolved' });
+                    store.updateMessage(selectedChat, decisionMsg.id, { 
+                      status: 'resolved',
+                      resolutionText: '✅ Option A selected: Relational time-series engine with JSONB fallback approved by engineering lead.'
+                    });
                   }
                   setArbitrateModal(false);
                 }}
                 className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md shadow-xs hover:bg-primary-container transition-colors"
               >
-                Confirm TimescaleDB Choice
+                Confirm Architecture Selection
               </button>
             </div>
           </div>
@@ -1747,10 +2823,34 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       )}
 
       {/* MODAL: SQUAD GOVERNANCE & POLICIES (Squad groups only) */}
-      {showGovernanceModal && currentChat.type === 'group' && (
+      {showGovernanceModal && currentChat?.type === 'group' && (
         <SquadGovernanceModal
           chat={currentChat}
           onClose={() => setShowGovernanceModal(false)}
+        />
+      )}
+
+      {/* MODAL: CREATE NEW SQUAD (BECOME 👑 OWNER) */}
+      {showCreateSquadModal && (
+        <CreateSquadModal
+          isOpen={showCreateSquadModal}
+          onClose={() => setShowCreateSquadModal(false)}
+          onSquadCreated={(newId) => {
+            setSelectedChat(newId);
+            showToastFeedback('Squad created successfully! You are the 👑 Owner.');
+          }}
+        />
+      )}
+
+      {/* MODAL: START PERSONAL / DIRECT CHAT */}
+      {showDirectChatModal && (
+        <StartDirectChatModal
+          currentUser={currentUser}
+          onClose={() => setShowDirectChatModal(false)}
+          onSelectChat={(chatId) => {
+            setSelectedChat(chatId);
+            showToastFeedback('Personal chat ready!');
+          }}
         />
       )}
 
@@ -1764,10 +2864,68 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         />
       )}
 
+      {/* WHATSAPP-STYLE MESSAGE CONTEXT / DROPDOWN MENU */}
+      {messageContextMenuState && (
+        <MessageContextMenu
+          message={messageContextMenuState.message}
+          position={messageContextMenuState.position}
+          onClose={() => setMessageContextMenuState(null)}
+          onAction={handleMessageAction}
+        />
+      )}
+
+      {/* MODAL: MESSAGE INFO */}
+      {messageInfoModal && (
+        <MessageInfoModal
+          message={messageInfoModal}
+          currentChat={currentChat}
+          currentUser={currentUser}
+          onClose={() => setMessageInfoModal(null)}
+        />
+      )}
+
+      {/* MODAL: FORWARD MESSAGE */}
+      {forwardModal && (
+        <ForwardMessageModal
+          message={forwardModal}
+          allChats={chatsMap}
+          currentChatId={selectedChat}
+          onForward={handleForwardMessage}
+          onClose={() => setForwardModal(null)}
+        />
+      )}
+
+      {/* MODAL: ASK SYNAPSE AI */}
+      {askAiModal && (
+        <AskAiModal
+          message={askAiModal}
+          currentChat={currentChat}
+          onClose={() => setAskAiModal(null)}
+          onInsertReply={(aiText) => {
+            setMessageInput((prev) => (prev ? prev + '\n' + aiText : aiText));
+            setTimeout(() => messageInputRef.current?.focus(), 60);
+          }}
+          onSendAiResponse={handleSendAiResponse}
+        />
+      )}
+
+      {/* WHATSAPP-STYLE DELETE MESSAGE MODAL */}
+      {deleteMessageModalState && (
+        <DeleteMessageModal
+          isOpen={Boolean(deleteMessageModalState)}
+          message={deleteMessageModalState}
+          currentUser={currentUser}
+          isAdminOrOwner={isAdminOrOwner}
+          onDeleteForMe={handleDeleteForMe}
+          onDeleteForEveryone={handleDeleteForEveryone}
+          onClose={() => setDeleteMessageModalState(null)}
+        />
+      )}
+
       {/* TOAST NOTIFICATION FEEDBACK */}
       {showToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#18181b] text-zinc-100 px-4 py-2.5 rounded-2xl shadow-2xl border border-zinc-700/80 text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-          <span className="material-symbols-outlined text-[17px] text-primary">check_circle</span>
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-on-primary px-4 py-2.5 rounded-2xl shadow-2xl border border-primary-container text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
+          <span className="material-symbols-outlined text-[17px] text-surface-container-low">check_circle</span>
           <span>{toastMessage}</span>
         </div>
       )}

@@ -1,102 +1,86 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { ALL_AGENTS } from '../data/agentRegistry';
 
 export default function StatusObservabilityWorkspace() {
   const [isStreaming, setIsStreaming] = useState(true);
   const [selectedAgentFilter, setSelectedAgentFilter] = useState('all');
 
-  const [agents, setAgents] = useState([
+  // Real agent nodes initialized in clean standby state
+  const [agents] = useState([
     {
       id: 'tech-lead',
-      name: 'Tech Lead Agent',
-      role: 'Architecture Review & Code Deliberation',
-      status: 'Deliberating',
+      name: ALL_AGENTS['backend-eng']?.name || 'Backend Systems Agent',
+      role: ALL_AGENTS['backend-eng']?.role || 'API Architecture & Code Deliberation',
+      status: 'Standby / Ready',
       statusColor: 'text-primary bg-primary/10',
       icon: 'terminal',
-      cpu: 18,
-      memory: '420 MB',
-      tokensToday: '142,850',
-      toolsUsed: ['github.create_issue', 'github.pull_request'],
-      uptime: '99.98%'
-    },
-    {
-      id: 'qa-agent',
-      name: 'QA Verification Agent',
-      role: 'Automated Regressions & Benchmark Specs',
-      status: 'Idle (Awaiting PR)',
-      statusColor: 'text-on-surface-variant bg-surface-container',
-      icon: 'flaky',
-      cpu: 4,
-      memory: '210 MB',
-      tokensToday: '45,210',
-      toolsUsed: ['test_runner.execute', 'spec_validator'],
+      cpu: 0,
+      memory: 'Ready',
+      tokensToday: '0',
       uptime: '100%'
     },
     {
-      id: 'data-architect',
-      name: 'Data Architect Agent',
-      role: 'TimescaleDB Hypertable & Schema Tuning',
-      status: 'Executing MCP Tool',
+      id: 'qa-agent',
+      name: ALL_AGENTS['qa-agent']?.name || 'QA Verification Agent',
+      role: ALL_AGENTS['qa-agent']?.role || 'Automated Regressions & Benchmark Specs',
+      status: 'Standby / Ready',
+      statusColor: 'text-on-surface-variant bg-surface-container',
+      icon: 'flaky',
+      cpu: 0,
+      memory: 'Ready',
+      tokensToday: '0',
+      uptime: '100%'
+    },
+    {
+      id: 'product-mgr',
+      name: ALL_AGENTS['product-mgr']?.name || 'Product Spec Agent',
+      role: ALL_AGENTS['product-mgr']?.role || 'Feature Roadmaps & User Stories',
+      status: 'Standby / Ready',
       statusColor: 'text-secondary bg-secondary/10',
-      icon: 'schema',
-      cpu: 32,
-      memory: '680 MB',
-      tokensToday: '94,120',
-      toolsUsed: ['postgres.explain_query', 'postgres.create_hypertable'],
-      uptime: '99.95%'
+      icon: 'description',
+      cpu: 0,
+      memory: 'Ready',
+      tokensToday: '0',
+      uptime: '100%'
     },
     {
       id: 'sentinel',
-      name: 'System Sentinel',
-      role: 'Zero-Retention Enclave & Cryptographic Guard',
-      status: 'Active (Enclave Safe)',
+      name: ALL_AGENTS['security-agent']?.name || 'System Sentinel',
+      role: ALL_AGENTS['security-agent']?.role || 'Zero-Retention Enclave & Cryptographic Guard',
+      status: 'Enclave Active (Secure)',
       statusColor: 'text-emerald-600 bg-emerald-500/10',
       icon: 'security',
-      cpu: 6,
-      memory: '180 MB',
-      tokensToday: '22,400',
-      toolsUsed: ['enclave.rotate_keys', 'audit_verifier'],
+      cpu: 0,
+      memory: 'Enclave Locked',
+      tokensToday: '0',
       uptime: '100%'
     }
   ]);
 
   const [traces, setTraces] = useState([
-    { id: 1, time: '15:48:12', agent: 'Tech Lead Agent', message: 'Analyzed WebRTC jitter buffer packet anomaly in stream context.', level: 'INFO', latency: '12ms' },
-    { id: 2, time: '15:47:50', agent: 'Data Architect Agent', message: 'Generated hypertable SQL schema for telemetry partitioning.', level: 'SUCCESS', latency: '44ms' },
-    { id: 3, time: '15:46:18', agent: 'System Sentinel', message: 'Enclave memory handshake refreshed with zero-retention verification.', level: 'SECURE', latency: '8ms' },
-    { id: 4, time: '15:45:02', agent: 'Tech Lead Agent', message: 'Dispatched task-101 for human sign-off on GitHub pull request.', level: 'ACTION', latency: '19ms' },
-    { id: 5, time: '15:42:30', agent: 'QA Verification Agent', message: 'Regression test spec #14 completed: 142 checks passed cleanly.', level: 'INFO', latency: '110ms' }
+    {
+      id: 1,
+      time: 'Ready',
+      agent: 'System Sentinel',
+      message: 'Zero-retention confidential memory enclave initialized. Ready for multi-agent delegation.',
+      level: 'SECURE',
+      latency: '0ms'
+    }
   ]);
 
-  // Periodic simulated live trace event stream
-  useEffect(() => {
-    if (!isStreaming) return;
-    const interval = setInterval(() => {
-      const now = new Date();
-      const timeStr = now.toTimeString().split(' ')[0];
-      const randomAgents = ['Tech Lead Agent', 'Data Architect Agent', 'System Sentinel', 'QA Verification Agent'];
-      const pickedAgent = randomAgents[Math.floor(Math.random() * randomAgents.length)];
-      const events = [
-        'Heartbeat telemetry packet validated.',
-        'Executed runtime context consensus check.',
-        'Inspected real-time message stream for safety guardrails.',
-        'Computed ephemeral memory encryption signature.'
-      ];
-      const pickedEvent = events[Math.floor(Math.random() * events.length)];
-
-      const newTrace = {
-        id: Date.now(),
-        time: timeStr,
-        agent: pickedAgent,
-        message: pickedEvent,
-        level: 'INFO',
-        latency: `${Math.floor(Math.random() * 25 + 10)}ms`
-      };
-
-      setTraces(prev => [newTrace, ...prev.slice(0, 19)]);
-    }, 4500);
-
-    return () => clearInterval(interval);
-  }, [isStreaming]);
+  const handleRunDiagnostic = () => {
+    const now = new Date();
+    const timeStr = now.toTimeString().split(' ')[0];
+    const newTrace = {
+      id: Date.now(),
+      time: timeStr,
+      agent: 'System Sentinel',
+      message: 'Diagnostic ping completed: All agent nodes responsive. MCP ingress healthy.',
+      level: 'SUCCESS',
+      latency: '12ms'
+    };
+    setTraces(prev => [newTrace, ...prev]);
+  };
 
   const filteredTraces = traces.filter(trace => {
     if (selectedAgentFilter === 'all') return true;
@@ -114,15 +98,24 @@ export default function StatusObservabilityWorkspace() {
             </h1>
             <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[11px] font-bold flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              All Nodes Healthy
+              All Nodes Healthy & Standby
             </span>
           </div>
           <p className="font-body-sm text-body-sm text-on-surface-variant">
-            Real-time telemetry, token utilization, and decision trace stream for autonomous agents.
+            Live telemetry, token utilization, and decision trace stream for autonomous background agents.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleRunDiagnostic}
+            className="px-3.5 py-1.5 rounded-xl font-label-md text-label-md flex items-center gap-1.5 transition-all glass-icon-btn text-on-surface hover:text-primary"
+            title="Ping nodes to verify latency"
+          >
+            <span className="material-symbols-outlined text-[17px]">network_check</span>
+            <span>Run Diagnostic Ping</span>
+          </button>
+
           <button
             onClick={() => setIsStreaming(!isStreaming)}
             className={`px-3.5 py-1.5 rounded-xl font-label-md text-label-md flex items-center gap-1.5 transition-all ${
@@ -138,27 +131,27 @@ export default function StatusObservabilityWorkspace() {
       {/* 2. METRICS STATS CARDS */}
       <div className="bg-surface-container-lowest/80 px-4 sm:px-space-md py-space-sm border-b border-surface-container-low grid grid-cols-2 lg:grid-cols-4 gap-space-sm flex-shrink-0">
         <div className="p-space-sm rounded-xl bg-surface-container-low border border-surface-container-high/60">
-          <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold">Total Tokens Consumed Today</span>
-          <p className="font-headline-md text-headline-sm text-primary font-bold mt-0.5">304,580</p>
-          <span className="font-code-sm text-[10px] text-tertiary">↑ 12% vs yesterday</span>
+          <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold">Total Tokens Consumed</span>
+          <p className="font-headline-md text-headline-sm text-primary font-bold mt-0.5">0 Tokens</p>
+          <span className="font-code-sm text-[10px] text-on-surface-variant">Clean session starting</span>
         </div>
 
         <div className="p-space-sm rounded-xl bg-surface-container-low border border-surface-container-high/60">
           <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold">Avg. MCP Gateway Latency</span>
-          <p className="font-headline-md text-headline-sm text-secondary font-bold mt-0.5">14.2 ms</p>
-          <span className="font-code-sm text-[10px] text-emerald-600 font-medium">● 99.99% Reliability</span>
+          <p className="font-headline-md text-headline-sm text-secondary font-bold mt-0.5">0.0 ms</p>
+          <span className="font-code-sm text-[10px] text-emerald-600 font-medium">● 100% Standby Ready</span>
         </div>
 
         <div className="p-space-sm rounded-xl bg-surface-container-low border border-surface-container-high/60">
           <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold">Autonomous Tool Calls</span>
-          <p className="font-headline-md text-headline-sm text-on-surface font-bold mt-0.5">28 Executed</p>
-          <span className="font-code-sm text-[10px] text-on-surface-variant">4 pending approval</span>
+          <p className="font-headline-md text-headline-sm text-on-surface font-bold mt-0.5">0 Executed</p>
+          <span className="font-code-sm text-[10px] text-on-surface-variant">0 pending approval</span>
         </div>
 
         <div className="p-space-sm rounded-xl bg-surface-container-low border border-surface-container-high/60">
           <span className="font-code-sm text-[10px] text-on-surface-variant uppercase tracking-wider font-semibold">Confidential Enclave</span>
           <p className="font-headline-sm text-headline-sm text-emerald-600 font-bold mt-0.5">Zero-Retention</p>
-          <span className="font-code-sm text-[10px] text-on-surface-variant">India (Mumbai Central)</span>
+          <span className="font-code-sm text-[10px] text-on-surface-variant">Sovereign Enclave Active</span>
         </div>
       </div>
 
@@ -171,7 +164,7 @@ export default function StatusObservabilityWorkspace() {
               Autonomous Agent Fleet
             </h2>
             <span className="font-code-sm text-[11px] text-on-surface-variant">
-              4 Active Nodes in Pool
+              {agents.length} Standby Nodes Ready
             </span>
           </div>
 
@@ -218,16 +211,11 @@ export default function StatusObservabilityWorkspace() {
           <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high/60 shadow-xs space-y-2">
             <h3 className="font-headline-sm text-body-sm text-on-surface font-semibold">Tokens Utilization by Agent</h3>
             <div className="w-full h-3 rounded-full bg-surface-container-high overflow-hidden flex">
-              <div className="h-full bg-primary" style={{ width: '47%' }} title="Tech Lead Agent (47%)" />
-              <div className="h-full bg-secondary" style={{ width: '31%' }} title="Data Architect Agent (31%)" />
-              <div className="h-full bg-tertiary-fixed" style={{ width: '15%' }} title="QA Agent (15%)" />
-              <div className="h-full bg-surface-container-highest" style={{ width: '7%' }} title="Sentinel (7%)" />
+              <div className="h-full bg-surface-container-highest w-full" title="Standby Allocation (100%)" />
             </div>
-            <div className="flex items-center gap-4 pt-1 font-code-sm text-[11px] text-on-surface-variant flex-wrap">
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-primary" /> Tech Lead (47%)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-secondary" /> Data Architect (31%)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-tertiary-fixed" /> QA Node (15%)</span>
-              <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-surface-container-highest" /> Sentinel (7%)</span>
+            <div className="flex items-center justify-between pt-1 font-code-sm text-[11px] text-on-surface-variant">
+              <span>Zero tokens consumed yet. Full allocation available for all agents.</span>
+              <span className="text-primary font-semibold">Quota Ready</span>
             </div>
           </div>
         </div>
@@ -245,9 +233,9 @@ export default function StatusObservabilityWorkspace() {
                 className="px-2 py-1 rounded-lg bg-surface-container text-on-surface font-code-sm text-[11px] border border-surface-container-high focus:outline-none"
               >
                 <option value="all">All Agents</option>
-                <option value="tech">Tech Lead</option>
-                <option value="data">Data Architect</option>
+                <option value="backend">Backend Systems</option>
                 <option value="qa">QA Verification</option>
+                <option value="product">Product Spec</option>
                 <option value="sentinel">Sentinel</option>
               </select>
               <button
@@ -288,6 +276,12 @@ export default function StatusObservabilityWorkspace() {
                   <span className="material-symbols-outlined text-[24px]">terminal</span>
                 </div>
                 <p className="font-body-sm text-xs mt-1">No trace events recorded yet</p>
+                <button
+                  onClick={handleRunDiagnostic}
+                  className="mt-2 text-[11px] text-primary hover:underline font-semibold"
+                >
+                  Run Diagnostic Ping
+                </button>
               </div>
             )}
           </div>

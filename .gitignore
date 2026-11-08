@@ -26,3 +26,8 @@ dist-ssr
 # Python venv
 .venv/
 venv/
+
+# Environment and MCP
+.mcp.json
+.env
+.env.local

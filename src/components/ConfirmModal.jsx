@@ -13,7 +13,7 @@ export default function ConfirmModal({
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape') onCancel?.();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -27,6 +27,7 @@ export default function ConfirmModal({
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      onClick={onCancel}
     >
       <div
         className="bg-surface-container-lowest rounded-2xl max-w-sm w-full p-space-lg shadow-2xl border border-surface-container-high space-y-4"
@@ -61,14 +62,17 @@ export default function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+            className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none cursor-pointer"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
-            onClick={onConfirm}
-            className={`px-4 py-1.5 rounded-xl font-label-md text-label-md shadow-xs transition-all focus-visible:ring-2 focus-visible:outline-none ${
+            onClick={async () => {
+              onCancel?.();
+              await onConfirm?.();
+            }}
+            className={`px-4 py-1.5 rounded-xl font-label-md text-label-md shadow-xs transition-all focus-visible:ring-2 focus-visible:outline-none cursor-pointer ${
               isDanger
                 ? 'bg-error text-on-error hover:bg-error/90 focus-visible:ring-error/40'
                 : 'glass-icon-btn-active text-white focus-visible:ring-primary/40'
@@ -81,4 +85,3 @@ export default function ConfirmModal({
     </div>
   );
 }
-

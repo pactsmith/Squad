@@ -1,9 +1,27 @@
-
+import { useState, useRef, useEffect } from 'react';
 import { useChatStore } from '../data/chatStore';
+import { useAuthStore, authStore, DEFAULT_PERSONAS } from '../data/authStore';
 
 export default function NavigationRail({ activeView, setActiveView }) {
   const store = useChatStore();
-  const activeUser = store.getActiveUser ? store.getActiveUser() : { name: 'Sachin Varma', role: 'Staff Eng · Systems', avatar: 'SV' };
+  const auth = useAuthStore();
+  const activeUser = auth.getCurrentUser() || store.getActiveUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM', email: '' };
+
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const menuRef = useRef(null);
+
+  // Close menu on click outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setShowUserMenu(false);
+      }
+    };
+    if (showUserMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showUserMenu]);
 
   const navItems = [
     { id: 'chat', label: 'Chats', icon: 'chat', badge: true },
@@ -38,12 +56,14 @@ export default function NavigationRail({ activeView, setActiveView }) {
         </div>
 
         {/* Squad Hub Switcher with Glassmorphism */}
-        <div 
-          className="w-10 h-10 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer text-primary" 
-          title="Squad Intelligence Hub"
+        <button 
+          type="button"
+          onClick={() => setActiveView('chat')}
+          className="w-10 h-10 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+          title="Squad Intelligence Hub (Chats & AI)"
         >
           <span className="material-symbols-outlined text-[20px] drop-shadow-xs">hub</span>
-        </div>
+        </button>
 
         {/* Nav Items with Glassmorphic Tiles */}
         <nav className="flex flex-col items-center gap-space-xs w-full mt-space-xs">
@@ -71,7 +91,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
       </div>
 
       {/* Bottom Settings & User Profile with Glassmorphism */}
-      <div className="flex flex-col items-center gap-space-sm w-full">
+      <div className="relative flex flex-col items-center gap-space-sm w-full" ref={menuRef}>
         <button
           onClick={() => setActiveView('settings')}
           title="System Settings"
@@ -84,25 +104,93 @@ export default function NavigationRail({ activeView, setActiveView }) {
           <span className="material-symbols-outlined text-[22px] drop-shadow-xs">settings</span>
         </button>
 
-        {/* Active Persona Profile Avatar with Glass Ring */}
-        <div 
-          role="button"
-          tabIndex={0}
-          onClick={() => setActiveView('settings')}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setActiveView('settings')}
+        {/* Active Profile Avatar with Glass Ring */}
+        <button
+          type="button"
+          onClick={() => setShowUserMenu(!showUserMenu)}
           className="relative flex items-center justify-center cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full"
-          title={`${activeUser.name} (${activeUser.role}) - Online`}
+          title={`${activeUser.name} (${activeUser.role}) - Workspace Account Details`}
         >
-          <div className="w-10 h-10 rounded-full glass-icon-avatar p-0.5 flex items-center justify-center">
-            <div className="w-full h-full rounded-full bg-primary flex items-center justify-center shadow-md text-on-primary font-headline-sm text-xs font-semibold">
-              {activeUser.avatar || 'SV'}
-            </div>
+          <div className="w-10 h-10 rounded-full glass-icon-avatar p-0.5 flex items-center justify-center overflow-hidden">
+            {activeUser.avatarUrl ? (
+              <img src={activeUser.avatarUrl} alt={activeUser.name} className="w-full h-full rounded-full object-cover shadow-md" />
+            ) : (
+              <div className="w-full h-full rounded-full bg-primary flex items-center justify-center shadow-md text-on-primary font-headline-sm text-xs font-semibold">
+                {activeUser.avatar || 'SV'}
+              </div>
+            )}
           </div>
           <span 
             className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary-fixed border-2 border-white shadow-xs" 
             title="Online & Synchronized"
           />
-        </div>
+        </button>
+
+        {/* User Flyout Popover Menu */}
+        {showUserMenu && (
+          <div className="absolute left-[72px] bottom-1 w-64 bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container-high p-3 z-50 text-left space-y-3 animate-in fade-in slide-in-from-left-2 duration-150">
+            {/* User Details */}
+            <div className="flex items-center gap-2.5 border-b border-surface-container pb-2.5">
+              {activeUser.avatarUrl ? (
+                <img src={activeUser.avatarUrl} alt={activeUser.name} className="w-10 h-10 rounded-full object-cover shadow-xs flex-shrink-0" />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
+                  {activeUser.avatar || 'SV'}
+                </div>
+              )}
+              <div className="overflow-hidden min-w-0">
+                <p className="text-xs font-semibold text-on-surface truncate">
+                  {activeUser.name}
+                </p>
+                <p className="text-[10px] text-on-surface-variant truncate">
+                  {activeUser.role}
+                </p>
+                {activeUser.email && (
+                  <p className="text-[10px] text-on-surface-variant/80 truncate font-code-sm">
+                    {activeUser.email}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Connection Status Badge */}
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-container-low text-[11px] text-on-surface-variant font-medium">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Online & Synchronized</span>
+              </span>
+              <span className="text-[10px] font-code-sm px-1.5 py-0.5 rounded bg-surface-container font-semibold">
+                v2.4
+              </span>
+            </div>
+
+            {/* Actions */}
+            <div className="border-t border-surface-container pt-2 space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveView('settings');
+                  setShowUserMenu(false);
+                }}
+                className="w-full px-2 py-1.5 rounded-lg text-left text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[16px]">settings</span>
+                <span>System Preferences</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  authStore.logout();
+                  setShowUserMenu(false);
+                }}
+                className="w-full px-2 py-1.5 rounded-lg text-left text-xs text-red-600 hover:bg-red-50 flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[16px]">logout</span>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </aside>
   );
