@@ -34,7 +34,6 @@ export default function TasksWorkspace() {
     try {
       localStorage.removeItem('synapse_tasks');
       localStorage.removeItem('synapse_tasks_default');
-      localStorage.removeItem('synapse_tasks_v2');
       const saved = localStorage.getItem('synapse_tasks_v2');
       if (saved) {
         const parsed = JSON.parse(saved);

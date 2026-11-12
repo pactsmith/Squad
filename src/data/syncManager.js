@@ -72,11 +72,8 @@ class SyncManager {
 
       this.visibilityHandler = () => {
         if (!this.userId) return;
-        if (document.visibilityState === 'visible') {
-          apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
-        } else {
-          apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
-        }
+        const isVisible = document.visibilityState === 'visible';
+        apiService.auth?.setOnlineStatus?.(this.userId, isVisible)?.catch?.(() => {});
       };
       document.addEventListener('visibilitychange', this.visibilityHandler);
     }

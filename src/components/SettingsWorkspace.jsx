@@ -86,7 +86,7 @@ export default function SettingsWorkspace() {
   // Preferences & Customization State
   const [doodleOpacity, setDoodleOpacity] = useState(prefs.doodleOpacity ?? 0.15);
   const [fontScale, setFontScale] = useState(prefs.fontScale ?? 14);
-  const [theme, setTheme] = useState(prefs.theme || 'ivory'); // 'ivory' | 'dark' | 'system'
+  const [theme, setTheme] = useState(prefs.theme || 'ivory-slate'); // Combination 1: Ivory & Slate Navy
   const [disappearingTimer, setDisappearingTimer] = useState(prefs.disappearingTimer || 'off');
   const [selectedLanguage, setSelectedLanguage] = useState(prefs.selectedLanguage || 'en');
 
@@ -303,7 +303,7 @@ export default function SettingsWorkspace() {
     { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Client cache & local database', badge: 'Ready' },
     { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: `${activeSessions.length} active session`, badge: `${activeSessions.length} active` },
 
-    { id: 'appearance', group: 'Preferences & Support', icon: 'palette', label: 'Appearance', subtext: 'Ivory Light / Dark Slate theme' },
+    { id: 'appearance', group: 'Preferences & Support', icon: 'palette', label: 'Appearance', subtext: 'Ivory & Slate Navy theme' },
     { id: 'language', group: 'Preferences & Support', icon: 'language', label: 'Language & Accessibility', subtext: 'Language, contrast & motion' },
     { id: 'help-health', group: 'Preferences & Support', icon: 'help', label: 'Help & System Health', subtext: 'v1.0.0 · Latency & diagnostics' }
   ];
@@ -462,7 +462,7 @@ export default function SettingsWorkspace() {
                   });
                   setDoodleOpacity(0.15);
                   setFontScale(14);
-                  setTheme('ivory');
+                  setTheme('ivory-slate');
                   triggerToast('Settings reset to default!');
                 }}
                 className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors"
@@ -1069,33 +1069,48 @@ export default function SettingsWorkspace() {
             <div className="space-y-space-md">
               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Appearance & UI Theme</h2>
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div>
-                  <label className="font-headline-sm text-label-md text-on-surface font-semibold block mb-2">Color Palette Theme</label>
-                  <div className="grid grid-cols-3 gap-space-sm">
-                    {[
-                      { id: 'ivory', name: 'Ivory Light (#FAF9F5)', icon: 'light_mode', desc: 'Active Anthropic Ivory Canvas' },
-                      { id: 'dark', name: 'Dark Slate', icon: 'dark_mode', desc: 'High contrast dark mode' },
-                      { id: 'system', name: 'System Default', icon: 'desktop_windows', desc: 'Match OS preference' }
-                    ].map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          setTheme(item.id);
-                          authStore.updatePreferences({ theme: item.id });
-                          triggerToast(`Theme set to ${item.name} & synced across devices!`);
-                        }}
-                        className={`p-space-sm rounded-xl cursor-pointer border transition-all ${
-                          theme === item.id ? 'border-2 border-primary bg-surface-container-low shadow-xs' : 'border-surface-container-high hover:bg-surface-container-low'
-                        }`}
-                      >
-                        <div className="w-8 h-8 rounded-lg glass-icon-badge flex items-center justify-center text-primary mb-1">
-                          <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
-                        </div>
-                        <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">{item.name}</h3>
-                        <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">{item.desc}</p>
-                      </div>
-                    ))}
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <label className="font-headline-sm text-label-md text-on-surface font-semibold block">Active Design System</label>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                      Combination 1 — Ivory &amp; Slate Navy (Unified Workspace Theme)
+                    </p>
                   </div>
+                  <button
+                    onClick={() => {
+                      setTheme('ivory-slate');
+                      authStore.updatePreferences({ theme: 'ivory-slate' });
+                      triggerToast('Ivory & Slate Navy palette confirmed across devices.');
+                    }}
+                    className="px-3 py-1 rounded-full bg-secondary-container text-primary font-label-sm text-label-sm font-semibold border border-primary/15 flex-shrink-0"
+                  >
+                    Active
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-space-xs">
+                  {[
+                    { name: 'Primary Navy', hex: '#152434', role: 'Headers, CTAs & Identity' },
+                    { name: 'Surface Canvas', hex: '#FCF2FF', role: 'Workspace Canvas' },
+                    { name: 'Warm Beige', hex: '#EEECE4', role: 'Cards & Panels' },
+                    { name: 'Burnt Orange', hex: '#9b4500', role: 'Highlights & Alerts' },
+                    { name: 'Mint Container', hex: '#EBFFF7', role: 'Active Badges & Status' },
+                    { name: 'Charcoal Text', hex: '#1e1b19', role: 'Primary Typography' }
+                  ].map((swatch) => (
+                    <div
+                      key={swatch.name}
+                      className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high flex items-center gap-2.5"
+                    >
+                      <span
+                        className="w-7 h-7 rounded-lg border border-black/10 flex-shrink-0 shadow-xs"
+                        style={{ backgroundColor: swatch.hex }}
+                      />
+                      <div className="min-w-0">
+                        <div className="font-headline-sm text-[12px] font-semibold text-on-surface truncate">{swatch.name}</div>
+                        <div className="font-code-sm text-[10px] text-on-surface-variant">{swatch.hex} · {swatch.role}</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1209,7 +1224,7 @@ export default function SettingsWorkspace() {
             <div className="p-4 bg-white rounded-xl inline-block shadow-inner mx-auto border border-surface-container-high">
               <svg width="140" height="140" viewBox="0 0 100 100" className="mx-auto">
                 <rect width="100" height="100" fill="white" />
-                <path d="M10 10h30v30h-30zM15 15v20h20v-20zM60 10h30v30h-30zM65 15v20h20v-20zM10 60h30v30h-30zM15 65v20h20v-20zM45 10h10v10h-10zM45 30h10v10h-10zM45 50h20v10h-20zM70 50h20v20h-20zM50 70h20v20h-20z" fill="#1C1917" />
+                <path d="M10 10h30v30h-30zM15 15v20h20v-20zM60 10h30v30h-30zM65 15v20h20v-20zM10 60h30v30h-30zM15 65v20h20v-20zM45 10h10v10h-10zM45 30h10v10h-10zM45 50h20v10h-20zM70 50h20v20h-20zM50 70h20v20h-20z" fill="#152434" />
               </svg>
             </div>
             <p className="font-body-sm text-body-sm text-on-surface-variant">Open Synapse mobile or desktop client and scan this QR code to authenticate instantly.</p>

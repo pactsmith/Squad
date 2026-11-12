@@ -2,13 +2,11 @@ import { useState, useEffect, useMemo } from 'react';
 import { authStore } from '../data/authStore';
 import { useChatStore } from '../data/chatStore';
 
-// Real project file loaders via Vite dynamic import (used ONLY when user chooses to load current workspace)
-const rawFrontendComponents = import.meta.glob('./*.{jsx,js}', { query: '?raw', import: 'default', eager: true });
-const rawFrontendData = import.meta.glob('../data/*.{js,jsx}', { query: '?raw', import: 'default', eager: true });
-const rawFrontendRoot = import.meta.glob('../*.{jsx,js,css}', { query: '?raw', import: 'default', eager: true });
-const rawFrontendPkg = import.meta.glob('../../package.json', { query: '?raw', import: 'default', eager: true });
-const rawBackendMigrations = import.meta.glob('../../../Squad-Backend/migrations/*.sql', { query: '?raw', import: 'default', eager: true });
-const rawBackendDocs = import.meta.glob('../../../Squad-Backend/*.md', { query: '?raw', import: 'default', eager: true });
+// Real project file loaders via Vite lazy dynamic import (loaded on demand when user inspects a file)
+const rawFrontendComponents = import.meta.glob('./*.{jsx,js}', { query: '?raw', import: 'default' });
+const rawFrontendData = import.meta.glob('../data/*.{js,jsx}', { query: '?raw', import: 'default' });
+const rawFrontendRoot = import.meta.glob('../*.{jsx,js,css}', { query: '?raw', import: 'default' });
+const rawFrontendPkg = import.meta.glob('../../package.json', { query: '?raw', import: 'default' });
 
 function formatSize(content) {
   if (!content) return '0 B';
@@ -40,13 +38,12 @@ export default function FilesWorkspace() {
       // Purge legacy mock storage key if present
       localStorage.removeItem(`synapse_connected_repos_${currentUser?.id || 'default'}`);
       localStorage.removeItem('synapse_connected_repos_default');
-      localStorage.removeItem(storageKey);
       const raw = localStorage.getItem(storageKey);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      // Filter out any stale legacy mock repositories
+      // Filter out any stale legacy mock repositories while preserving workspace-local
       return (parsed || []).filter(
-        (r) => r && r.id && !r.id.startsWith('mock-') && !r.name?.toLowerCase().includes('squad') && !r.name?.toLowerCase().includes('demo') && !r.name?.toLowerCase().includes('frontend')
+        (r) => r && r.id && !r.id.startsWith('mock-') && !r.name?.toLowerCase().includes('demo') && !r.name?.toLowerCase().includes('frontend')
       );
     } catch {
       return [];
@@ -55,6 +52,7 @@ export default function FilesWorkspace() {
 
   const [selectedRepoId, setSelectedRepoId] = useState(() => connectedRepos[0]?.id || null);
   const [activeFile, setActiveFile] = useState(null);
+  const [loadedWorkspaceFiles, setLoadedWorkspaceFiles] = useState({});
   const [activeMode, setActiveMode] = useState('code'); // 'code' | 'diff'
   const [searchFilter, setSearchFilter] = useState('');
   const [toastMessage, setToastMessage] = useState('');
@@ -80,7 +78,10 @@ export default function FilesWorkspace() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(storageKey, JSON.stringify(connectedRepos));
+        const persistable = connectedRepos.map((repo) =>
+          repo?.id === 'workspace-local' ? { ...repo, contents: {} } : repo
+        );
+        localStorage.setItem(storageKey, JSON.stringify(persistable));
       } catch (err) {
         console.warn('Could not persist connected repos:', err);
       }
@@ -113,44 +114,36 @@ export default function FilesWorkspace() {
 
   // Real Workspace Tree Builders (available on explicit user selection)
   const realWorkspaceFiles = useMemo(() => {
-    const contents = {};
+    const loaders = {};
 
-    const compFiles = Object.entries(rawFrontendComponents).map(([path, mod]) => {
+    const compFiles = Object.entries(rawFrontendComponents).map(([path, loader]) => {
       const name = path.split('/').pop();
       const cleanPath = `src/components/${name}`;
-      contents[cleanPath] = mod;
-      return { name, path: cleanPath, size: formatSize(mod), icon: getIcon(name) };
+      loaders[cleanPath] = loader;
+      return { name, path: cleanPath, size: 'Source', icon: getIcon(name) };
     }).sort((a, b) => a.name.localeCompare(b.name));
 
-    const dataFiles = Object.entries(rawFrontendData).map(([path, mod]) => {
+    const dataFiles = Object.entries(rawFrontendData).map(([path, loader]) => {
       const name = path.split('/').pop();
       const cleanPath = `src/data/${name}`;
-      contents[cleanPath] = mod;
-      return { name, path: cleanPath, size: formatSize(mod), icon: getIcon(name) };
+      loaders[cleanPath] = loader;
+      return { name, path: cleanPath, size: 'Source', icon: getIcon(name) };
     }).sort((a, b) => a.name.localeCompare(b.name));
 
-    const rootFiles = Object.entries({ ...rawFrontendRoot, ...rawFrontendPkg }).map(([path, mod]) => {
+    const rootFiles = Object.entries({ ...rawFrontendRoot, ...rawFrontendPkg }).map(([path, loader]) => {
       const name = path.split('/').pop();
       const cleanPath = name === 'package.json' ? 'package.json' : `src/${name}`;
-      contents[cleanPath] = mod;
-      return { name, path: cleanPath, size: formatSize(mod), icon: getIcon(name) };
-    }).sort((a, b) => a.name.localeCompare(b.name));
-
-    const backendFiles = Object.entries({ ...rawBackendMigrations, ...rawBackendDocs }).map(([path, mod]) => {
-      const name = path.split('/').pop();
-      const cleanPath = path.includes('/migrations/') ? `migrations/${name}` : name;
-      contents[cleanPath] = mod;
-      return { name, path: cleanPath, size: formatSize(mod), icon: getIcon(name) };
+      loaders[cleanPath] = loader;
+      return { name, path: cleanPath, size: 'Source', icon: getIcon(name) };
     }).sort((a, b) => a.name.localeCompare(b.name));
 
     return {
       tree: [
         { folder: 'src/components', files: compFiles },
         { folder: 'src/data', files: dataFiles },
-        { folder: 'configuration & root', files: rootFiles },
-        { folder: 'Squad-Backend & migrations', files: backendFiles }
+        { folder: 'configuration & root', files: rootFiles }
       ],
-      contents
+      loaders
     };
   }, []);
 
@@ -165,10 +158,10 @@ export default function FilesWorkspace() {
         id: 'workspace-local',
         name: 'Squad Workspace (Active Project)',
         platform: 'Current Workspace',
-        branch: 'git:feature/auth-login-rbac',
+        branch: 'git:main',
         type: 'local',
         tree: realWorkspaceFiles.tree,
-        contents: realWorkspaceFiles.contents
+        contents: {}
       };
 
       setConnectedRepos((prev) => {
@@ -321,7 +314,31 @@ export default function FilesWorkspace() {
   };
 
   const currentRepo = connectedRepos.find((r) => r.id === selectedRepoId) || null;
-  const currentContent = currentRepo?.contents?.[activeFile] || (currentRepo?.id === 'workspace-local' ? realWorkspaceFiles.contents[activeFile] : null) || '';
+  const currentContent = currentRepo?.contents?.[activeFile] || (currentRepo?.id === 'workspace-local' ? loadedWorkspaceFiles[activeFile] : null) || '';
+
+  useEffect(() => {
+    if (currentRepo?.id !== 'workspace-local' || !activeFile) return;
+    if (loadedWorkspaceFiles[activeFile] !== undefined) return;
+    const loader = realWorkspaceFiles.loaders[activeFile];
+    if (!loader) return;
+    let cancelled = false;
+    loader()
+      .then((content) => {
+        if (!cancelled) {
+          setLoadedWorkspaceFiles((prev) => ({
+            ...prev,
+            [activeFile]: typeof content === 'string' ? content : String(content ?? '')
+          }));
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load workspace file:', activeFile, err);
+        if (!cancelled) {
+          setLoadedWorkspaceFiles((prev) => ({ ...prev, [activeFile]: '// Unable to load source file.' }));
+        }
+      });
+    return () => { cancelled = true; };
+  }, [currentRepo?.id, activeFile, realWorkspaceFiles, loadedWorkspaceFiles]);
 
   // Dynamic Git diff generation showing git commit context
   const currentDiff = useMemo(() => {
@@ -438,7 +455,7 @@ export default function FilesWorkspace() {
                 <div>
                   <h4 className="text-xs font-semibold text-on-surface">Active Project Workspace</h4>
                   <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
-                    Load the active multi-agent codebase (<code className="font-mono text-[10px]">Squad</code> frontend & backend migrations).
+                    Load the active multi-agent codebase (<code className="font-mono text-[10px]">Squad</code> components, stores & config).
                   </p>
                 </div>
               </div>
@@ -601,7 +618,7 @@ export default function FilesWorkspace() {
                               <span className="truncate">{f.name}</span>
                             </div>
                             <span className="text-[10px] text-on-surface-variant/70 flex-shrink-0">
-                              {f.size}
+                              {loadedWorkspaceFiles[f.path] ? formatSize(loadedWorkspaceFiles[f.path]) : f.size}
                             </span>
                           </div>
                         );
@@ -756,7 +773,7 @@ export default function FilesWorkspace() {
                     <span>Ready to Mount Active Workspace</span>
                   </div>
                   <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                    Will load and display the real source files of the current active project: <code className="font-mono text-[10px] bg-surface px-1 py-0.5 rounded">Squad</code> (Frontend components & stores) and <code className="font-mono text-[10px] bg-surface px-1 py-0.5 rounded">Squad-Backend</code> (SQL migrations).
+                    Will load and display the real source files of the current active project: <code className="font-mono text-[10px] bg-surface px-1 py-0.5 rounded">Squad</code> (components, stores & configuration).
                   </p>
                 </div>
               )}

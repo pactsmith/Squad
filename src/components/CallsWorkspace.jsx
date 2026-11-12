@@ -18,6 +18,12 @@ export default function CallsWorkspace({ onNavigateChat }) {
   const [selectedCallTarget, setSelectedCallTarget] = useState(null);
   const [directoryUsers, setDirectoryUsers] = useState([]);
   const [isLoadingContacts, setIsLoadingContacts] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+
+  const triggerCallToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3000);
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -103,14 +109,21 @@ export default function CallsWorkspace({ onNavigateChat }) {
             {/* Action Bar: Call Links & New Directs */}
             <div className="grid grid-cols-2 gap-space-xs pt-space-xs">
               <button 
-                onClick={() => alert('Call invitation link copied to clipboard.')}
+                onClick={() => {
+                  const link = typeof window !== 'undefined' ? `${window.location.origin}/#call` : '#call';
+                  navigator.clipboard?.writeText?.(link)?.catch?.(() => {});
+                  triggerCallToast('Call invitation link copied to clipboard.');
+                }}
                 className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded-xl glass-icon-btn text-on-surface-variant text-label-sm font-label-sm"
               >
                 <span className="material-symbols-outlined text-[16px] text-secondary">link</span>
                 <span>Create Link</span>
               </button>
               <button 
-                onClick={() => alert('Opening new contact modal.')}
+                onClick={() => {
+                  setLeftTab('contacts');
+                  triggerCallToast('Browse team contacts to start a direct call.');
+                }}
                 className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded-xl glass-icon-btn text-on-surface-variant text-label-sm font-label-sm"
               >
                 <span className="material-symbols-outlined text-[16px] text-primary">person_add</span>
@@ -625,14 +638,14 @@ export default function CallsWorkspace({ onNavigateChat }) {
               </span>
               <div className="grid grid-cols-2 gap-space-xs pt-1">
                 <button 
-                  onClick={() => alert('Transcript and summary exported to Squad.')}
+                  onClick={() => triggerCallToast('Call transcript and summary exported to active Squad.')}
                   className="py-2 px-2.5 rounded-xl glass-icon-btn text-on-surface text-label-sm font-label-sm flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span className="material-symbols-outlined text-[15px]">send</span>
                   <span>Send to Squad</span>
                 </button>
                 <button 
-                  onClick={() => alert('Markdown summary artifact generated.')}
+                  onClick={() => triggerCallToast('Markdown summary artifact generated.')}
                   className="py-2 px-2.5 rounded-xl glass-icon-btn text-on-surface text-label-sm font-label-sm flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span className="material-symbols-outlined text-[15px]">description</span>
@@ -643,6 +656,13 @@ export default function CallsWorkspace({ onNavigateChat }) {
           </div>
         </div>
       </div>
+
+      {toastMsg && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-on-surface text-surface px-4 py-2 rounded-full shadow-lg text-label-md font-label-md flex items-center gap-2">
+          <span className="material-symbols-outlined text-[16px]">check_circle</span>
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }

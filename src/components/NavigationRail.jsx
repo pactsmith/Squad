@@ -47,7 +47,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
           title="Synapse Home"
         >
           <svg className="drop-shadow-sm group-hover:scale-105 transition-transform" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" fill="none">
-            <rect width="32" height="32" rx="8" fill="#1C1917"/>
+            <rect width="32" height="32" rx="8" fill="#152434"/>
             <circle cx="11" cy="11" r="3.5" fill="#FAF9F5"/>
             <circle cx="21" cy="11" r="3" stroke="#FAF9F5" strokeWidth="1.5" strokeDasharray="2 2"/>
             <circle cx="16" cy="21" r="3.5" fill="#FAF9F5" fillOpacity="0.85"/>

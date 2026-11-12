@@ -1758,7 +1758,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     <span className="text-on-surface font-medium truncate">{msg.title}</span>
                   </div>
                   <button 
-                    onClick={() => alert(`Task details: Hypertable compression policy benchmark assigned to ${msg.assignee}.`)}
+                    onClick={() => showToastFeedback(`${msg.title || 'Task'} · assigned to ${msg.assignee || 'Squad Agent'}`)}
                     className="text-primary hover:underline font-label-sm text-label-sm font-medium flex-shrink-0"
                   >
                     View
