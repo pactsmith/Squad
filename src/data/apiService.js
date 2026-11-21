@@ -627,7 +627,7 @@ export const apiService = {
       return { data, clearedAt: nowIso, error };
     },
 
-    async getMessages(squadId, currentUserId = null) {
+    async getMessages(squadId, currentUserId = null, { limit = 30, beforeCursor = null } = {}) {
       if (!squadId) return { data: [], error: 'Squad ID required' };
       try {
         // Query user's cleared_at timestamp to isolate their view
@@ -645,11 +645,20 @@ export const apiService = {
           }
         }
 
-        const { data: dbMessages, error } = await supabase
+        // High-performance cursor pagination:
+        // Order DESC to efficiently get newest messages, then reverse client-side for display
+        let query = supabase
           .from('messages')
           .select('*')
-          .eq('squad_id', squadId)
-          .order('created_at', { ascending: true });
+          .eq('squad_id', squadId);
+
+        if (beforeCursor) {
+          query = query.lt('created_at', beforeCursor);
+        }
+
+        const { data: dbMessages, error } = await query
+          .order('created_at', { ascending: false })
+          .limit(limit);
 
         if (error) return { data: [], error };
 
@@ -672,7 +681,10 @@ export const apiService = {
           return true;
         });
 
-        const mapped = visibleMessages.map((msg) => {
+        // Reverse so chronological order (oldest to newest) is restored
+        const chronological = visibleMessages.reverse();
+
+        const mapped = chronological.map((msg) => {
           let readBy = msg.read_by || [];
           if (typeof readBy === 'string') {
             try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
@@ -704,6 +716,47 @@ export const apiService = {
             createdAt: msg.created_at
           };
         });
+
+        return { data: mapped, error: null };
+      } catch (err) {
+        return { data: [], error: err.message };
+      }
+    },
+
+    // Delta-sync messages created after a given timestamp (used on reconnection)
+    async getMessagesDelta(squadId, sinceTimestamp, currentUserId = null) {
+      if (!squadId || !sinceTimestamp) return { data: [], error: 'Squad ID and sinceTimestamp required' };
+      try {
+        const { data: dbMessages, error } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('squad_id', squadId)
+          .gt('created_at', sinceTimestamp)
+          .order('created_at', { ascending: true });
+
+        if (error) return { data: [], error };
+
+        const mapped = (dbMessages || []).map((msg) => ({
+          id: msg.id,
+          time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          type: msg.type || 'message',
+          sender: msg.sender_name,
+          role: msg.role_title,
+          text: msg.text || '',
+          isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
+          senderId: msg.sender_id,
+          isAgent: Boolean(msg.is_agent),
+          agentId: msg.agent_id,
+          toolUsed: msg.tool_used,
+          reactions: msg.reactions || {},
+          replyTo: msg.reply_to || null,
+          isPinned: Boolean(msg.is_pinned),
+          isStarred: Boolean(msg.is_starred),
+          forwarded: Boolean(msg.forwarded),
+          readBy: msg.read_by || [],
+          deliveredTo: msg.delivered_to || [],
+          createdAt: msg.created_at
+        }));
 
         return { data: mapped, error: null };
       } catch (err) {
@@ -897,6 +950,39 @@ export const apiService = {
           p_user_name: userName
         });
         return { error };
+      } catch (err) {
+        return { error: err.message };
+      }
+    },
+
+    // High-performance O(1) squad-level watermark read updater (Migration 011)
+    async markSquadAsRead(squadId, userId, lastMessageId = null, lastMessageTime = null) {
+      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      try {
+        const cleanUid = typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId;
+        const targetTime = lastMessageTime || new Date().toISOString();
+        
+        // Try atomic stored procedure
+        const { error: rpcErr } = await supabase.rpc('mark_squad_as_read', {
+          p_squad_id: squadId,
+          p_user_id: cleanUid,
+          p_last_message_id: lastMessageId,
+          p_last_message_time: targetTime
+        });
+
+        if (rpcErr) {
+          // Graceful fallback to direct squad_members update
+          await supabase
+            .from('squad_members')
+            .update({
+              last_read_at: targetTime,
+              last_read_message_id: lastMessageId,
+              is_unread: false
+            })
+            .eq('squad_id', squadId)
+            .eq('user_id', cleanUid);
+        }
+        return { error: null };
       } catch (err) {
         return { error: err.message };
       }
@@ -1111,6 +1197,109 @@ export const apiService = {
           supabase.removeChannel(channel);
         } catch (e) {
           console.warn('Error removing sync channel:', e);
+        }
+      };
+    },
+
+    // Zero-DB in-memory Supabase Realtime Presence channel
+    // Tracks online state purely in WebSocket memory without hammering profiles table
+    subscribeToPresence(userId, userInfo = {}, { onSync, onJoin, onLeave } = {}) {
+      if (!userId) return { untrack: async () => {}, unsubscribe: () => {} };
+
+      const presenceChannel = supabase.channel('synapse-presence-global', {
+        config: {
+          presence: {
+            key: String(userId)
+          }
+        }
+      });
+
+      presenceChannel
+        .on('presence', { event: 'sync' }, () => {
+          const state = presenceChannel.presenceState();
+          onSync?.(state);
+        })
+        .on('presence', { event: 'join' }, ({ key, newPresences }) => {
+          onJoin?.(key, newPresences);
+        })
+        .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
+          onLeave?.(key, leftPresences);
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await presenceChannel.track({
+              userId,
+              name: userInfo.name || 'User',
+              role: userInfo.role || 'Member',
+              avatar: userInfo.avatar || 'SV',
+              onlineAt: new Date().toISOString()
+            });
+          }
+        });
+
+      return {
+        channel: presenceChannel,
+        untrack: async () => {
+          try {
+            await presenceChannel.untrack();
+          } catch (e) {
+            console.warn('Could not untrack presence:', e);
+          }
+        },
+        unsubscribe: () => {
+          try {
+            supabase.removeChannel(presenceChannel);
+          } catch (e) {
+            console.warn('Could not remove presence channel:', e);
+          }
+        }
+      };
+    },
+
+    // Room-scoped squad channel: listens to messages strictly within an active conversation
+    subscribeToSquadRoom(squadId, { onInsert, onUpdate, onDelete }) {
+      if (!squadId) return () => {};
+
+      const channelName = `squad-room-${squadId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => onInsert?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => onUpdate?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => onDelete?.(payload)
+        )
+        .subscribe();
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing squad room channel:', e);
         }
       };
     }

@@ -238,10 +238,38 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  // Cursor pagination: loading older historical messages
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+
+  const handleLoadOlderMessages = async () => {
+    if (isLoadingOlder || !selectedChat) return;
+    const container = messagesContainerRef.current;
+    const oldScrollHeight = container ? container.scrollHeight : 0;
+    const oldScrollTop = container ? container.scrollTop : 0;
+
+    setIsLoadingOlder(true);
+    const result = await store.loadOlderMessages?.(selectedChat, 30);
+    setIsLoadingOlder(false);
+
+    if (result && result.loaded > 0 && container) {
+      // Maintain scroll offset so viewport does not jump
+      requestAnimationFrame(() => {
+        const newScrollHeight = container.scrollHeight;
+        container.scrollTop = oldScrollTop + (newScrollHeight - oldScrollHeight);
+      });
+    }
+  };
+
   // Scroll checking
   const handleScroll = () => {
     const container = messagesContainerRef.current;
     if (!container) return;
+
+    // Trigger reverse infinite scroll when scrolled near top
+    if (container.scrollTop < 60 && !isLoadingOlder && store.hasMoreHistory?.(selectedChat)) {
+      handleLoadOlderMessages();
+    }
+
     const threshold = 100; // pixels from bottom considered "at bottom"
     const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight <= threshold;
     setIsAtBottom(atBottom);
@@ -1558,6 +1586,30 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <p className="font-body-sm text-body-sm text-on-surface-variant font-medium">
                 Loading messages...
               </p>
+            </div>
+          )}
+
+          {/* LOAD EARLIER MESSAGES (Cursor Pagination) */}
+          {messages.length > 0 && store.hasMoreHistory?.(selectedChat) && (
+            <div className="flex justify-center py-2">
+              <button
+                onClick={handleLoadOlderMessages}
+                disabled={isLoadingOlder}
+                className="px-3.5 py-1.5 rounded-full bg-surface-container-high/60 hover:bg-surface-container-high text-[11px] font-label-sm text-on-surface-variant flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
+                title="Fetch older messages from history"
+              >
+                {isLoadingOlder ? (
+                  <>
+                    <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                    <span>Loading earlier messages...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[15px]">history</span>
+                    <span>Load earlier messages</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
 

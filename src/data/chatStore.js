@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
 import { apiService } from './apiService';
+import { idbStorage } from './indexedDB.js';
 
 // Seeded Template Squads (Zero hardcoded mock messages; messages are loaded dynamically from backend)
 // Empty initial state: all squads are dynamically scoped to the logged-in user from Supabase PostgreSQL
@@ -114,16 +115,56 @@ let activeUserId = getInitialActiveUserId();
 let customActiveUser = null;
 let storeChats = loadInitialChats();
 let listeners = new Set();
+const hasOlderMessagesMap = {};
+
+// Asynchronous background hydration from IndexedDB (restores older history without blocking initial mount)
+if (typeof window !== 'undefined') {
+  setTimeout(async () => {
+    try {
+      const cached = await idbStorage.getAllSquads();
+      if (Array.isArray(cached) && cached.length > 0) {
+        let changed = false;
+        for (const s of cached) {
+          if (s && s.id && !storeChats[s.id]) {
+            storeChats[s.id] = s;
+            changed = true;
+          }
+        }
+        if (changed) {
+          emitChange();
+        }
+      }
+    } catch (e) {
+      console.warn('Could not hydrate from IndexedDB:', e);
+    }
+  }, 10);
+}
 
 function emitChange() {
   if (typeof window !== 'undefined' && activeUserId) {
     try {
-      localStorage.setItem(getStorageKey(activeUserId), JSON.stringify(storeChats));
+      // 1. Lightweight localStorage backup: truncate messages to latest 20 to strictly prevent 5MB QuotaExceededError
+      const lightweightCopy = {};
+      for (const [id, chat] of Object.entries(storeChats)) {
+        lightweightCopy[id] = {
+          ...chat,
+          messages: (chat.messages || []).slice(-20)
+        };
+      }
+      localStorage.setItem(getStorageKey(activeUserId), JSON.stringify(lightweightCopy));
       // Purge legacy global key to prevent cross-account bleed
       localStorage.removeItem('synapse_squad_chats_v2');
       localStorage.removeItem('synapse_squad_chats_v1');
     } catch (e) {
-      console.warn('Could not persist chats to localStorage:', e);
+      console.warn('Could not persist lightweight chats to localStorage:', e);
+    }
+
+    // 2. High-capacity asynchronous IndexedDB persistence (stores all full messages and squads)
+    try {
+      const allSquads = Object.values(storeChats);
+      idbStorage.putSquads(allSquads).catch(() => {});
+    } catch (e) {
+      console.warn('Could not persist to IndexedDB:', e);
     }
   }
   for (const listener of listeners) {
@@ -182,8 +223,12 @@ export const chatStore = {
       if (dbSquads) {
         const nextChats = {};
         for (const s of dbSquads) {
-          // Fetch messages for this squad from backend
-          const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId);
+          // Fetch latest 30 messages for this squad with cursor pagination limit (Phase 3 optimization)
+          const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId, { limit: 30 });
+          if (Array.isArray(dbMsgs) && dbMsgs.length > 0) {
+            idbStorage.putMessages(dbMsgs).catch(() => {});
+          }
+          hasOlderMessagesMap[s.id] = Boolean(dbMsgs && dbMsgs.length >= 30);
 
           const existingSquad = storeChats[s.id] || {};
           nextChats[s.id] = {
@@ -239,6 +284,72 @@ export const chatStore = {
       }
     } catch (err) {
       console.warn('loadSquadsFromSupabase exception:', err);
+    }
+  },
+
+  // Check if older paginated messages exist for this squad
+  hasMoreHistory(chatId) {
+    if (hasOlderMessagesMap[chatId] === undefined) return true;
+    return Boolean(hasOlderMessagesMap[chatId]);
+  },
+
+  // Load older paginated messages (Reverse infinite scroll)
+  async loadOlderMessages(chatId, limit = 30) {
+    if (!storeChats[chatId]) return { loaded: 0, hasMore: false };
+    const currentMessages = storeChats[chatId].messages || [];
+    if (currentMessages.length === 0) {
+      hasOlderMessagesMap[chatId] = false;
+      return { loaded: 0, hasMore: false };
+    }
+
+    const oldestMsg = currentMessages[0];
+    const beforeCursor = oldestMsg.createdAt;
+    if (!beforeCursor) {
+      hasOlderMessagesMap[chatId] = false;
+      return { loaded: 0, hasMore: false };
+    }
+
+    try {
+      // 1. Check local high-capacity IndexedDB first
+      let olderMsgs = await idbStorage.getSquadMessages(chatId, { limit, beforeCursor });
+
+      // 2. If not found in IndexedDB, fetch from Supabase
+      if (!olderMsgs || olderMsgs.length < limit) {
+        const { data: remoteMsgs } = await apiService.messages.getMessages(chatId, activeUserId, {
+          limit,
+          beforeCursor
+        });
+        if (Array.isArray(remoteMsgs) && remoteMsgs.length > 0) {
+          olderMsgs = remoteMsgs;
+          idbStorage.putMessages(remoteMsgs).catch(() => {});
+        }
+      }
+
+      if (!olderMsgs || olderMsgs.length === 0) {
+        hasOlderMessagesMap[chatId] = false;
+        return { loaded: 0, hasMore: false };
+      }
+
+      if (olderMsgs.length < limit) {
+        hasOlderMessagesMap[chatId] = false;
+      }
+
+      // Prepend older messages while strictly deduplicating by ID
+      const existingIds = new Set(currentMessages.map((m) => m.id));
+      const newOldies = olderMsgs.filter((m) => !existingIds.has(m.id));
+
+      if (newOldies.length > 0) {
+        storeChats[chatId] = {
+          ...storeChats[chatId],
+          messages: [...newOldies, ...currentMessages]
+        };
+        emitChange();
+      }
+
+      return { loaded: newOldies.length, hasMore: hasOlderMessagesMap[chatId] !== false };
+    } catch (err) {
+      console.warn('loadOlderMessages error:', err);
+      return { loaded: 0, hasMore: false };
     }
   },
 
@@ -327,6 +438,7 @@ export const chatStore = {
       lastActivity: nowIso,
       messages: [...currentMessages, newMsg]
     };
+    idbStorage.putMessage(newMsg).catch(() => {});
     emitChange();
 
     return newMsg;
@@ -438,9 +550,16 @@ export const chatStore = {
 
     if (hasChanges) {
       emitChange();
+      const currentMsgs = storeChats[chatId].messages || [];
+      const latestMsg = currentMsgs.length > 0 ? currentMsgs[currentMsgs.length - 1] : null;
+      // High-performance O(1) watermark update
+      apiService.messages.markSquadAsRead(chatId, userId, latestMsg?.id, latestMsg?.createdAt).catch(console.warn);
       apiService.messages.markMessagesAsDelivered(chatId, userId, userName).catch(console.warn);
       apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
     } else {
+      const currentMsgs = storeChats[chatId].messages || [];
+      const latestMsg = currentMsgs.length > 0 ? currentMsgs[currentMsgs.length - 1] : null;
+      apiService.messages.markSquadAsRead(chatId, userId, latestMsg?.id, latestMsg?.createdAt).catch(console.warn);
       emitChange();
     }
   },
