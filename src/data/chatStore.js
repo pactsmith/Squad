@@ -4,8 +4,7 @@ import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
 import { apiService } from './apiService';
 
-// Seeded Template Squads (Zero hardcoded mock messages; messages are loaded dynamically from backend)
-// Empty initial state: all squads are dynamically scoped to the logged-in user from Supabase PostgreSQL
+// In-memory chat state: all squads and messages load dynamically for the logged-in user from Supabase PostgreSQL
 const INITIAL_CHATS = {};
 
 // Global consolidated call records
@@ -15,12 +14,12 @@ let globalCalls = [];
 function hydrateChat(chat) {
   if (!chat) return null;
   const permanentAgents = (chat.permanentAgentIds || []).filter(Boolean).map((id) => {
-    const base = ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Agent', icon: 'smart_toy', status: 'Available' };
+    const base = ALL_AGENTS[id] || { id, name: id, role: 'AI Agent Template', icon: 'smart_toy', status: 'Template' };
     return { ...base, isPermanent: true };
   });
   const tempAgents = (chat.temporaryAgents || []).filter(Boolean).map((t) => {
     const tId = t?.id || t;
-    const base = ALL_AGENTS[tId] || { id: tId, name: t?.name || tId, role: t?.role || 'Specialist', icon: 'schema', status: 'Working' };
+    const base = ALL_AGENTS[tId] || { id: tId, name: t?.name || tId, role: t?.role || 'Specialist Template', icon: 'schema', status: 'Not connected' };
     return { ...base, ...(typeof t === 'object' ? t : {}), isSpecialist: true, isTemporary: true };
   });
   const governance = chat.type === 'direct' ? null : (chat.governance || {

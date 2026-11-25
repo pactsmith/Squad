@@ -2077,7 +2077,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             );
           })}
 
-          {/* Dummy element for auto-scroll anchoring */}
+          {/* Auto-scroll bottom anchor */}
           <div ref={messagesEndRef} className="h-1" />
         </div>
 
@@ -2471,7 +2471,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                     required
                     value={memberSearchQuery}
                     onChange={(e) => handleMemberSearchChange(e.target.value)}
-                    placeholder="Search by @username (e.g. raghav, sachin)..."
+                    placeholder="Search by @username or name..."
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 font-code-sm"
                   />
                 </div>
