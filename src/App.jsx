@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import AuthScreen from './components/AuthScreen';
 import { useAuthStore } from './data/authStore';
 import { syncManager } from './data/syncManager';
+import { isSupabaseConfigured, supabaseConfigError } from './data/supabaseClient';
 
 // Lazy-load secondary workspaces to enable code splitting and reduce initial bundle size
 const CallsWorkspace = lazy(() => import('./components/CallsWorkspace'));
@@ -37,6 +38,7 @@ export default function App() {
 
   // Initialize unified cross-device sync manager on login and fetch fresh profile from Supabase
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     if (currentUser?.id) {
       auth.refreshProfile(currentUser.id);
       syncManager.init(currentUser.id);
@@ -49,6 +51,35 @@ export default function App() {
       };
     }
   }, [currentUser?.id]);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-6 bg-surface text-on-surface">
+        <div className="max-w-md w-full bg-surface-container-lowest rounded-3xl border border-surface-container-high shadow-xl p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-error-container text-error flex items-center justify-center flex-shrink-0">
+              <span className="material-symbols-outlined text-[22px]">error</span>
+            </div>
+            <div>
+              <h1 className="font-headline-md text-headline-sm font-semibold text-on-surface">
+                Configuration Required
+              </h1>
+              <p className="text-xs text-on-surface-variant">
+                Supabase environment variables are missing
+              </p>
+            </div>
+          </div>
+          <p className="text-xs text-on-surface-variant leading-relaxed">
+            {supabaseConfigError}
+          </p>
+          <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container font-code-sm text-[11px] text-on-surface space-y-1">
+            <p>VITE_SUPABASE_URL=https://your-project-ref.supabase.co</p>
+            <p>VITE_SUPABASE_ANON_KEY=your-anon-key-here</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;

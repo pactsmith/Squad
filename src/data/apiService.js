@@ -1,6 +1,8 @@
 // Centralized API Service Layer for Synapse / Squad
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
-import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseClient.js';
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
+
+const MISSING_CONFIG_ERR = 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
 
 export const apiService = {
   // ==========================================
@@ -185,7 +187,7 @@ export const apiService = {
     },
 
     setOfflineBeacon(userId) {
-      if (!userId) return;
+      if (!userId || !isSupabaseConfigured) return;
       try {
         const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`;
         const headers = {
@@ -904,7 +906,7 @@ export const apiService = {
 
     // Realtime PostgreSQL Channel Subscription for Squad Messages
     subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
-      if (!squadId) return () => {};
+      if (!squadId || !supabase) return () => {};
 
       const channelName = `squad-messages-${squadId}-${Date.now()}`;
       const channel = supabase
@@ -1045,7 +1047,7 @@ export const apiService = {
       onMemberProfileChange,
       onStatusChange
     }) {
-      if (!userId) return () => {};
+      if (!userId || !supabase) return () => {};
 
       const channelName = `account-sync-${userId}-${Date.now()}`;
       const channel = supabase
