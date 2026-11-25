@@ -33,6 +33,7 @@ export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
+  const isAuthInitializing = auth.isInitializing?.();
   const currentUser = auth.getCurrentUser();
   const [syncState, setSyncState] = useState(syncManager.getSnapshot());
 
@@ -76,6 +77,21 @@ export default function App() {
             <p>VITE_SUPABASE_URL=https://your-project-ref.supabase.co</p>
             <p>VITE_SUPABASE_ANON_KEY=your-anon-key-here</p>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAuthInitializing) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-6 bg-surface text-on-surface">
+        <div className="p-space-lg max-w-sm w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center animate-spin">
+            <span className="material-symbols-outlined text-[24px]">progress_activity</span>
+          </div>
+          <p className="font-label-md text-body-sm text-on-surface-variant font-medium">
+            Checking session...
+          </p>
         </div>
       </div>
     );

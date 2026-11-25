@@ -64,7 +64,7 @@ class SyncManager {
     if (typeof window !== 'undefined') {
       this.beforeUnloadHandler = () => {
         if (this.userId) {
-          apiService.auth?.setOfflineBeacon?.(this.userId);
+          apiService.auth?.setOfflineBeacon?.(this.userId, authStore.getAccessToken?.());
         }
       };
       window.addEventListener('beforeunload', this.beforeUnloadHandler);

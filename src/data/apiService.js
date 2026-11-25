@@ -66,20 +66,23 @@ export const apiService = {
     },
 
     async upsertProfile(profile) {
+      if (!supabase) return { data: null, error: { message: MISSING_CONFIG_ERR } };
       const email = (profile.email || '').trim().toLowerCase();
       const username = (profile.username || email.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '');
+      const payload = {
+        ...(profile.id ? { id: profile.id } : {}),
+        email,
+        username,
+        full_name: profile.full_name || profile.name,
+        role_title: profile.role_title || profile.role || 'Software Engineer',
+        avatar_initials: profile.avatar_initials || profile.avatar || (profile.name || 'US').slice(0, 2).toUpperCase(),
+        is_online: profile.is_online ?? true,
+        preferences: profile.preferences || {},
+        updated_at: new Date().toISOString()
+      };
       const { data, error } = await supabase
         .from('profiles')
-        .upsert({
-          email,
-          username,
-          full_name: profile.full_name || profile.name,
-          role_title: profile.role_title || profile.role || 'Software Engineer',
-          avatar_initials: profile.avatar_initials || profile.avatar || (profile.name || 'US').slice(0, 2).toUpperCase(),
-          is_online: profile.is_online ?? true,
-          preferences: profile.preferences || {},
-          updated_at: new Date().toISOString()
-        })
+        .upsert(payload, profile.id ? { onConflict: 'id' } : undefined)
         .select()
         .single();
       return { data, error };
@@ -186,13 +189,13 @@ export const apiService = {
       }
     },
 
-    setOfflineBeacon(userId) {
+    setOfflineBeacon(userId, accessToken = null) {
       if (!userId || !isSupabaseConfigured) return;
       try {
         const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`;
         const headers = {
           'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Authorization': `Bearer ${accessToken || SUPABASE_ANON_KEY}`,
           'Content-Type': 'application/json',
           'Prefer': 'return=minimal'
         };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { authStore, DEFAULT_PERSONAS } from '../data/authStore';
+import { authStore } from '../data/authStore';
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'register'
@@ -7,28 +7,23 @@ export default function AuthScreen({ onAuthenticated }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [roleTitle, setRoleTitle] = useState('Staff Systems Eng');
+  const [roleTitle, setRoleTitle] = useState('Software Engineer');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [showDemoLogins, setShowDemoLogins] = useState(false);
-
-  const handleFillDemo = (persona) => {
-    setEmail(persona.username || persona.email);
-    setPassword('synapse2026!');
-    setErrorMsg('');
-  };
+  const [infoMsg, setInfoMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setInfoMsg('');
 
     if (mode === 'signin') {
       if (!email.trim()) {
         setErrorMsg('Please enter your work email or @username.');
         return;
       }
-      if (!password.trim()) {
+      if (!password) {
         setErrorMsg('Please enter your password.');
         return;
       }
@@ -59,7 +54,7 @@ export default function AuthScreen({ onAuthenticated }) {
         setErrorMsg('Please enter your work email.');
         return;
       }
-      if (!password.trim()) {
+      if (!password) {
         setErrorMsg('Please choose a secure password.');
         return;
       }
@@ -76,6 +71,10 @@ export default function AuthScreen({ onAuthenticated }) {
         setIsLoading(false);
         if (res.success) {
           onAuthenticated?.(res.user);
+        } else if (res.needsEmailConfirmation) {
+          setInfoMsg(res.message);
+          setMode('signin');
+          setPassword('');
         } else {
           setErrorMsg(res.error || 'Registration failed.');
         }
@@ -84,11 +83,6 @@ export default function AuthScreen({ onAuthenticated }) {
         setErrorMsg('An unexpected error occurred. Please try again.');
       }
     }
-  };
-
-  const handleSelectPersona = (persona) => {
-    authStore.switchPersona(persona.id);
-    onAuthenticated?.(persona);
   };
 
   return (
@@ -155,9 +149,9 @@ export default function AuthScreen({ onAuthenticated }) {
                 <span className="material-symbols-outlined text-[19px]">hub</span>
               </div>
               <div>
-                <h4 className="text-xs font-semibold text-on-surface">Dual-Layer AI Orchestrator</h4>
+                <h4 className="text-xs font-semibold text-on-surface">Squad & Direct Messaging</h4>
                 <p className="text-[11px] text-on-surface-variant leading-normal">
-                  Permanent squads coordinate with on-demand specialists (Data Architect, Vuln Researcher) with automatic output consolidation.
+                  Organize team discussions in group squads or private 1-on-1 conversations with live presence and read receipts.
                 </p>
               </div>
             </div>
@@ -169,7 +163,7 @@ export default function AuthScreen({ onAuthenticated }) {
               <div>
                 <h4 className="text-xs font-semibold text-on-surface">Role-Based Access Control (RBAC)</h4>
                 <p className="text-[11px] text-on-surface-variant leading-normal">
-                  👑 Owner danger zone authority, 🛡️ Admin workforce controls, and 👤 Member task execution with human-in-the-loop gates.
+                  Squad Owner, Admin, and Member permissions with broadcast controls and governance settings.
                 </p>
               </div>
             </div>
@@ -178,10 +172,10 @@ export default function AuthScreen({ onAuthenticated }) {
           {/* Infrastructure Footer Pill */}
           <div className="p-3 bg-surface-container-low rounded-xl border border-surface-container-high/80 flex items-center justify-between text-[11px] font-code-sm text-on-surface-variant">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>PostgreSQL 17.11 (Supabase)</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Supabase Auth & PostgreSQL</span>
             </div>
-            <span className="font-semibold text-primary">Mumbai Central</span>
+            <span className="font-semibold text-primary">Connected</span>
           </div>
         </div>
 
@@ -205,7 +199,7 @@ export default function AuthScreen({ onAuthenticated }) {
           <div className="grid grid-cols-2 p-1 bg-surface-container-low rounded-xl border border-surface-container-high/80">
             <button
               type="button"
-              onClick={() => { setMode('signin'); setErrorMsg(''); }}
+              onClick={() => { setMode('signin'); setErrorMsg(''); setInfoMsg(''); }}
               className={`py-2 text-xs font-semibold rounded-lg transition-all ${
                 mode === 'signin'
                   ? 'bg-surface-container-lowest text-primary shadow-xs'
@@ -216,7 +210,7 @@ export default function AuthScreen({ onAuthenticated }) {
             </button>
             <button
               type="button"
-              onClick={() => { setMode('register'); setErrorMsg(''); }}
+              onClick={() => { setMode('register'); setErrorMsg(''); setInfoMsg(''); }}
               className={`py-2 text-xs font-semibold rounded-lg transition-all ${
                 mode === 'register'
                   ? 'bg-surface-container-lowest text-primary shadow-xs'
@@ -227,7 +221,13 @@ export default function AuthScreen({ onAuthenticated }) {
             </button>
           </div>
 
-          {/* Auth Error Notice */}
+          {/* Auth Error / Info Notice */}
+          {infoMsg && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs flex items-center gap-2">
+              <span className="material-symbols-outlined text-[18px]">check_circle</span>
+              <span>{infoMsg}</span>
+            </div>
+          )}
           {errorMsg && (
             <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]">error</span>
@@ -252,7 +252,7 @@ export default function AuthScreen({ onAuthenticated }) {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Raghav Patidar"
+                      placeholder="Your full name"
                       className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
                     />
                   </div>
@@ -271,7 +271,7 @@ export default function AuthScreen({ onAuthenticated }) {
                       required
                       value={username}
                       onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
-                      placeholder="e.g. raghav"
+                      placeholder="username"
                       className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all font-code-sm"
                     />
                   </div>
@@ -302,15 +302,6 @@ export default function AuthScreen({ onAuthenticated }) {
                 <label className="block text-xs font-semibold text-on-surface">
                   {mode === 'signin' ? 'Email or @Username *' : 'Work Email *'}
                 </label>
-                {mode === 'signin' && (
-                  <button
-                    type="button"
-                    onClick={() => handleFillDemo(DEFAULT_PERSONAS[0])}
-                    className="text-[11px] font-semibold text-primary hover:underline"
-                  >
-                    Auto-Fill Demo
-                  </button>
-                )}
               </div>
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-on-surface-variant">
@@ -321,7 +312,7 @@ export default function AuthScreen({ onAuthenticated }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder={mode === 'signin' ? 'raghav or raghav@synapse.ai' : 'name@company.com'}
+                  placeholder={mode === 'signin' ? 'you@company.com or @username' : 'you@company.com'}
                   className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-xl border border-surface-container-high focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all"
                 />
               </div>
@@ -376,73 +367,10 @@ export default function AuthScreen({ onAuthenticated }) {
             </button>
           </form>
 
-          {/* Collapsible Developer Demo Accounts */}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => setShowDemoLogins(!showDemoLogins)}
-              className="w-full py-1.5 text-center text-[11px] text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1 font-medium"
-            >
-              <span>{showDemoLogins ? 'Hide Seeded Demo Personas' : 'Explore with Seeded Demo Accounts'}</span>
-              <span className="material-symbols-outlined text-[14px]">
-                {showDemoLogins ? 'expand_less' : 'expand_more'}
-              </span>
-            </button>
-
-            {showDemoLogins && (
-              <div className="mt-2.5 space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
-                <div className="grid grid-cols-1 gap-1.5">
-                  {DEFAULT_PERSONAS.slice(0, 3).map((persona) => {
-                    const isOwner = persona.defaultSquadRole === 'owner';
-                    const isAdmin = persona.defaultSquadRole === 'admin';
-                    return (
-                      <button
-                        key={persona.id}
-                        type="button"
-                        onClick={() => handleSelectPersona(persona)}
-                        className="w-full p-2 rounded-xl border border-surface-container-high bg-surface-container-lowest hover:border-primary/40 hover:shadow-xs transition-all flex items-center justify-between text-left group"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
-                            {persona.avatar}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-semibold text-on-surface group-hover:text-primary transition-colors">
-                                {persona.name}
-                              </span>
-                              <span className="text-[10px] text-on-surface-variant font-code-sm">
-                                @{persona.username || persona.name.toLowerCase().split(' ')[0]}
-                              </span>
-                              <span
-                                className={`text-[8px] font-bold px-1.5 py-0.5 rounded ${
-                                  isOwner
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : isAdmin
-                                    ? 'bg-indigo-100 text-indigo-800'
-                                    : 'bg-emerald-100 text-emerald-800'
-                                }`}
-                              >
-                                {isOwner ? 'Owner' : isAdmin ? 'Admin' : 'Member'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        <span className="material-symbols-outlined text-[15px] text-on-surface-variant group-hover:text-primary transition-all">
-                          login
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Footer Security Notice */}
           <div className="text-center pt-2 border-t border-surface-container-high/60 flex items-center justify-center gap-2 text-[10px] text-on-surface-variant">
             <span className="material-symbols-outlined text-[14px] text-emerald-600">lock</span>
-            <span>Zero-Retention Enclave · Cryptographically Audited</span>
+            <span>Authenticated via Supabase Auth</span>
           </div>
 
         </div>
