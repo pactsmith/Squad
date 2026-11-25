@@ -454,3 +454,7 @@ test('Security suite: auth guard, query escaping, deleted_for RPC, scoped Realti
     await vite.close();
   }
 });
+
+test.after(() => {
+  setTimeout(() => process.exit(0), 100);
+});

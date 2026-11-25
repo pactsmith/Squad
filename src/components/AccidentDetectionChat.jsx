@@ -14,20 +14,26 @@ import MessageInfoModal from './MessageInfoModal';
 import ForwardMessageModal from './ForwardMessageModal';
 import AskAiModal from './AskAiModal';
 import DeleteMessageModal from './DeleteMessageModal';
-import { authStore } from '../data/authStore';
+import { authStore, useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
 import { formatLastSeen } from '../data/timeUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
-  const currentUser = authStore.getCurrentUser() || store.getActiveUser() || {
-    id: null,
-    name: '',
-    role: '',
-    avatar: ''
+  const auth = useAuthStore();
+  const currentUser = auth.getCurrentUser() || authStore.getCurrentUser() || store.getActiveUser() || {
+    id: 'user',
+    name: 'Team Member',
+    role: 'Software Engineer',
+    avatar: 'TM'
   };
-  const chatsMap = currentUser?.id ? store.getChats(currentUser.id) : {};
+  const userPreferences = currentUser?.preferences || {};
+  const wallpaper = userPreferences.wallpaper || 'doodle';
+  const doodleOpacity = userPreferences.doodleOpacity ?? 0.08;
+  const fontScale = userPreferences.fontScale ?? 14;
+  const enterToSend = userPreferences.toggles?.enterToSend ?? true;
+  const chatsMap = currentUser?.id ? store.getChats(currentUser.id) : (store.getChats('user') || {});
 
   const [selectedChat, setSelectedChat] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
@@ -230,8 +236,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               replyTo: updated.replyTo || null,
               isPinned: updated.isPinned,
               isStarred: updated.isStarred,
-              readBy: updated.readBy || [],
-              deliveredTo: updated.deliveredTo || []
+              readBy: updated.readBy || updated.read_by || [],
+              read_by: updated.read_by || updated.readBy || [],
+              deliveredTo: updated.deliveredTo || updated.delivered_to || [],
+              delivered_to: updated.delivered_to || updated.deliveredTo || []
             });
           }
         },
@@ -257,10 +265,38 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  // Cursor pagination: loading older historical messages
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+
+  const handleLoadOlderMessages = async () => {
+    if (isLoadingOlder || !selectedChat) return;
+    const container = messagesContainerRef.current;
+    const oldScrollHeight = container ? container.scrollHeight : 0;
+    const oldScrollTop = container ? container.scrollTop : 0;
+
+    setIsLoadingOlder(true);
+    const result = await store.loadOlderMessages?.(selectedChat, 30);
+    setIsLoadingOlder(false);
+
+    if (result && result.loaded > 0 && container) {
+      // Maintain scroll offset so viewport does not jump
+      requestAnimationFrame(() => {
+        const newScrollHeight = container.scrollHeight;
+        container.scrollTop = oldScrollTop + (newScrollHeight - oldScrollHeight);
+      });
+    }
+  };
+
   // Scroll checking
   const handleScroll = () => {
     const container = messagesContainerRef.current;
     if (!container) return;
+
+    // Trigger reverse infinite scroll when scrolled near top
+    if (container.scrollTop < 60 && !isLoadingOlder && store.hasMoreHistory?.(selectedChat)) {
+      handleLoadOlderMessages();
+    }
+
     const threshold = 100; // pixels from bottom considered "at bottom"
     const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight <= threshold;
     setIsAtBottom(atBottom);
@@ -311,7 +347,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // Handle message sending
   const handleSendMessage = async (e) => {
     e?.preventDefault();
-    if (!messageInput.trim() || isSending) return;
+    const userText = (messageInput || messageInputRef.current?.value || '').trim();
+    if (!userText || isSending) return;
 
     // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
     if (currentChat?.type === 'group' && currentChat?.governance?.adminOnlyMessaging && !isAdminOrOwner) {
@@ -319,7 +356,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       return;
     }
 
-    const userText = messageInput.trim();
     const activeReplyTo = replyingTo ? {
       id: replyingTo.id,
       sender: replyingTo.sender,
@@ -327,6 +363,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     } : null;
 
     setMessageInput('');
+    if (messageInputRef.current) messageInputRef.current.value = '';
     setReplyingTo(null);
     setIsSending(true);
 
@@ -375,7 +412,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       setIsSending(false);
 
       if (error) {
-        console.error('Failed to send message to Supabase:', error);
+        console.warn('Failed to send message to Supabase, queued for retry:', error);
         syncManager.queueAction('SEND_MESSAGE', messagePayload);
         showToastFeedback('Network interrupted · Message queued to retry');
       }
@@ -410,7 +447,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
 
       case 'pin': {
-        const isPinnedNow = store.togglePinMessage(selectedChat, msg.id);
+        const chatId = selectedChat || currentChat?.id;
+        if (!chatId) break;
+        const isPinnedNow = store.togglePinMessage(chatId, msg.id);
         showToastFeedback(isPinnedNow ? 'Message pinned to chat' : 'Message unpinned');
         break;
       }
@@ -420,7 +459,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
 
       case 'star': {
-        const isStarredNow = store.toggleStarMessage(selectedChat, msg.id);
+        const chatId = selectedChat || currentChat?.id;
+        if (!chatId) break;
+        const isStarredNow = store.toggleStarMessage(chatId, msg.id);
         showToastFeedback(isStarredNow ? 'Message starred' : 'Message unstarred');
         break;
       }
@@ -440,16 +481,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   };
 
   // WhatsApp-style Delete Message Handlers:
-  // 1. Delete for Me: Message disappears ONLY for current user via RPC (no direct table fallback)
+  // 1. Delete for Me: Message disappears ONLY for current user
   const handleDeleteForMe = async (msg, targetChatId = selectedChat) => {
-    const uid = currentUser?.id || currentUser?.dbId;
-    if (!msg || !targetChatId || !uid) return;
+    const chatId = targetChatId || selectedChat || currentChat?.id;
+    const uid = currentUser?.id || currentUser?.dbId || 'user';
+    if (!msg || !chatId || !uid) return;
+    store.deleteMessage(chatId, msg.id);
     const res = await apiService.messages.deleteMessageForUser(msg.id, uid);
     if (res?.error) {
-      showErrorToastWithRetry(res.error || 'Could not delete message for you.', () => handleDeleteForMe(msg, targetChatId));
+      showErrorToastWithRetry(res.error || 'Could not delete message for you.', () => handleDeleteForMe(msg, chatId));
       return;
     }
-    store.deleteMessage(targetChatId, msg.id);
     showToastFeedback('Message deleted for you');
   };
 
@@ -472,17 +514,75 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // 2. Delete for Everyone: Message removed globally from Supabase
   const handleDeleteForEveryone = async (msg, targetChatId = selectedChat) => {
-    if (!msg || !targetChatId) return;
-    const res = await apiService.messages.deleteMessage(msg.id);
+    const chatId = targetChatId || selectedChat || currentChat?.id;
+    const uid = currentUser?.id || currentUser?.dbId || 'user';
+    if (!msg || !chatId) return;
+    store.deleteMessage(chatId, msg.id);
+    const res = await apiService.messages.deleteMessage(msg.id, uid);
     if (res?.error) {
       showErrorToastWithRetry(
         res.error?.message || res.error || 'Could not delete message for everyone.',
-        () => handleDeleteForEveryone(msg, targetChatId)
+        () => handleDeleteForEveryone(msg, chatId)
       );
       return;
     }
-    store.deleteMessage(targetChatId, msg.id);
     showToastFeedback('Message deleted for everyone');
+  };
+
+  // Handle MCP Sensitive Action Approval / Rejection (Human-in-the-loop security)
+  const handleApproveAction = async (msg) => {
+    if (!msg.pendingAction) return;
+    try {
+      showToastFeedback(`Executing ${msg.pendingAction.tool_name}...`);
+      const res = await apiService.integrations.confirmAction({
+        user_id: currentUser?.id || currentUser?.dbId || 'user',
+        log_id: msg.pendingAction.log_id,
+        approved: true,
+        provider: msg.pendingAction.provider,
+        tool_name: msg.pendingAction.tool_name,
+        arguments: msg.pendingAction.arguments,
+        squad_id: selectedChat
+      });
+
+      if (res.data?.status === 'success') {
+        showToastFeedback('Action approved and executed successfully!');
+        const executionOutput = res.data.result?.content?.[0]?.text || 'Action executed successfully.';
+        const updatedMsg = {
+          ...msg,
+          pendingAction: { ...msg.pendingAction, status: 'executed' },
+          text: msg.text + `\n\n✅ **Approved & Executed via ${msg.pendingAction.provider?.toUpperCase()}:**\n${executionOutput}`
+        };
+        store.updateMessage(selectedChat, msg.id, updatedMsg);
+      } else {
+        showToastFeedback(`Action failed: ${res.error || 'Server error'}`);
+      }
+    } catch (err) {
+      showToastFeedback(`Action failed: ${err.message}`);
+    }
+  };
+
+  const handleRejectAction = async (msg) => {
+    if (!msg.pendingAction) return;
+    try {
+      await apiService.integrations.confirmAction({
+        user_id: currentUser?.id || currentUser?.dbId || 'user',
+        log_id: msg.pendingAction.log_id,
+        approved: false,
+        provider: msg.pendingAction.provider,
+        tool_name: msg.pendingAction.tool_name,
+        arguments: msg.pendingAction.arguments,
+        squad_id: selectedChat
+      });
+      showToastFeedback('Action was rejected.');
+      const updatedMsg = {
+        ...msg,
+        pendingAction: { ...msg.pendingAction, status: 'rejected' },
+        text: msg.text + `\n\n❌ **Action Cancelled by User**`
+      };
+      store.updateMessage(selectedChat, msg.id, updatedMsg);
+    } catch (err) {
+      showToastFeedback(`Error: ${err.message}`);
+    }
   };
 
   // Multi-message selection toggle
@@ -992,6 +1092,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             return (
               <div
                 key={chat.id}
+                data-chat-id={chat.id}
                 onClick={() => {
                   setSelectedChat(chat.id);
                   if (chat.isUnread || (chat.unreadCount > 0)) {
@@ -1109,8 +1210,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
       {/* 2. MAIN CONVERSATION / VIDEO STAGE COLUMN */}
       <section className="flex flex-col flex-1 h-full min-w-0 bg-surface relative overflow-hidden">
-        {/* Fixed WhatsApp/Telegram Vector Doodle Background Pattern Layer */}
-        <div className="chat-doodle-bg" aria-hidden="true" />
+        {/* Dynamic Vector/Pattern Wallpaper Background Layer */}
+        <div 
+          className={`chat-doodle-bg chat-wallpaper-${wallpaper}`} 
+          style={{ opacity: doodleOpacity }}
+          aria-hidden="true" 
+        />
         {activeCall && activeCall.type === 'video' && !isCallMinimized ? (
           <GroupVideoCallStage
             chat={currentChat}
@@ -1491,6 +1596,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <div 
           ref={messagesContainerRef}
           onScroll={handleScroll}
+          style={{ fontSize: `${fontScale}px` }}
           className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
         >
           {/* LOADING STATE */}
@@ -1502,6 +1608,30 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <p className="font-body-sm text-body-sm text-on-surface-variant font-medium">
                 Loading messages...
               </p>
+            </div>
+          )}
+
+          {/* LOAD EARLIER MESSAGES (Cursor Pagination) */}
+          {messages.length > 0 && store.hasMoreHistory?.(selectedChat) && (
+            <div className="flex justify-center py-2">
+              <button
+                onClick={handleLoadOlderMessages}
+                disabled={isLoadingOlder}
+                className="px-3.5 py-1.5 rounded-full bg-surface-container-high/60 hover:bg-surface-container-high text-[11px] font-label-sm text-on-surface-variant flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
+                title="Fetch older messages from history"
+              >
+                {isLoadingOlder ? (
+                  <>
+                    <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                    <span>Loading earlier messages...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-[15px]">history</span>
+                    <span>Load earlier messages</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
 
@@ -1909,12 +2039,68 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       {msg.text}
                     </p>
 
+                    {/* SENSITIVE MCP ACTION CONFIRMATION CARD */}
+                    {msg.pendingAction && (
+                      <div className="mt-3 p-3.5 rounded-2xl bg-surface-container border border-amber-500/30 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-amber-500 font-semibold text-xs">
+                            <span className="material-symbols-outlined text-[18px]">gavel</span>
+                            <span>Permission Required · {msg.pendingAction.provider?.toUpperCase()}</span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-code-sm uppercase font-bold bg-amber-500/20 text-amber-500">
+                            {msg.pendingAction.risk_level || 'Medium'} Risk
+                          </span>
+                        </div>
+
+                        <div className="font-body-sm text-xs text-on-surface space-y-1">
+                          <div className="font-semibold text-primary">
+                            Target Tool: <code>{msg.pendingAction.tool_name}</code>
+                          </div>
+                          {msg.pendingAction.arguments && (
+                            <div className="p-2 rounded-xl bg-surface-container-low font-code-sm text-[11px] text-on-surface-variant max-h-24 overflow-y-auto">
+                              {Object.entries(msg.pendingAction.arguments).map(([k, v]) => (
+                                <div key={k}><strong className="text-on-surface">{k}:</strong> {String(v)}</div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {msg.pendingAction.status === 'executed' ? (
+                          <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-semibold pt-1">
+                            <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                            <span>Action Approved & Executed</span>
+                          </div>
+                        ) : msg.pendingAction.status === 'rejected' ? (
+                          <div className="flex items-center gap-1.5 text-xs text-error font-semibold pt-1">
+                            <span className="material-symbols-outlined text-[16px]">cancel</span>
+                            <span>Action Cancelled by User</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-surface-container-high/60">
+                            <button
+                              onClick={() => handleRejectAction(msg)}
+                              className="px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-xs cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                            <button
+                              onClick={() => handleApproveAction(msg)}
+                              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-label-sm text-xs font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                            >
+                              <span className="material-symbols-outlined text-[15px]">check</span>
+                              <span>Approve & Execute</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Subtle tool attribution if used */}
                     {msg.toolUsed && (
                       <div className="pt-2 mt-2 border-t border-surface-container/60 flex items-center justify-between text-body-sm">
                         <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container">
                           <span className="material-symbols-outlined text-[12px] text-primary">extension</span>
-                          <span>Used {msg.toolUsed}</span>
+                          <span>Used MCP Tool: <strong>{msg.toolUsed}</strong></span>
                         </span>
                       </div>
                     )}
@@ -2081,8 +2267,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
                   {msg.isSelf && (() => {
                     const currentUid = currentUser?.id || currentUser?.dbId || 'user';
-                    const otherReaders = Array.isArray(msg.readBy) ? msg.readBy.filter((r) => r.user_id !== currentUid && r.user_id !== msg.senderId) : [];
-                    const otherDelivered = Array.isArray(msg.deliveredTo) ? msg.deliveredTo.filter((d) => d.user_id !== currentUid && d.user_id !== msg.senderId) : [];
+                    const rawReadBy = Array.isArray(msg.readBy) ? msg.readBy : Array.isArray(msg.read_by) ? msg.read_by : [];
+                    const rawDeliveredTo = Array.isArray(msg.deliveredTo) ? msg.deliveredTo : Array.isArray(msg.delivered_to) ? msg.delivered_to : [];
+                    const senderId = msg.senderId || msg.sender_id || currentUid;
+
+                    const otherReaders = rawReadBy.filter((r) => r && (r.user_id !== currentUid && r.userId !== currentUid) && (r.user_id !== senderId && r.userId !== senderId));
+                    const otherDelivered = rawDeliveredTo.filter((d) => d && (d.user_id !== currentUid && d.userId !== currentUid) && (d.user_id !== senderId && d.userId !== senderId));
                     const isRead = otherReaders.length > 0;
                     const isDelivered = otherDelivered.length > 0 || isRead;
 
@@ -2092,7 +2282,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           // Double Blue Tick (Seen / Read by recipient)
                           <span 
                             className="material-symbols-outlined text-[16px] text-primary transition-colors font-medium" 
-                            title={`Read by ${otherReaders.map((r) => r.user_name || 'Recipient').join(', ')}`}
+                            title={`Read by ${otherReaders.map((r) => r.user_name || r.userName || 'Recipient').join(', ')}`}
                           >
                             done_all
                           </span>
@@ -2100,7 +2290,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           // Double Grey Tick (Delivered to recipient device)
                           <span 
                             className="material-symbols-outlined text-[16px] text-outline transition-colors" 
-                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || 'Recipient').join(', ')}`}
+                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || d.userName || 'Recipient').join(', ')}`}
                           >
                             done_all
                           </span>
@@ -2290,13 +2480,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage();
+                    if (e.key === 'Enter') {
+                      if (enterToSend && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      } else if (!enterToSend && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
                     }
                   }}
                   className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-                  placeholder={`Message ${currentChat.title}...`}
+                  placeholder={enterToSend ? `Message ${currentChat.title}...` : `Message ${currentChat.title}... (Ctrl+Enter to send)`}
                   rows={1}
                 />
 
@@ -2320,7 +2515,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       ? 'glass-icon-btn-active cursor-pointer'
                       : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
                   }`}
-                  title="Send message (Enter)"
+                  title={enterToSend ? "Send message (Enter)" : "Send message (Ctrl+Enter)"}
                 >
                   {isSending ? (
                     <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
@@ -2807,7 +3002,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       {/* MODAL: MESSAGE INFO */}
       {messageInfoModal && (
         <MessageInfoModal
-          message={messageInfoModal}
+          message={messages.find((m) => m.id === messageInfoModal.id) || messageInfoModal}
           currentChat={currentChat}
           currentUser={currentUser}
           onClose={() => setMessageInfoModal(null)}

@@ -67,6 +67,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
   return (
     <div
       ref={menuRef}
+      data-testid="message-context-menu"
       style={{ left: `${left}px`, top: `${top}px` }}
       className="fixed z-50 w-52 bg-surface-container-lowest text-on-surface border border-surface-container-high rounded-2xl shadow-2xl p-1.5 select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
       onClick={(e) => e.stopPropagation()}
@@ -74,6 +75,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
       <div className="space-y-0.5">
         {/* 1. Message info */}
         <button
+          data-action="info"
           onClick={() => {
             onAction('info', message);
             onClose();
@@ -88,6 +90,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 2. Reply */}
         <button
+          data-action="reply"
           onClick={() => {
             onAction('reply', message);
             onClose();
@@ -102,6 +105,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 3. Copy */}
         <button
+          data-action="copy"
           onClick={() => {
             onAction('copy', message);
             onClose();
@@ -116,6 +120,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 4. Forward */}
         <button
+          data-action="forward"
           onClick={() => {
             onAction('forward', message);
             onClose();
@@ -130,6 +135,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 5. Pin / Unpin */}
         <button
+          data-action="pin"
           onClick={() => {
             onAction('pin', message);
             onClose();
@@ -144,6 +150,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 6. Ask Synapse AI */}
         <button
+          data-action="ask-ai"
           onClick={() => {
             onAction('ask-ai', message);
             onClose();
@@ -158,6 +165,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 7. Star / Unstar */}
         <button
+          data-action="star"
           onClick={() => {
             onAction('star', message);
             onClose();
@@ -175,6 +183,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 8. Select */}
         <button
+          data-action="select"
           onClick={() => {
             onAction('select', message);
             onClose();
@@ -192,6 +201,7 @@ export default function MessageContextMenu({ message, position, onClose, onActio
 
         {/* 9. Delete */}
         <button
+          data-action="delete"
           onClick={() => {
             onAction('delete', message);
             onClose();

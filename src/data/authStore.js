@@ -6,12 +6,39 @@ import { chatStore } from './chatStore';
 import { apiService } from './apiService';
 import { syncManager } from './syncManager';
 
-let authState = {
-  user: null,
-  isAuthenticated: false,
-  isInitializing: Boolean(isSupabaseConfigured),
-  accessToken: null
-};
+function loadInitialAuth() {
+  if (typeof window === 'undefined') {
+    return {
+      user: null,
+      isAuthenticated: false,
+      isInitializing: Boolean(isSupabaseConfigured),
+      accessToken: null
+    };
+  }
+  try {
+    const raw = localStorage.getItem('synapse_auth_session_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const u = parsed?.user || (parsed?.id ? parsed : null);
+      if (u) {
+        return {
+          user: u,
+          isAuthenticated: Boolean(parsed.isAuthenticated !== false),
+          isInitializing: false,
+          accessToken: parsed.token || 'mock-jwt'
+        };
+      }
+    }
+  } catch (e) {}
+  return {
+    user: null,
+    isAuthenticated: false,
+    isInitializing: Boolean(isSupabaseConfigured),
+    accessToken: null
+  };
+}
+
+let authState = loadInitialAuth();
 const authListeners = new Set();
 
 function emitAuthChange() {
@@ -121,7 +148,16 @@ async function hydrateFromSession(session) {
 
 if (typeof window !== 'undefined' && isSupabaseConfigured && supabase) {
   supabase.auth.getSession()
-    .then(({ data }) => hydrateFromSession(data?.session || null))
+    .then(({ data }) => {
+      if (data?.session) {
+        hydrateFromSession(data.session);
+      } else if (!authState.user) {
+        hydrateFromSession(null);
+      } else {
+        authState = { ...authState, isInitializing: false };
+        emitAuthChange();
+      }
+    })
     .catch((err) => {
       console.warn('Supabase getSession error:', err);
       authState = { ...authState, isInitializing: false };
@@ -299,6 +335,16 @@ export const authStore = {
         preferences: merged
       }
     };
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('synapse_auth_session_v1');
+        const parsed = raw ? JSON.parse(raw) : {};
+        localStorage.setItem('synapse_auth_session_v1', JSON.stringify({
+          ...parsed,
+          user: authState.user
+        }));
+      } catch (e) {}
+    }
     emitAuthChange();
     if (authState.user.id) {
       await apiService.auth.updatePreferences(authState.user.id, merged).catch(console.warn);
@@ -321,7 +367,10 @@ export const authStore = {
           bio: profile.bio || '',
           avatar: profile.avatar_initials || (profile.full_name || 'U').slice(0, 2).toUpperCase(),
           avatarUrl: profile.avatar_url || null,
-          preferences: profile.preferences || authState.user?.preferences || {}
+          preferences: {
+            ...(authState.user?.preferences || {}),
+            ...((profile.preferences && typeof profile.preferences === 'object') ? profile.preferences : {})
+          }
         };
         authState = {
           ...authState,
