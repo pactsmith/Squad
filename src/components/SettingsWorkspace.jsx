@@ -3,6 +3,7 @@ import { useAuthStore, authStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { idbStorage } from '../data/indexedDB';
 import { chatStore } from '../data/chatStore';
+import McpAuthorizeModal from './McpAuthorizeModal';
 
 // Web Audio API Synthesizer for high-fidelity in-app notification chimes
 function playNotificationChime(volume = 0.8) {
@@ -141,6 +142,7 @@ export default function SettingsWorkspace() {
   // MCP Servers State (Persistent across sessions)
   const [mcpServers, setMcpServers] = useState(() => normalizeMcpServers(prefs.mcpServers));
   const [mcpPingStatus, setMcpPingStatus] = useState({});
+  const [authorizingMcpServer, setAuthorizingMcpServer] = useState(null);
 
   // Preferences & Customization State
   const [theme, setTheme] = useState(prefs.theme || 'ivory-slate');
@@ -380,25 +382,75 @@ export default function SettingsWorkspace() {
     authStore.updatePreferences({ soundVolume: newVol });
   };
 
-  // MCP Servers Actions
-  const handleToggleMcpServer = (serverId) => {
+  // MCP Servers Actions & Authorization Handshake
+  const handleConnectServerClick = (server) => {
+    const providerMap = {
+      'github': { id: 'github', provider: 'github', name: 'GitHub Integration', icon: 'code', badge: 'OAuth', category: 'Developer Tools', auth_types: ['oauth', 'token'] },
+      'postgres': { id: 'postgres', provider: 'postgres', name: 'PostgreSQL Telemetry DB', icon: 'database', badge: 'Database', category: 'Database & Storage', auth_types: ['oauth', 'token'] },
+      'files': { id: 'files', provider: 'files', name: 'Local Project Workspace', icon: 'folder', badge: 'Local FS', category: 'Productivity', auth_types: ['oauth', 'token'] },
+      'search': { id: 'search', provider: 'brave_search', name: 'Brave Search MCP', icon: 'travel_explore', badge: 'API Key', category: 'Web Search', auth_types: ['oauth', 'token'] }
+    };
+    const item = providerMap[server.id] || {
+      id: server.id,
+      provider: server.id.replace('mcp-', ''),
+      name: server.name,
+      icon: server.icon || 'hub',
+      badge: server.badge || 'MCP',
+      category: 'Integrations',
+      auth_types: ['oauth', 'token']
+    };
+    setAuthorizingMcpServer(item);
+  };
+
+  const handleDisconnectServerClick = async (server) => {
+    if (!window.confirm(`Disconnect and revoke access for ${server.name}?`)) return;
     setMcpServers(prev => {
-      const updated = prev.map(s => {
-        if (s.id === serverId) {
-          const nextActive = !s.active;
-          return {
-            ...s,
-            active: nextActive,
-            status: nextActive ? 'Connected' : 'Not Connected',
-            latency: nextActive ? (s.latency || '14ms') : null
-          };
-        }
-        return s;
-      });
+      const updated = prev.map(s => s.id === server.id ? {
+        ...s,
+        active: false,
+        status: 'Not Connected',
+        latency: null
+      } : s);
       authStore.updatePreferences({ mcpServers: updated });
       return updated;
     });
-    triggerToast('MCP Server state updated & synchronized.');
+    try {
+      const uId = currentUser?.id || currentUser?.dbId;
+      const res = await apiService.integrations.getConnections(uId);
+      const conn = (res.data?.connections || []).find(c => c.provider === (server.provider || server.id));
+      if (conn) {
+        await apiService.integrations.disconnect(conn.id, uId);
+      }
+    } catch (e) {
+      console.warn('Backend disconnect error:', e);
+    }
+    triggerToast(`Revoked ${server.name} credentials.`);
+  };
+
+  const handleMcpAuthSuccess = (connectionData) => {
+    if (!authorizingMcpServer) return;
+    setMcpServers(prev => {
+      const updated = prev.map(s => s.id === authorizingMcpServer.id ? {
+        ...s,
+        active: true,
+        status: 'Connected',
+        latency: s.latency || '12ms'
+      } : s);
+      authStore.updatePreferences({ mcpServers: updated });
+      return updated;
+    });
+    triggerToast(`🎉 Successfully authorized and connected ${authorizingMcpServer.name}!`);
+    setAuthorizingMcpServer(null);
+  };
+
+  const handleToggleMcpServer = (serverId) => {
+    const s = mcpServers.find(x => x.id === serverId);
+    if (!s) return;
+    if (s.active) {
+      handleDisconnectServerClick(s);
+    } else {
+      handleConnectServerClick(s);
+    }
   };
 
   const handleDeleteMcpServer = (serverId) => {
@@ -1987,6 +2039,14 @@ export default function SettingsWorkspace() {
           </div>
         </div>
       )}
+
+      {/* MODAL 3: MCP AUTHORIZE & PERMISSION CONSENT MODAL */}
+      <McpAuthorizeModal
+        isOpen={!!authorizingMcpServer}
+        item={authorizingMcpServer}
+        onClose={() => setAuthorizingMcpServer(null)}
+        onSuccess={handleMcpAuthSuccess}
+      />
     </div>
   );
 }

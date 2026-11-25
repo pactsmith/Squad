@@ -144,7 +144,7 @@ export const apiService = {
             headers: { 'Content-Type': 'application/json' },
             body,
             keepalive: true
-          }).catch(() => {});
+          }).catch(() => { });
         }
       } catch (e) {
         console.warn('Could not send offline beacon:', e);
@@ -644,7 +644,7 @@ export const apiService = {
       onMemberProfileChange,
       onStatusChange
     }) {
-      if (!userId) return () => {};
+      if (!userId) return () => { };
 
       const channelName = `account-sync-${userId}-${Date.now()}`;
       const channel = supabase
@@ -679,13 +679,13 @@ export const apiService = {
         });
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) {}
+        try { supabase.removeChannel(channel); } catch (e) { }
       };
     },
 
     // Room-scoped squad channel: listens to messages strictly within an active conversation
     subscribeToSquadRoom(squadId, { onInsert, onUpdate, onDelete }) {
-      if (!squadId) return () => {};
+      if (!squadId) return () => { };
 
       const channelName = `squad-room-${squadId}-${Date.now()}`;
       const channel = supabase
@@ -708,12 +708,12 @@ export const apiService = {
         .subscribe();
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) {}
+        try { supabase.removeChannel(channel); } catch (e) { }
       };
     },
 
     subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
-      if (!squadId) return () => {};
+      if (!squadId) return () => { };
 
       const channel = supabase
         .channel(`squad_chat_${squadId}`)
@@ -812,7 +812,7 @@ export const apiService = {
         .subscribe();
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) {}
+        try { supabase.removeChannel(channel); } catch (e) { }
       };
     },
 
@@ -827,12 +827,12 @@ export const apiService = {
         .subscribe();
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) {}
+        try { supabase.removeChannel(channel); } catch (e) { }
       };
     },
 
     subscribeToProfile(userId, onProfileUpdate) {
-      if (!userId) return () => {};
+      if (!userId) return () => { };
       const channel = supabase
         .channel(`profile_sync_${userId}`)
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, (payload) => {
@@ -841,12 +841,12 @@ export const apiService = {
         .subscribe();
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) {}
+        try { supabase.removeChannel(channel); } catch (e) { }
       };
     },
 
     subscribeToPresence(userId, userInfo = {}, { onSync, onJoin, onLeave } = {}) {
-      if (!userId) return { channel: null, unsubscribe: () => {} };
+      if (!userId) return { channel: null, unsubscribe: () => { } };
 
       const presenceChannel = supabase.channel('online-users', {
         config: { presence: { key: userId } }
@@ -870,7 +870,7 @@ export const apiService = {
           try {
             presenceChannel.untrack();
             supabase.removeChannel(presenceChannel);
-          } catch (e) {}
+          } catch (e) { }
         }
       };
     }

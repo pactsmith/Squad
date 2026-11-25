@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiService } from '../data/apiService';
 import { useAuthStore } from '../data/authStore';
+import McpAuthorizeModal from './McpAuthorizeModal';
 
 export default function IntegrationsWorkspace() {
   const auth = useAuthStore();
@@ -658,96 +659,17 @@ export default function IntegrationsWorkspace() {
         </div>
       </div>
 
-      {/* MODAL 1: CONNECT INTEGRATION */}
-      {connectModalItem && (
-        <div data-testid="mcp-connect-modal" className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-3xl max-w-md w-full p-6 shadow-2xl border border-surface-container-high space-y-4">
-            <div className="flex items-center justify-between border-b border-surface-container pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl glass-icon-badge text-primary flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[24px]">{connectModalItem.icon}</span>
-                </div>
-                <div>
-                  <h3 className="font-headline-sm text-body-lg font-semibold text-on-surface">
-                    Connect {connectModalItem.name}
-                  </h3>
-                  <span className="font-code-sm text-[11px] text-on-surface-variant">
-                    {connectModalItem.badge} Authentication
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={() => setConnectModalItem(null)}
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
-              >
-                <span className="material-symbols-outlined text-[19px]">close</span>
-              </button>
-            </div>
-
-            <div className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="font-label-md text-label-sm text-on-surface font-medium">Account Identifier / Email</label>
-                <input
-                  type="text"
-                  value={authAccountName}
-                  onChange={(e) => setAuthAccountName(e.target.value)}
-                  placeholder="e.g., user@company.com"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-surface-container-high text-on-surface text-body-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-label-md text-label-sm text-on-surface font-medium">
-                  {connectModalItem.auth_types?.includes('oauth') ? 'Personal Access Token / OAuth Grant' : 'API Secret Token'}
-                </label>
-                <input
-                  type="password"
-                  value={authCredentialInput}
-                  onChange={(e) => setAuthCredentialInput(e.target.value)}
-                  placeholder="Paste access token or leave blank for OAuth simulation"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-surface-container-high text-on-surface text-body-sm focus:outline-none focus:ring-2 focus:ring-primary/40 font-code-sm"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container text-body-xs text-on-surface-variant space-y-1">
-                <span className="font-semibold text-on-surface flex items-center gap-1">
-                  <span className="material-symbols-outlined text-primary text-[15px]">verified_user</span>
-                  <span>Zero-Exposure Security Guarantee</span>
-                </span>
-                <p>
-                  Tokens are encrypted with AES-GCM at rest and never returned to the frontend. Credentials remain isolated to your user account.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container">
-              <button
-                onClick={() => setConnectModalItem(null)}
-                className="px-4 py-2 rounded-xl bg-surface-container text-on-surface font-label-md text-label-sm cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmConnect}
-                disabled={isConnecting}
-                className="px-5 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer"
-              >
-                {isConnecting ? (
-                  <>
-                    <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
-                    <span>Connecting...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-[16px]">check</span>
-                    <span>Authorize & Connect</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* MODAL 1: CONNECT & AUTHORIZE INTEGRATION */}
+      <McpAuthorizeModal
+        isOpen={!!connectModalItem}
+        item={connectModalItem}
+        onClose={() => setConnectModalItem(null)}
+        onSuccess={async (connData) => {
+          triggerToast(`🎉 Successfully authorized and connected ${connectModalItem.name}!`);
+          setConnectModalItem(null);
+          await loadData();
+        }}
+      />
 
       {/* MODAL 2: ADD CUSTOM MCP SERVER */}
       {showCustomModal && (

@@ -162,7 +162,7 @@ function emitChange() {
     // 2. High-capacity asynchronous IndexedDB persistence (stores all full messages and squads)
     try {
       const allSquads = Object.values(storeChats);
-      idbStorage.putSquads(allSquads).catch(() => {});
+      idbStorage.putSquads(allSquads).catch(() => { });
     } catch (e) {
       console.warn('Could not persist to IndexedDB:', e);
     }
@@ -237,7 +237,7 @@ export const chatStore = {
           // Fetch latest 30 messages for this squad with cursor pagination limit (Phase 3 optimization)
           const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId, { limit: 30 });
           if (Array.isArray(dbMsgs) && dbMsgs.length > 0) {
-            idbStorage.putMessages(dbMsgs).catch(() => {});
+            idbStorage.putMessages(dbMsgs).catch(() => { });
           }
           hasOlderMessagesMap[s.id] = Boolean(dbMsgs && dbMsgs.length >= 30);
 
@@ -279,10 +279,10 @@ export const chatStore = {
                 : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : [])),
             activities: existingSquad.activities || [],
             messages: dbMsgs || [],
-            lastActivity: (dbMsgs && dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) 
-              || s.updated_at 
-              || s.created_at 
-              || existingSquad.lastActivity 
+            lastActivity: (dbMsgs && dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt)
+              || s.updated_at
+              || s.created_at
+              || existingSquad.lastActivity
               || new Date(0).toISOString(),
             unreadCount: (dbMsgs || []).filter((m) => {
               if (!m || m.isSelf || m.senderId === userId) return false;
@@ -339,7 +339,7 @@ export const chatStore = {
         });
         if (Array.isArray(remoteMsgs) && remoteMsgs.length > 0) {
           olderMsgs = remoteMsgs;
-          idbStorage.putMessages(remoteMsgs).catch(() => {});
+          idbStorage.putMessages(remoteMsgs).catch(() => { });
         }
       }
 
@@ -456,7 +456,7 @@ export const chatStore = {
       lastActivity: nowIso,
       messages: [...currentMessages, newMsg]
     };
-    idbStorage.putMessage(newMsg).catch(() => {});
+    idbStorage.putMessage(newMsg).catch(() => { });
     emitChange();
 
     return newMsg;
@@ -477,7 +477,7 @@ export const chatStore = {
       })
     };
     if (targetMsg) {
-      idbStorage.putMessage(targetMsg).catch(() => {});
+      idbStorage.putMessage(targetMsg).catch(() => { });
     }
     emitChange();
   },
@@ -520,7 +520,7 @@ export const chatStore = {
       })
     };
     if (targetMsg) {
-      idbStorage.putMessage(targetMsg).catch(() => {});
+      idbStorage.putMessage(targetMsg).catch(() => { });
     }
     emitChange();
     apiService.messages.togglePinMessage(messageId, nextPinned).catch(console.warn);
@@ -544,7 +544,7 @@ export const chatStore = {
       })
     };
     if (targetMsg) {
-      idbStorage.putMessage(targetMsg).catch(() => {});
+      idbStorage.putMessage(targetMsg).catch(() => { });
     }
     emitChange();
     apiService.messages.toggleStarMessage(messageId, nextStarred).catch(console.warn);
@@ -590,7 +590,7 @@ export const chatStore = {
     };
 
     if (updatedMsgs.length > 0) {
-      idbStorage.putMessages(updatedMsgs).catch(() => {});
+      idbStorage.putMessages(updatedMsgs).catch(() => { });
     }
 
     const currentMsgs = storeChats[chatId].messages || [];
@@ -950,7 +950,7 @@ export const chatStore = {
             }).catch(() => {});
           }
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
   },
 
@@ -979,7 +979,7 @@ export const chatStore = {
           const parsed = JSON.parse(raw);
           if (parsed?.user) return parsed.user;
         }
-      } catch {}
+      } catch { }
     }
     if (activeUserId === 'c2222222-2222-2222-2222-222222222222') {
       return {
