@@ -840,7 +840,7 @@ export const chatStore = {
     emitChange();
   },
 
-  // Record an orchestration activity for the observability drawer (Zero fake chat message fabrication)
+  // Record an orchestration activity for the observability drawer & trigger backend agent runner
   triggerBackgroundOrchestration(chatId, userText) {
     const chat = storeChats[chatId];
     if (!chat || chat.type === 'direct') return;
@@ -853,6 +853,27 @@ export const chatStore = {
       type: 'router_analyze',
       summary: `Analyzed requirement: "${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}"`
     });
+
+    // Asynchronously call backend agent runner (Mock or LangGraph)
+    if (apiService.agents?.deliberate) {
+      apiService.agents.deliberate(chatId, {
+        userId: activeUserId,
+        prompt: userText,
+        agentId: 'workspace-router',
+        context: { squadName: chat.title, tools: chat.connectedTools || [] }
+      }).then((res) => {
+        if (res.data?.reply) {
+          const resTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          this.addActivity(chatId, {
+            time: resTime,
+            agentId: res.data.agent_id || 'workspace-router',
+            agentName: res.data.agent_name || 'Workspace Router',
+            type: 'agent_deliberation',
+            summary: res.data.reply.slice(0, 80) + (res.data.reply.length > 80 ? '...' : '')
+          });
+        }
+      }).catch(() => {});
+    }
   },
 
   setActiveUserId(userId) {

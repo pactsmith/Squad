@@ -1,6 +1,36 @@
 // Centralized API Service Layer for Synapse / Squad
-// Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
+// Integrates frontend state management with Squad-Backend API & Supabase PostgreSQL
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseClient.js';
+
+export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
+
+/**
+ * Standard HTTP helper calling the Squad-Backend REST API (FastAPI)
+ * Automatically falls back to direct Supabase client if the backend is unreachable.
+ */
+async function backendRequest(endpoint, options = {}) {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      signal: controller.signal,
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    clearTimeout(timeout);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      return { data: null, error: err.detail || `HTTP ${res.status}` };
+    }
+    const json = await res.json();
+    return { data: json.data !== undefined ? json.data : json, error: null };
+  } catch (e) {
+    return { data: null, error: e.message, networkError: true };
+  }
+}
 
 export const apiService = {
   // ==========================================
@@ -10,6 +40,14 @@ export const apiService = {
     async getProfileByEmail(email) {
       if (!email) return { data: null, error: 'Email required' };
       const normalized = email.trim().toLowerCase();
+      
+      // Try Squad-Backend REST endpoint first
+      const beRes = await backendRequest(`/auth/profile/${encodeURIComponent(normalized)}`);
+      if (!beRes.networkError) {
+        return beRes;
+      }
+
+      // Resilient fallback to direct Supabase
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -21,6 +59,14 @@ export const apiService = {
     async getProfileByUsernameOrEmail(identifier) {
       if (!identifier) return { data: null, error: 'Identifier required' };
       const clean = identifier.trim().toLowerCase().replace(/^@/, '');
+
+      // Try Squad-Backend REST endpoint first
+      const beRes = await backendRequest(`/auth/profile/${encodeURIComponent(clean)}`);
+      if (!beRes.networkError) {
+        return beRes;
+      }
+
+      // Resilient fallback
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -31,6 +77,15 @@ export const apiService = {
 
     async searchProfiles(query = '', excludeUserId = null) {
       try {
+        const clean = (query || '').trim().toLowerCase().replace(/^@/, '');
+        const qParams = new URLSearchParams({ q: clean, limit: '25' });
+        if (excludeUserId) qParams.append('exclude_user_id', excludeUserId);
+
+        const beRes = await backendRequest(`/auth/profiles/search?${qParams.toString()}`);
+        if (!beRes.networkError && beRes.data) {
+          return { data: beRes.data, error: null };
+        }
+
         let req = supabase
           .from('profiles')
           .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at')
@@ -41,7 +96,6 @@ export const apiService = {
           req = req.neq('id', excludeUserId);
         }
 
-        const clean = (query || '').trim().toLowerCase().replace(/^@/, '');
         if (clean) {
           req = req.or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%,email.ilike.%${clean}%`);
         }
@@ -55,6 +109,12 @@ export const apiService = {
 
     async getProfileById(id) {
       if (!id) return { data: null, error: 'User ID required' };
+      
+      const beRes = await backendRequest(`/auth/profile/${encodeURIComponent(id)}`);
+      if (!beRes.networkError) {
+        return beRes;
+      }
+
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -66,18 +126,31 @@ export const apiService = {
     async upsertProfile(profile) {
       const email = (profile.email || '').trim().toLowerCase();
       const username = (profile.username || email.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '');
+      const payload = {
+        email,
+        username,
+        full_name: profile.full_name || profile.name,
+        role_title: profile.role_title || profile.role || 'Software Engineer',
+        avatar_initials: profile.avatar_initials || profile.avatar || (profile.name || 'US').slice(0, 2).toUpperCase(),
+        is_online: profile.is_online ?? true,
+        preferences: profile.preferences || {},
+        updated_at: new Date().toISOString()
+      };
+      if (profile.id) payload.id = profile.id;
+      if (profile.avatar_url) payload.avatar_url = profile.avatar_url;
+      if (profile.bio) payload.bio = profile.bio;
+
+      const beRes = await backendRequest('/auth/profiles/sync', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      if (!beRes.networkError && beRes.data) {
+        return beRes;
+      }
+
       const { data, error } = await supabase
         .from('profiles')
-        .upsert({
-          email,
-          username,
-          full_name: profile.full_name || profile.name,
-          role_title: profile.role_title || profile.role || 'Software Engineer',
-          avatar_initials: profile.avatar_initials || profile.avatar || (profile.name || 'US').slice(0, 2).toUpperCase(),
-          is_online: profile.is_online ?? true,
-          preferences: profile.preferences || {},
-          updated_at: new Date().toISOString()
-        })
+        .upsert(payload)
         .select()
         .single();
       return { data, error };
@@ -85,6 +158,15 @@ export const apiService = {
 
     async updatePreferences(userId, preferences) {
       if (!userId) return { data: null, error: 'User ID required' };
+      
+      const beRes = await backendRequest(`/auth/preferences?user_id=${encodeURIComponent(userId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ preferences: preferences || {} })
+      });
+      if (!beRes.networkError && beRes.data) {
+        return beRes;
+      }
+
       const { data, error } = await supabase
         .from('profiles')
         .update({
@@ -169,12 +251,22 @@ export const apiService = {
       if (!userId) return { data: null, error: 'User ID required' };
       try {
         const payload = {
+          user_id: userId,
           is_online: Boolean(isOnline),
           last_seen_at: new Date().toISOString()
         };
+
+        const beRes = await backendRequest('/auth/presence', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        if (!beRes.networkError) {
+          return { data: { id: userId, is_online: Boolean(isOnline), last_seen_at: payload.last_seen_at }, error: null };
+        }
+
         const { data, error } = await supabase
           .from('profiles')
-          .update(payload)
+          .update({ is_online: Boolean(isOnline), last_seen_at: payload.last_seen_at })
           .eq('id', userId)
           .select('id, is_online, last_seen_at')
           .maybeSingle();
@@ -1332,6 +1424,66 @@ export const apiService = {
         return { data: { publicUrl: urlData.publicUrl, filePath }, error: null };
       } catch (err) {
         return { data: null, error: err.message };
+      }
+    }
+  },
+
+  // ==========================================
+  // 4. AI AGENTS & LANGGRAPH ORCHESTRATION
+  // ==========================================
+  agents: {
+    /**
+     * Executes one-shot deliberation or action via Squad-Backend API.
+     * Powered by MockRunner or LangGraph based on AGENT_ENGINE.
+     */
+    async deliberate(squadId, { userId, prompt, agentId = null, context = {} }) {
+      if (!squadId || !prompt) return { data: null, error: 'Squad ID and prompt required' };
+      return backendRequest(`/squads/${encodeURIComponent(squadId)}/agents/deliberate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          squad_id: squadId,
+          user_id: userId || 'user',
+          prompt,
+          agent_id: agentId,
+          context
+        })
+      });
+    },
+
+    /**
+     * Real-time Server-Sent Events (SSE) stream for agent thoughts, tool calls, and LLM tokens.
+     */
+    streamEvents(squadId, { prompt, userId, agentId = null, onEvent, onError, onComplete }) {
+      if (!squadId || !prompt) return null;
+      const params = new URLSearchParams({
+        prompt,
+        user_id: userId || 'user'
+      });
+      if (agentId) params.append('agent_id', agentId);
+      const url = `${API_BASE_URL}/squads/${encodeURIComponent(squadId)}/agents/stream?${params.toString()}`;
+
+      try {
+        const evtSource = new EventSource(url);
+        evtSource.onmessage = (e) => {
+          try {
+            const parsed = JSON.parse(e.data);
+            if (onEvent) onEvent(parsed);
+            if (parsed.type === 'done' || parsed.status === 'completed') {
+              evtSource.close();
+              if (onComplete) onComplete(parsed);
+            }
+          } catch (err) {
+            if (onEvent) onEvent({ type: 'token', content: e.data });
+          }
+        };
+        evtSource.onerror = (err) => {
+          evtSource.close();
+          if (onError) onError(err);
+        };
+        return evtSource;
+      } catch (err) {
+        if (onError) onError(err);
+        return null;
       }
     }
   }
