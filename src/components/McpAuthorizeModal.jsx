@@ -54,6 +54,20 @@ const PROVIDER_TOKEN_HELP = {
     helpText: 'Get Bot Token at api.slack.com/apps ↗',
     hint: 'Requires channels:read, chat:write, and channels:history bot scopes.'
   },
+  gmail: {
+    label: 'Google Workspace App Password / API Key',
+    placeholder: 'Paste Google App Password or Service Account Key',
+    helpUrl: 'https://myaccount.google.com/apppasswords',
+    helpText: 'Generate Google App Password ↗',
+    hint: 'Enables AI to search threads, inspect message bodies, and draft emails.'
+  },
+  gdrive: {
+    label: 'Google Drive API Key / Service Token',
+    placeholder: 'AIzaSyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    helpUrl: 'https://console.cloud.google.com/apis/credentials',
+    helpText: 'Google Cloud Credentials Console ↗',
+    hint: 'Enables AI to discover files, read spreadsheets, and analyze docs.'
+  },
   notion: {
     label: 'Notion Internal Integration Secret',
     placeholder: 'secret_xxxxxxxxxxxxxxxxxxxxxxxx',
