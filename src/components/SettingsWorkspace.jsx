@@ -44,11 +44,30 @@ function playNotificationChime(volume = 0.8) {
 }
 
 const DEFAULT_MCP_SERVERS = [
-  { id: 'github', name: 'GitHub Integration', status: 'Connected', badge: 'Write', desc: 'Pull requests, issue tracking & code search', icon: 'code', active: true, latency: '12ms' },
-  { id: 'postgres', name: 'PostgreSQL Telemetry DB', status: 'Connected', badge: 'Read', desc: 'Read-only analytics query engine', icon: 'database', active: true, latency: '18ms' },
-  { id: 'files', name: 'Local Project Workspace', status: 'Connected', badge: 'Full Access', desc: 'File tree inspection & diff generation', icon: 'folder', active: true, latency: '4ms' },
-  { id: 'search', name: 'Brave Search MCP', status: 'Connected', badge: 'Read', desc: 'Live web intelligence for technical documentation', icon: 'travel_explore', active: true, latency: '24ms' }
+  { id: 'github', name: 'GitHub Integration', status: 'Not Connected', badge: 'Write', desc: 'Pull requests, issue tracking & code search', icon: 'code', active: false, latency: null },
+  { id: 'postgres', name: 'PostgreSQL Telemetry DB', status: 'Not Connected', badge: 'Read', desc: 'Read-only analytics query engine', icon: 'database', active: false, latency: null },
+  { id: 'files', name: 'Local Project Workspace', status: 'Not Connected', badge: 'Full Access', desc: 'File tree inspection & diff generation', icon: 'folder', active: false, latency: null },
+  { id: 'search', name: 'Brave Search MCP', status: 'Not Connected', badge: 'Read', desc: 'Live web intelligence for technical documentation', icon: 'travel_explore', active: false, latency: null }
 ];
+
+const normalizeMcpServers = (servers) => {
+  if (!Array.isArray(servers) || servers.length === 0) {
+    return DEFAULT_MCP_SERVERS;
+  }
+  // Sanitize legacy hardcoded default where all 4 were automatically set to active: true with legacy latencies
+  const isLegacyPreset = servers.length === 4 && servers.every(s => 
+    s.active === true && ['12ms', '18ms', '4ms', '24ms'].includes(s.latency)
+  );
+  if (isLegacyPreset) {
+    return DEFAULT_MCP_SERVERS;
+  }
+  return servers.map(server => ({
+    ...server,
+    active: Boolean(server.active),
+    status: server.active ? (server.status === 'Not Connected' ? 'Connected' : (server.status || 'Connected')) : 'Not Connected',
+    latency: server.active ? (server.latency || '14ms') : null
+  }));
+};
 
 const WALLPAPER_PRESETS = [
   { id: 'doodle', name: 'Vector Doodle', desc: 'Engineering & team collaboration doodles', previewClass: 'chat-wallpaper-doodle' },
@@ -120,11 +139,7 @@ export default function SettingsWorkspace() {
   );
 
   // MCP Servers State (Persistent across sessions)
-  const [mcpServers, setMcpServers] = useState(
-    Array.isArray(prefs.mcpServers) && prefs.mcpServers.length > 0
-      ? prefs.mcpServers
-      : DEFAULT_MCP_SERVERS
-  );
+  const [mcpServers, setMcpServers] = useState(() => normalizeMcpServers(prefs.mcpServers));
   const [mcpPingStatus, setMcpPingStatus] = useState({});
 
   // Preferences & Customization State
@@ -263,10 +278,16 @@ export default function SettingsWorkspace() {
         if (p.activeMode !== undefined) setActiveMode(p.activeMode);
         if (p.specialistExpiresIn !== undefined) setSpecialistExpiresIn(p.specialistExpiresIn);
         if (p.disappearingTimer !== undefined) setDisappearingTimer(p.disappearingTimer);
-        if (p.mcpServers) setMcpServers(p.mcpServers);
+        if (p.mcpServers) setMcpServers(normalizeMcpServers(p.mcpServers));
         if (p.toggles) setToggles((prev) => ({ ...prev, ...p.toggles }));
       }
     });
+
+    // One-time sanitization: if account previously saved the legacy hardcoded preset where all 4 are active, reset to unconfigured
+    if (Array.isArray(prefs.mcpServers) && prefs.mcpServers.length === 4 && prefs.mcpServers.every(s => s.active === true && ['12ms', '18ms', '4ms', '24ms'].includes(s.latency))) {
+      authStore.updatePreferences({ mcpServers: DEFAULT_MCP_SERVERS });
+    }
+
     return unsub;
   }, []);
 
@@ -362,7 +383,18 @@ export default function SettingsWorkspace() {
   // MCP Servers Actions
   const handleToggleMcpServer = (serverId) => {
     setMcpServers(prev => {
-      const updated = prev.map(s => s.id === serverId ? { ...s, active: !s.active } : s);
+      const updated = prev.map(s => {
+        if (s.id === serverId) {
+          const nextActive = !s.active;
+          return {
+            ...s,
+            active: nextActive,
+            status: nextActive ? 'Connected' : 'Not Connected',
+            latency: nextActive ? (s.latency || '14ms') : null
+          };
+        }
+        return s;
+      });
       authStore.updatePreferences({ mcpServers: updated });
       return updated;
     });
@@ -383,6 +415,11 @@ export default function SettingsWorkspace() {
     setTimeout(() => {
       const lat = Math.floor(Math.random() * 14) + 8;
       setMcpPingStatus(prev => ({ ...prev, [serverId]: `${lat}ms · Healthy` }));
+      setMcpServers(prev => {
+        const updated = prev.map(s => s.id === serverId ? { ...s, active: true, status: 'Connected', latency: `${lat}ms` } : s);
+        authStore.updatePreferences({ mcpServers: updated });
+        return updated;
+      });
       triggerToast(`Gateway responded in ${lat}ms (Operational)`);
     }, 400);
   };
@@ -652,7 +689,7 @@ export default function SettingsWorkspace() {
     { id: 'chats-settings', group: 'Account & Communication', icon: 'chat', label: 'Chats & Wallpapers', subtext: 'Presets, doodle opacity, text scale, enter key', badge: 'Active' },
     { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Usage stats, cache purge & export backup', badge: 'Live' },
     { id: 'notifications', group: 'Account & Communication', icon: 'notifications', label: 'Notifications & Audio', subtext: 'Synthesizer chime, volume, desktop push', badge: notifPermission === 'granted' ? 'Allowed' : 'Ready' },
-    { id: 'mcp-tools', group: 'AI & Collaboration', icon: 'extension', label: 'MCP & Tools Gateways', subtext: `${mcpServers.filter(s=>s.active).length} connected gateways`, badge: `${mcpServers.filter(s=>s.active).length} active` },
+    { id: 'mcp-tools', group: 'AI & Collaboration', icon: 'extension', label: 'MCP & Tools Gateways', subtext: `${mcpServers.filter(s=>s.active).length} connected gateways`, badge: `${mcpServers.filter(s=>s.active).length} connected` },
 
     { id: 'ai-agents', group: 'AI & Collaboration', icon: 'smart_toy', label: 'AI & Agents', subtext: 'Participation modes & permissions', badge: 'Core' },
     { id: 'ai-privacy', group: 'AI & Collaboration', icon: 'security', label: 'AI Privacy & Consent', subtext: 'Zero-retention & prompt guardrails' },
@@ -1190,17 +1227,18 @@ export default function SettingsWorkspace() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
                 {mcpServers.filter(Boolean).map((server) => {
                   const pingInfo = mcpPingStatus[server.id];
+                  const isConnected = Boolean(server.active);
                   return (
                     <div key={server.id} className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-xs shadow-xs transition-all">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl glass-icon-badge text-primary flex items-center justify-center">
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${isConnected ? 'glass-icon-badge text-primary' : 'bg-surface-container text-on-surface-variant'}`}>
                             <span className="material-symbols-outlined text-[20px]">{server.icon || 'extension'}</span>
                           </div>
                           <div>
                             <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">{server.name}</h3>
-                            <span className={`font-code-sm text-[11px] font-medium flex items-center gap-1 ${server.active ? 'text-emerald-600' : 'text-on-surface-variant'}`}>
-                              <span>●</span> {server.active ? (pingInfo || server.latency || 'Connected') : 'Disabled'}
+                            <span className={`font-code-sm text-[11px] font-medium flex items-center gap-1 ${isConnected ? 'text-emerald-600' : 'text-on-surface-variant'}`}>
+                              <span className={isConnected ? 'text-emerald-500' : 'text-stone-400'}>●</span> {isConnected ? (pingInfo || server.latency || 'Connected') : 'Not Connected'}
                             </span>
                           </div>
                         </div>
@@ -1214,7 +1252,7 @@ export default function SettingsWorkspace() {
                       <div className="flex items-center justify-between pt-2 border-t border-surface-container-low">
                         <button
                           onClick={() => handlePingMcpServer(server.id)}
-                          disabled={!server.active || pingInfo === 'pinging'}
+                          disabled={!isConnected || pingInfo === 'pinging'}
                           className="font-code-sm text-[11px] text-primary hover:underline flex items-center gap-1 disabled:opacity-40"
                           title="Ping server endpoint for latency check"
                         >
@@ -1228,10 +1266,10 @@ export default function SettingsWorkspace() {
                           <button 
                             onClick={() => handleToggleMcpServer(server.id)}
                             className={`px-2.5 py-1 rounded-lg text-label-sm font-label-sm transition-colors ${
-                              server.active ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20' : 'bg-surface-container text-on-surface-variant'
+                              isConnected ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20' : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
                             }`}
                           >
-                            {server.active ? 'Active' : 'Disabled'}
+                            {isConnected ? 'Connected' : 'Connect'}
                           </button>
                           <button
                             onClick={() => handleDeleteMcpServer(server.id)}
