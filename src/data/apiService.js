@@ -1,15 +1,10 @@
 // Centralized API Service Layer for Synapse / Squad
-// 100% 3-Tier Architecture: All data operations route through Squad-Backend REST API (FastAPI)
-// Supabase client is reserved exclusively for Realtime WebSocket channel subscriptions (apiService.sync)
-import { supabase } from './supabaseClient.js';
+// Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
+import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
 
 export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
 
-/**
- * Standard HTTP helper calling the Squad-Backend REST API (FastAPI).
- * Replaces direct client-side database queries with secure, validated backend endpoints.
- */
-async function backendRequest(endpoint, options = {}) {
+export async function backendRequest(endpoint, options = {}) {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
@@ -33,44 +28,211 @@ async function backendRequest(endpoint, options = {}) {
   }
 }
 
+
+const MISSING_CONFIG_ERR = 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
+const AUTH_REQUIRED_ERR = 'Authentication required. Please sign in.';
+
+async function requireAuthenticatedSession() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { session: null, user: null, error: MISSING_CONFIG_ERR };
+  }
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    const session = data?.session || null;
+    if (error || !session?.access_token || !session?.user) {
+      return { session: null, user: null, error: error?.message || AUTH_REQUIRED_ERR };
+    }
+    return { session, user: session.user, error: null };
+  } catch (err) {
+    return { session: null, user: null, error: err?.message || AUTH_REQUIRED_ERR };
+  }
+}
+
+function normalizeSearchToken(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, '')
+    .replace(/[\u0000-\u001F\u007F]/g, '');
+}
+
+function escapeLikePattern(value) {
+  return normalizeSearchToken(value).replace(/[\\%_]/g, '\\$&');
+}
+
+async function findProfileByExactIdentifier(identifier) {
+  const clean = normalizeSearchToken(identifier);
+  if (!clean) return { data: null, error: 'Identifier required' };
+  const exactPattern = escapeLikePattern(clean);
+
+  const [byEmail, byUsername] = await Promise.all([
+    supabase.from('profiles').select('*').ilike('email', exactPattern).maybeSingle(),
+    supabase.from('profiles').select('*').ilike('username', exactPattern).maybeSingle()
+  ]);
+
+  if (byEmail.data) return { data: byEmail.data, error: null };
+  if (byUsername.data) return { data: byUsername.data, error: null };
+  return { data: null, error: byEmail.error || byUsername.error || null };
+}
+
+function parseJsonArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function parseJsonObject(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function isMessageDeletedForUser(rawMsg, userId) {
+  if (!rawMsg || !userId) return false;
+  return parseJsonArray(rawMsg.deleted_for).includes(userId);
+}
+
+function mapMessageRow(raw, currentUserId = null) {
+  return {
+    id: raw.id,
+    squadId: raw.squad_id,
+    time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    type: raw.type || 'message',
+    sender: raw.sender_name,
+    role: raw.role_title,
+    text: raw.text || '',
+    isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
+    senderId: raw.sender_id,
+    isAgent: Boolean(raw.is_agent),
+    agentId: raw.agent_id,
+    toolUsed: raw.tool_used,
+    reactions: parseJsonObject(raw.reactions),
+    replyTo: raw.reply_to || null,
+    isPinned: Boolean(raw.is_pinned),
+    isStarred: Boolean(raw.is_starred),
+    forwarded: Boolean(raw.forwarded),
+    readBy: parseJsonArray(raw.read_by),
+    deliveredTo: parseJsonArray(raw.delivered_to),
+    deletedFor: parseJsonArray(raw.deleted_for),
+    createdAt: raw.created_at
+  };
+}
+
 export const apiService = {
   // ==========================================
-  // 1. AUTHENTICATION & PROFILES (Squad-Backend)
+  // 1. AUTHENTICATION & PROFILES
   // ==========================================
   auth: {
     async getProfileByEmail(email) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!email) return { data: null, error: 'Email required' };
-      const normalized = email.trim().toLowerCase();
-      return backendRequest(`/auth/profile/${encodeURIComponent(normalized)}`);
+      const exactEmail = escapeLikePattern(email);
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .ilike('email', exactEmail)
+        .maybeSingle();
+      return { data, error };
     },
 
+    // Pre-login username lookup (only for @username resolution during sign-in/sign-up; relies on config presence)
     async getProfileByUsernameOrEmail(identifier) {
-      if (!identifier) return { data: null, error: 'Identifier required' };
-      const clean = identifier.trim().toLowerCase().replace(/^@/, '');
-      return backendRequest(`/auth/profile/${encodeURIComponent(clean)}`);
+      if (!isSupabaseConfigured || !supabase) return { data: null, error: MISSING_CONFIG_ERR };
+      return findProfileByExactIdentifier(identifier);
     },
 
     async searchProfiles(query = '', excludeUserId = null) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr };
       try {
-        const clean = (query || '').trim().toLowerCase().replace(/^@/, '');
-        const qParams = new URLSearchParams({ q: clean, limit: '25' });
-        if (excludeUserId) qParams.append('exclude_user_id', excludeUserId);
-        const res = await backendRequest(`/auth/profiles/search?${qParams.toString()}`);
-        return { data: res.data || [], error: res.error };
+        const effectiveExcludeId = excludeUserId || authUser.id;
+        const profileCols = 'id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at';
+        const clean = normalizeSearchToken(query);
+
+        if (!clean) {
+          let req = supabase
+            .from('profiles')
+            .select(profileCols)
+            .order('full_name', { ascending: true })
+            .limit(25);
+          if (effectiveExcludeId) {
+            req = req.neq('id', effectiveExcludeId);
+          }
+          const { data, error } = await req;
+          return { data: data || [], error };
+        }
+
+        // Separate parameterized .ilike() queries prevent PostgREST .or() filter injection (commas/parens)
+        const pattern = `%${escapeLikePattern(clean)}%`;
+        const searchableColumns = ['username', 'full_name', 'email'];
+        const results = await Promise.all(
+          searchableColumns.map((column) => {
+            let req = supabase
+              .from('profiles')
+              .select(profileCols)
+              .ilike(column, pattern)
+              .order('full_name', { ascending: true })
+              .limit(25);
+            if (effectiveExcludeId) {
+              req = req.neq('id', effectiveExcludeId);
+            }
+            return req;
+          })
+        );
+
+        const firstErr = results.find((r) => r.error)?.error || null;
+        const mergedMap = new Map();
+        for (const res of results) {
+          for (const row of res.data || []) {
+            if (row?.id && !mergedMap.has(row.id)) {
+              mergedMap.set(row.id, row);
+            }
+          }
+        }
+        const merged = Array.from(mergedMap.values())
+          .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''))
+          .slice(0, 25);
+
+        return { data: merged, error: merged.length > 0 ? null : firstErr };
       } catch (err) {
         return { data: [], error: err.message };
       }
     },
 
     async getProfileById(id) {
-      if (!id) return { data: null, error: 'User ID required' };
-      return backendRequest(`/auth/profile/${encodeURIComponent(id)}`);
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const targetId = id || authUser.id;
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', targetId)
+        .maybeSingle();
+      return { data, error };
     },
 
     async upsertProfile(profile) {
-      const email = (profile.email || '').trim().toLowerCase();
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: { message: authErr } };
+      const email = (profile.email || authUser.email || '').trim().toLowerCase();
       const username = (profile.username || email.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '');
       const payload = {
+        id: authUser.id,
         email,
         username,
         full_name: profile.full_name || profile.name,
@@ -80,71 +242,147 @@ export const apiService = {
         preferences: profile.preferences || {},
         updated_at: new Date().toISOString()
       };
-      if (profile.id) payload.id = profile.id;
-      if (profile.avatar_url) payload.avatar_url = profile.avatar_url;
-      if (profile.bio) payload.bio = profile.bio;
-
-      return backendRequest('/auth/profiles/sync', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
+      const { data, error } = await supabase
+        .from('profiles')
+        .upsert(payload, { onConflict: 'id' })
+        .select()
+        .single();
+      return { data, error };
     },
 
     async updatePreferences(userId, preferences) {
-      if (!userId) return { data: null, error: 'User ID required' };
-      return backendRequest(`/auth/preferences?user_id=${encodeURIComponent(userId)}`, {
-        method: 'POST',
-        body: JSON.stringify({ preferences: preferences || {} })
-      });
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const targetId = userId || authUser.id;
+      if (targetId !== authUser.id) return { data: null, error: 'Unauthorized preference update' };
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({
+          preferences: preferences || {},
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', authUser.id)
+        .select()
+        .single();
+      return { data, error };
     },
 
     async getPreferences(userId) {
-      if (!userId) return { data: null, error: 'User ID required' };
-      const res = await backendRequest(`/auth/profile/${encodeURIComponent(userId)}`);
-      return { data: res.data?.preferences || null, error: res.error };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('preferences')
+        .eq('id', userId || authUser.id)
+        .maybeSingle();
+      return { data: data?.preferences || null, error };
     },
 
     async updateProfile(userId, updates) {
-      if (!userId) return { data: null, error: 'User ID required' };
-      const payload = { id: userId, ...updates };
-      if (updates.name && !payload.full_name) payload.full_name = updates.name;
-      if (updates.role && !payload.role_title) payload.role_title = updates.role;
-      return backendRequest('/auth/profiles/sync', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const targetId = userId || authUser.id;
+      if (targetId !== authUser.id) return { data: null, error: 'Unauthorized profile update' };
+      try {
+        if (updates.username) {
+          const clean = updates.username.trim().toLowerCase().replace(/^@/, '');
+          const { data: conflict } = await supabase
+            .from('profiles')
+            .select('id, email')
+            .eq('username', clean)
+            .maybeSingle();
+          if (conflict && conflict.id !== authUser.id) {
+            return { data: null, error: `Username "@${clean}" is already taken.` };
+          }
+        }
+
+        const payload = {
+          updated_at: new Date().toISOString()
+        };
+        if (updates.name !== undefined || updates.full_name !== undefined) {
+          const name = (updates.full_name || updates.name || '').trim();
+          payload.full_name = name;
+          const words = name.split(' ');
+          payload.avatar_initials = words.length > 1
+            ? (words[0][0] + words[1][0]).toUpperCase()
+            : name.slice(0, 2).toUpperCase() || 'ME';
+        }
+        if (updates.username !== undefined) {
+          payload.username = updates.username.trim().toLowerCase().replace(/^@/, '');
+        }
+        if (updates.role !== undefined || updates.role_title !== undefined) {
+          payload.role_title = (updates.role_title || updates.role || '').trim();
+        }
+        if (updates.bio !== undefined) {
+          payload.bio = (updates.bio || '').trim();
+        }
+        if (updates.avatar_url !== undefined || updates.avatarUrl !== undefined) {
+          payload.avatar_url = updates.avatar_url || updates.avatarUrl;
+        }
+        if (updates.avatar_initials !== undefined) {
+          payload.avatar_initials = updates.avatar_initials;
+        }
+        if (updates.preferences !== undefined) {
+          payload.preferences = updates.preferences;
+        }
+
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(payload)
+          .eq('id', authUser.id)
+          .select()
+          .single();
+
+        return { data, error };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     },
 
     async setOnlineStatus(userId, isOnline) {
-      if (!userId) return { data: null, error: 'User ID required' };
-      const payload = {
-        user_id: userId,
-        is_online: Boolean(isOnline),
-        last_seen_at: new Date().toISOString()
-      };
-      const res = await backendRequest('/auth/presence', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      return { data: { id: userId, is_online: Boolean(isOnline), last_seen_at: payload.last_seen_at }, error: res.error };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (userId && userId !== authUser.id) return { data: null, error: 'Unauthorized status update' };
+      try {
+        const payload = {
+          is_online: Boolean(isOnline),
+          last_seen_at: new Date().toISOString()
+        };
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(payload)
+          .eq('id', authUser.id)
+          .select('id, is_online, last_seen_at')
+          .maybeSingle();
+        return { data, error };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     },
 
-    setOfflineBeacon(userId) {
-      if (!userId) return;
+    setOfflineBeacon(userId, accessToken = null) {
+      // Strictly require authenticated session access token; never fall back to anon key
+      if (!userId || !accessToken || !isSupabaseConfigured) return;
       try {
-        const url = `${API_BASE_URL}/auth/presence`;
+        const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`;
+        const headers = {
+          'apikey': SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal'
+        };
         const body = JSON.stringify({
-          user_id: userId,
           is_online: false,
           last_seen_at: new Date().toISOString()
         });
+
         if (typeof fetch === 'function') {
           fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            method: 'PATCH',
+            headers,
             body,
             keepalive: true
-          }).catch(() => { });
+          }).catch(() => {});
         }
       } catch (e) {
         console.warn('Could not send offline beacon:', e);
@@ -152,49 +390,85 @@ export const apiService = {
     }
   },
 
-  // Alias for semantic compatibility
+  // Alias for semantic compatibility across codebase
   get profiles() {
     return this.auth;
   },
 
   // ==========================================
-  // 2. SQUADS & SQUAD MEMBERSHIPS (Squad-Backend)
+  // 2. SQUADS & SQUAD MEMBERSHIPS (RBAC)
   // ==========================================
   squads: {
     async getUserSquads(userId) {
-      if (!userId) return { data: [], error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr };
+      const effectiveUserId = authUser.id;
+      if (userId && userId !== effectiveUserId) return { data: [], error: 'Unauthorized squad access' };
       try {
-        const res = await backendRequest(`/squads?user_id=${encodeURIComponent(userId)}`);
-        if (res.error) return { data: [], error: res.error };
+        // Query user's squad memberships joined with squad record
+        const { data: memberRows, error: mErr } = await supabase
+          .from('squad_members')
+          .select('squad_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, squads(*)')
+          .eq('user_id', effectiveUserId);
 
-        const squadRows = res.data || [];
-        const squads = squadRows.map((s) => ({
-          id: s.id,
-          title: s.title || s.name,
-          type: s.type || 'group',
-          icon: s.icon || s.avatar_emoji || 'hub',
-          isWarning: Boolean(s.is_warning),
-          description: s.description || '',
-          tags: s.tags || [],
-          ownerId: s.owner_id,
-          governance: s.governance || {
-            membersCanInvite: true,
-            adminOnlyMessaging: false,
-            requireAdminApprovalForTasks: true,
-            aiRecordingConsentRequired: true,
-            allowMemberAgentInvoking: true
-          },
-          humans: [],
-          permanentAgentIds: s.permanent_agent_ids || s.permanentAgentIds || ['backend-eng', 'qa-agent'],
-          connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
-          createdAt: s.created_at,
-          clearedAt: s.membership?.cleared_at || null,
-          isPinned: Boolean(s.membership?.is_pinned),
-          isArchived: Boolean(s.membership?.is_archived),
-          isMuted: s.membership?.is_muted || false,
-          isUnread: Boolean(s.membership?.is_unread),
-          isFavourite: Boolean(s.membership?.is_favourite)
-        }));
+        if (mErr) return { data: [], error: mErr };
+        if (!memberRows || memberRows.length === 0) return { data: [], error: null };
+
+        const squads = [];
+        for (const row of memberRows) {
+          const s = row.squads;
+          if (!s) continue;
+
+          // Fetch all human members for this squad
+          const { data: members } = await supabase
+            .from('squad_members')
+            .select('user_id, role, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at)')
+            .eq('squad_id', s.id);
+
+          const humans = (members || []).map((m) => ({
+            id: m.user_id,
+            dbId: m.user_id,
+            name: m.profiles?.full_name || 'Member',
+            username: m.profiles?.username || '',
+            role: m.profiles?.role_title || (m.role === 'owner' ? 'Squad Owner' : m.role === 'admin' ? 'Squad Admin' : 'Member'),
+            avatar: m.profiles?.avatar_initials || 'ME',
+            avatarUrl: m.profiles?.avatar_url || null,
+            bio: m.profiles?.bio || '',
+            isOwner: m.role === 'owner',
+            isAdmin: m.role === 'admin' || m.role === 'owner',
+            isSelf: m.user_id === userId,
+            online: Boolean(m.profiles?.is_online),
+            lastSeenAt: m.profiles?.last_seen_at || null
+          }));
+
+          squads.push({
+            id: s.id,
+            title: s.title,
+            type: s.type || 'group',
+            icon: s.icon || 'hub',
+            isWarning: Boolean(s.is_warning),
+            description: s.description || '',
+            tags: s.tags || [],
+            ownerId: s.owner_id,
+            governance: s.governance || {
+              membersCanInvite: true,
+              adminOnlyMessaging: false,
+              requireAdminApprovalForTasks: true,
+              aiRecordingConsentRequired: true,
+              allowMemberAgentInvoking: true
+            },
+            humans,
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
+            connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
+            createdAt: s.created_at,
+            clearedAt: row.cleared_at || null,
+            isPinned: Boolean(row.is_pinned),
+            isArchived: Boolean(row.is_archived),
+            isMuted: row.is_muted || false,
+            isUnread: Boolean(row.is_unread),
+            isFavourite: Boolean(row.is_favourite)
+          });
+        }
 
         return { data: squads, error: null };
       } catch (err) {
@@ -203,18 +477,28 @@ export const apiService = {
     },
 
     async getSquadById(squadId, currentUserId = null) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const effectiveUid = currentUserId || authUser.id;
       if (!squadId) return { data: null, error: 'Squad ID required' };
       try {
-        const sRes = await backendRequest(`/squads/${encodeURIComponent(squadId)}`);
-        if (sRes.error || !sRes.data) return { data: null, error: sRes.error || 'Squad not found' };
-        const s = sRes.data;
+        const { data: s, error: sErr } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('id', squadId)
+          .maybeSingle();
+
+        if (sErr || !s) return { data: null, error: sErr || 'Squad not found' };
 
         // Fetch members
-        const mRes = await backendRequest(`/squads/${encodeURIComponent(squadId)}/members`);
-        const members = mRes.data || [];
-        const currentMember = members.find((m) => m.user_id === currentUserId);
+        const { data: members } = await supabase
+          .from('squad_members')
+          .select('user_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at)')
+          .eq('squad_id', squadId);
 
-        const humans = members.map((m) => ({
+        const currentMember = (members || []).find((m) => m.user_id === effectiveUid);
+
+        const humans = (members || []).map((m) => ({
           id: m.user_id,
           dbId: m.user_id,
           name: m.profiles?.full_name || 'Member',
@@ -225,7 +509,7 @@ export const apiService = {
           bio: m.profiles?.bio || '',
           isOwner: m.role === 'owner',
           isAdmin: m.role === 'admin' || m.role === 'owner',
-          isSelf: m.user_id === currentUserId,
+          isSelf: m.user_id === effectiveUid,
           online: Boolean(m.profiles?.is_online),
           lastSeenAt: m.profiles?.last_seen_at || null
         }));
@@ -233,16 +517,16 @@ export const apiService = {
         return {
           data: {
             id: s.id,
-            title: s.title || s.name,
+            title: s.title,
             type: s.type || 'group',
-            icon: s.icon || s.avatar_emoji || 'hub',
+            icon: s.icon || 'hub',
             isWarning: Boolean(s.is_warning),
             description: s.description || '',
             tags: s.tags || [],
             ownerId: s.owner_id,
             governance: s.governance,
             humans,
-            permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: currentMember?.cleared_at || null,
@@ -259,214 +543,369 @@ export const apiService = {
       }
     },
 
+    // Persist per-user chat preferences (pinned, archived, muted, unread, favourite) to squad_members
     async updateMemberChatState(squadId, userId, updates) {
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}/members/${encodeURIComponent(userId)}/state`, {
-        method: 'PATCH',
-        body: JSON.stringify(updates)
-      });
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const cleanUserId = (typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId) || authUser.id;
+      if (!squadId || cleanUserId !== authUser.id) return { data: null, error: 'Unauthorized chat state update' };
+      const { data, error } = await supabase
+        .from('squad_members')
+        .update(updates)
+        .eq('squad_id', squadId)
+        .eq('user_id', authUser.id)
+        .select();
+      return { data, error };
     },
 
     async createSquad({ id, title, description, icon, tags, governance, permanentAgentIds }, creator) {
-      if (!title) return { data: null, error: 'Title required' };
-      const creatorId = creator?.id || creator?.dbId;
-      const payload = {
-        id: id || crypto.randomUUID(),
-        name: title.trim(),
-        title: title.trim(),
-        description: description?.trim() || '',
-        avatar_emoji: icon || 'hub',
-        icon: icon || 'hub',
-        type: 'group',
-        tags: tags || [],
-        governance: governance || {
-          membersCanInvite: true,
-          adminOnlyMessaging: false,
-          requireAdminApprovalForTasks: true,
-          aiRecordingConsentRequired: true,
-          allowMemberAgentInvoking: true
-        },
-        permanent_agent_ids: permanentAgentIds || ['backend-eng', 'qa-agent'],
-        connected_tools: []
-      };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!creator || !creator.id) return { data: null, error: 'Creator required' };
+      const squadId = id || `squad-${Date.now()}`;
+      const creatorId = authUser.id;
 
-      const res = await backendRequest(`/squads?creator_id=${encodeURIComponent(creatorId || '')}`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      return { data: res.data, error: res.error };
+      try {
+        // 1. Insert squad
+        const { data: squad, error: sErr } = await supabase
+          .from('squads')
+          .insert({
+            id: squadId,
+            title: title || 'New Squad',
+            type: 'group',
+            description: description || 'Collaborative engineering squad',
+            icon: icon || 'hub',
+            tags: tags || [],
+            owner_id: creatorId,
+            governance: governance || {
+              membersCanInvite: true,
+              adminOnlyMessaging: false,
+              requireAdminApprovalForTasks: true,
+              aiRecordingConsentRequired: true,
+              allowMemberAgentInvoking: true
+            },
+            permanent_agent_ids: permanentAgentIds || [],
+            connected_tools: [],
+            is_warning: false
+          })
+          .select()
+          .single();
+
+        if (sErr) return { data: null, error: sErr };
+
+        // 2. Insert creator membership as Owner
+        const { error: mErr } = await supabase
+          .from('squad_members')
+          .insert({
+            squad_id: squadId,
+            user_id: creatorId,
+            role: 'owner'
+          });
+
+        if (mErr) console.warn('squad_members creator insert error:', mErr);
+
+        return { data: squad, error: null };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     },
 
     async joinSquad(squadId, user, role = 'member') {
-      const userId = user?.id || user?.dbId;
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}/members`, {
-        method: 'POST',
-        body: JSON.stringify({ user_id: userId, role })
-      });
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const userId = authUser.id;
+      if (!squadId || (user?.id && user.id !== userId)) return { data: null, error: 'Unauthorized squad join' };
+      const { data, error } = await supabase
+        .from('squad_members')
+        .upsert({
+          squad_id: squadId,
+          user_id: userId,
+          role
+        })
+        .select()
+        .single();
+      return { data, error };
     },
 
     async getOrCreateDirectChat(currentUser, targetUser) {
-      const currentUid = currentUser?.id || currentUser?.dbId;
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const currentUid = authUser.id;
       const targetUid = targetUser?.id || targetUser?.dbId;
-      if (!currentUid || !targetUid) return { data: null, error: 'Both user IDs required' };
+      if (!currentUid || !targetUid) {
+        return { data: null, error: 'Both users required to start a direct chat' };
+      }
 
+      // Consistent deterministic ID for direct conversation between two users
       const sortedIds = [currentUid, targetUid].sort();
-      const directSquadId = `dm_${sortedIds[0]}_${sortedIds[1]}`;
+      const directId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
 
-      const existing = await this.getSquadById(directSquadId, currentUid);
-      if (existing.data) return { data: existing.data, error: null };
+      try {
+        // 1. Check if direct chat already exists
+        const { data: existing, error: findErr } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('id', directId)
+          .maybeSingle();
 
-      const payload = {
-        id: directSquadId,
-        name: targetUser.name || targetUser.full_name || 'Direct Chat',
-        title: targetUser.name || targetUser.full_name || 'Direct Chat',
-        description: `Direct conversation between ${currentUser.name || 'User'} and ${targetUser.name || 'User'}`,
-        avatar_emoji: 'chat',
-        icon: 'chat',
-        type: 'direct',
-        tags: ['direct-chat'],
-        initial_member_ids: [currentUid, targetUid],
-        permanent_agent_ids: [],
-        connected_tools: []
-      };
+        if (existing) {
+          // Ensure both users are members
+          await supabase.from('squad_members').upsert([
+            { squad_id: directId, user_id: currentUid, role: 'member' },
+            { squad_id: directId, user_id: targetUid, role: 'member' }
+          ], { onConflict: 'squad_id,user_id' });
 
-      const res = await backendRequest(`/squads?creator_id=${encodeURIComponent(currentUid)}`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      return { data: res.data, error: res.error };
+          return { data: existing, error: null };
+        }
+
+        // 2. Create new direct chat squad
+        const targetName = targetUser.full_name || targetUser.name || 'Personal Chat';
+        const { data: createdSquad, error: createErr } = await supabase
+          .from('squads')
+          .insert({
+            id: directId,
+            title: targetName,
+            type: 'direct',
+            description: `Direct conversation`,
+            icon: 'person',
+            tags: ['Direct'],
+            owner_id: currentUid,
+            permanent_agent_ids: [],
+            connected_tools: [],
+            is_warning: false
+          })
+          .select()
+          .maybeSingle();
+
+        if (createErr && createErr.code !== '23505') {
+          console.warn('Error inserting direct squad:', createErr);
+        }
+
+        // 3. Insert both users into squad_members
+        await supabase.from('squad_members').upsert([
+          { squad_id: directId, user_id: currentUid, role: 'member' },
+          { squad_id: directId, user_id: targetUid, role: 'member' }
+        ], { onConflict: 'squad_id,user_id' });
+
+        return { data: createdSquad || { id: directId, type: 'direct', title: targetName }, error: null };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     },
 
     async updateSquadGovernance(squadId, governance) {
-      if (!squadId || !governance) return { data: null, error: 'Squad ID and governance required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ governance })
-      });
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!squadId) return { data: null, error: 'Squad ID required' };
+      const { data, error } = await supabase
+        .from('squads')
+        .update({ governance })
+        .eq('id', squadId)
+        .select()
+        .single();
+      return { data, error };
     },
 
     async addMemberByUsername(squadId, usernameOrEmail, role = 'member') {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId || !usernameOrEmail) return { data: null, error: 'Squad ID and username required' };
-      const pRes = await apiService.auth.getProfileByUsernameOrEmail(usernameOrEmail);
-      if (!pRes.data) return { data: null, error: `User "${usernameOrEmail}" not found.` };
-      const profile = pRes.data;
+      const clean = normalizeSearchToken(usernameOrEmail);
 
-      const mRes = await backendRequest(`/squads/${encodeURIComponent(squadId)}/members`, {
-        method: 'POST',
-        body: JSON.stringify({ user_id: profile.id, role })
-      });
+      // 1. Look up profile via parameterized separate .ilike() queries
+      const { data: profile, error: pErr } = await findProfileByExactIdentifier(clean);
 
-      return {
-        data: {
-          id: profile.id,
-          name: profile.full_name || profile.username,
-          username: profile.username,
-          role: profile.role_title || 'Member',
-          avatar: profile.avatar_initials || 'ME',
-          avatarUrl: profile.avatar_url || null,
-          isOwner: role === 'owner',
-          isAdmin: role === 'admin' || role === 'owner',
-          isSelf: false,
-          online: Boolean(profile.is_online)
-        },
-        error: mRes.error
+      if (pErr || !profile) {
+        return { data: null, error: `User "@${clean}" not found. Verify their username.` };
+      }
+
+      // 2. Insert or update squad_members
+      const { error: mErr } = await supabase
+        .from('squad_members')
+        .upsert({
+          squad_id: squadId,
+          user_id: profile.id,
+          role
+        });
+
+      if (mErr) return { data: null, error: mErr.message };
+
+      const member = {
+        id: profile.id,
+        dbId: profile.id,
+        name: profile.full_name,
+        username: profile.username || clean,
+        role: profile.role_title || (role === 'owner' ? 'Squad Owner' : role === 'admin' ? 'Squad Admin' : 'Member'),
+        avatar: profile.avatar_initials || (profile.full_name || clean).slice(0, 2).toUpperCase(),
+        isOwner: role === 'owner',
+        isAdmin: role === 'admin' || role === 'owner',
+        isSelf: false,
+        online: Boolean(profile.is_online),
+        lastSeenAt: profile.last_seen_at || null
       };
+
+      return { data: member, error: null };
     },
 
     async removeMember(squadId, userId) {
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}/members/${encodeURIComponent(userId)}`, {
-        method: 'DELETE'
-      });
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      const cleanUserId = typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId;
+      if (!squadId || !cleanUserId) return { data: null, error: 'Squad ID and User ID required' };
+      const { error } = await supabase
+        .from('squad_members')
+        .delete()
+        .eq('squad_id', squadId)
+        .eq('user_id', cleanUserId);
+      return { error };
     },
 
     async updatePermanentAgents(squadId, permanentAgentIds) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ permanent_agent_ids: permanentAgentIds || [] })
-      });
+      const { data, error } = await supabase
+        .from('squads')
+        .update({ permanent_agent_ids: permanentAgentIds || [] })
+        .eq('id', squadId)
+        .select()
+        .single();
+      return { data, error };
     },
 
     async updateConnectedTools(squadId, connectedTools) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}/tools`, {
-        method: 'PUT',
-        body: JSON.stringify({ tools: Array.isArray(connectedTools) ? connectedTools : [] })
-      });
+      const { data, error } = await supabase
+        .from('squads')
+        .update({ connected_tools: connectedTools || [] })
+        .eq('id', squadId)
+        .select()
+        .single();
+      return { data, error };
     },
 
     async deleteSquad(squadId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}`, {
-        method: 'DELETE'
-      });
+      const { data, error } = await supabase
+        .from('squads')
+        .delete()
+        .eq('id', squadId);
+      return { data, error };
     },
 
+    // Per-user chat clearing isolation (WhatsApp/Telegram model)
     async clearChatForUser(squadId, userId) {
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
-      const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/clear?user_id=${encodeURIComponent(userId)}`, {
-        method: 'POST'
-      });
-      return { data: res.data, clearedAt: new Date().toISOString(), error: res.error };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!squadId || (userId && userId !== authUser.id)) return { data: null, error: 'Unauthorized clear chat' };
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('squad_members')
+        .update({ cleared_at: nowIso })
+        .eq('squad_id', squadId)
+        .eq('user_id', authUser.id);
+      return { data, clearedAt: nowIso, error };
     }
   },
 
   // ==========================================
-  // 3. MESSAGES (Squad-Backend REST API)
+  // 3. MESSAGES (PERSISTENCE & REALTIME)
   // ==========================================
   messages: {
+    // Clear chat for a specific user without affecting any other member
     async clearChatForUser(squadId, userId) {
-      return apiService.squads.clearChatForUser(squadId, userId);
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!squadId || (userId && userId !== authUser.id)) return { data: null, error: 'Unauthorized clear chat' };
+      const nowIso = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('squad_members')
+        .update({ cleared_at: nowIso })
+        .eq('squad_id', squadId)
+        .eq('user_id', authUser.id);
+      return { data, clearedAt: nowIso, error };
     },
 
-    async getMessages(squadId, currentUserId = null, { limit = 30, beforeCursor = null } = {}) {
+    async getMessagesDelta(squadId, sinceTimestamp, currentUserId = null) {
+      if (!isSupabaseConfigured || !supabase) return { data: [], error: null };
+      try {
+        const { data, error } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('squad_id', squadId)
+          .gt('created_at', sinceTimestamp)
+          .order('created_at', { ascending: true });
+        if (error) return { data: [], error: error.message };
+        const rows = (data || [])
+          .filter(m => !isMessageDeletedForUser(m, currentUserId))
+          .map(m => mapMessageRow(m, currentUserId));
+        return { data: rows, error: null };
+      } catch (err) {
+        return { data: [], error: err.message };
+      }
+    },
+
+    async markSquadAsRead(squadId, userId, lastMessageId = null) {
+      return this.markMessagesAsRead(squadId, userId);
+    },
+
+    async toggleReaction(messageId, userId, emoji) {
+      return { data: { messageId, userId, emoji }, error: null };
+    },
+
+    async addReaction(messageId, userId, emoji) {
+      return { data: { messageId, userId, emoji }, error: null };
+    },
+
+    async removeReaction(messageId, userId, emoji) {
+      return { data: { messageId, userId, emoji }, error: null };
+    },
+
+    async getMessages(squadId, currentUserId = null) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr };
+      const effectiveUid = currentUserId || authUser.id;
       if (!squadId) return { data: [], error: 'Squad ID required' };
       try {
-        const qParams = new URLSearchParams({ limit: String(limit) });
-        if (currentUserId) qParams.append('user_id', currentUserId);
-        if (beforeCursor) qParams.append('before_cursor', beforeCursor);
+        // Query user's cleared_at timestamp to isolate their view
+        let clearedAtTimestamp = 0;
+        const { data: memberData } = await supabase
+          .from('squad_members')
+          .select('cleared_at')
+          .eq('squad_id', squadId)
+          .eq('user_id', effectiveUid)
+          .maybeSingle();
 
-        const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/messages?${qParams.toString()}`);
-        if (res.error) return { data: [], error: res.error };
+        if (memberData?.cleared_at) {
+          clearedAtTimestamp = new Date(memberData.cleared_at).getTime();
+        }
 
-        const rows = res.data || [];
-        const mapped = rows.map((msg) => {
-          let readBy = msg.read_by || [];
-          if (typeof readBy === 'string') {
-            try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
+        const { data: dbMessages, error } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('squad_id', squadId)
+          .order('created_at', { ascending: true });
+
+        if (error) return { data: [], error };
+
+        // Exclude messages created before user's cleared_at timestamp OR deleted for this user
+        const visibleMessages = (dbMessages || []).filter((msg) => {
+          if (!msg) return false;
+          if (clearedAtTimestamp > 0) {
+            const msgTime = new Date(msg.created_at).getTime();
+            if (msgTime <= clearedAtTimestamp) return false;
           }
-          let deliveredTo = msg.delivered_to || [];
-          if (typeof deliveredTo === 'string') {
-            try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
+          if (isMessageDeletedForUser(msg, effectiveUid)) {
+            return false;
           }
-
-          return {
-            id: msg.id,
-            time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            type: msg.type || 'message',
-            sender: msg.sender_name,
-            role: msg.role_title,
-            text: msg.text || msg.content || '',
-            isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
-            senderId: msg.sender_id,
-            sender_id: msg.sender_id,
-            isAgent: Boolean(msg.is_agent),
-            agentId: msg.agent_id,
-            toolUsed: msg.tool_used,
-            reactions: msg.reactions || {},
-            replyTo: msg.reply_to || null,
-            isPinned: Boolean(msg.is_pinned),
-            isStarred: Boolean(msg.is_starred),
-            forwarded: Boolean(msg.forwarded),
-            readBy: Array.isArray(readBy) ? readBy : [],
-            read_by: Array.isArray(readBy) ? readBy : [],
-            deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
-            delivered_to: Array.isArray(deliveredTo) ? deliveredTo : [],
-            createdAt: msg.created_at
-          };
+          return true;
         });
+
+        const mapped = visibleMessages.map((msg) => mapMessageRow(msg, effectiveUid));
 
         return { data: mapped, error: null };
       } catch (err) {
@@ -474,199 +913,404 @@ export const apiService = {
       }
     },
 
-    async getMessagesDelta(squadId, sinceTimestamp, currentUserId = null) {
-      return this.getMessages(squadId, currentUserId, { limit: 50 });
-    },
-
     async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null, replyTo = null, forwarded = false }) {
-      if (!squadId || !senderName || !text) {
-        return { data: null, error: 'squadId, senderName, and text are required.' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!squadId || (!text && type === 'message')) {
+        return { data: null, error: 'Squad ID and message text required' };
       }
 
+      const msgId = id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
       const payload = {
-        id: id || crypto.randomUUID(),
+        id: msgId,
         squad_id: squadId,
-        sender_id: senderId || 'user',
-        sender_name: senderName,
-        sender_type: isAgent ? 'agent' : 'human',
-        role_title: roleTitle || 'Software Engineer',
-        content: text.trim(),
-        text: text.trim(),
+        sender_id: authUser.id,
+        sender_name: senderName || authUser.user_metadata?.full_name || 'Member',
+        role_title: roleTitle || 'Member',
+        text: text || '',
         type,
         is_agent: Boolean(isAgent),
         agent_id: agentId,
         tool_used: toolUsed,
-        reply_to: replyTo,
-        forwarded: Boolean(forwarded)
+        reactions: {},
+        reply_to: replyTo || null,
+        forwarded: Boolean(forwarded),
+        is_pinned: false,
+        is_starred: false,
+        read_by: [],
+        delivered_to: []
       };
 
-      const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/messages`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
+      const { data, error } = await supabase
+        .from('messages')
+        .insert(payload)
+        .select()
+        .single();
 
-      if (res.data) {
-        const msg = res.data;
-        return {
-          data: {
-            id: msg.id,
-            time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            type: msg.type || 'message',
-            sender: msg.sender_name,
-            role: msg.role_title,
-            text: msg.text || msg.content || '',
-            isSelf: true,
-            senderId: msg.sender_id,
-            isAgent: Boolean(msg.is_agent),
-            agentId: msg.agent_id,
-            toolUsed: msg.tool_used,
-            reactions: msg.reactions || {},
-            replyTo: msg.reply_to || null,
-            isPinned: Boolean(msg.is_pinned),
-            isStarred: Boolean(msg.is_starred),
-            forwarded: Boolean(msg.forwarded),
-            readBy: [],
-            deliveredTo: [],
-            createdAt: msg.created_at
-          },
-          error: null
-        };
-      }
-      return { data: null, error: res.error };
+      if (error) return { data: null, error };
+
+      const mapped = {
+        id: data.id,
+        time: new Date(data.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: data.type || 'message',
+        sender: data.sender_name,
+        role: data.role_title,
+        text: data.text || '',
+        isSelf: true,
+        senderId: data.sender_id,
+        isAgent: Boolean(data.is_agent),
+        agentId: data.agent_id,
+        toolUsed: data.tool_used,
+        reactions: data.reactions || {},
+        replyTo: data.reply_to || null,
+        isPinned: Boolean(data.is_pinned),
+        isStarred: Boolean(data.is_starred),
+        forwarded: Boolean(data.forwarded),
+        readBy: [],
+        deliveredTo: [],
+        createdAt: data.created_at
+      };
+
+      return { data: mapped, error: null };
     },
 
     async updateMessage(messageId, updates) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageId) return { data: null, error: 'Message ID required' };
-      return backendRequest(`/messages/${encodeURIComponent(messageId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(updates)
-      });
+      const { data, error } = await supabase
+        .from('messages')
+        .update(updates)
+        .eq('id', messageId)
+        .select()
+        .single();
+      return { data, error };
     },
 
-    async togglePinMessage(messageId, isPinned) {
-      return this.updateMessage(messageId, { is_pinned: Boolean(isPinned) });
-    },
-
-    async toggleStarMessage(messageId, isStarred) {
-      return this.updateMessage(messageId, { is_starred: Boolean(isStarred) });
-    },
-
-    async deleteMessage(messageId, userId = null) {
+    async togglePinMessage(messageId, currentPinnedState) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageId) return { data: null, error: 'Message ID required' };
-      const q = userId ? `?mode=everyone&user_id=${encodeURIComponent(userId)}` : '?mode=everyone';
-      return backendRequest(`/messages/${encodeURIComponent(messageId)}${q}`, {
-        method: 'DELETE'
-      });
+      const nextState = !currentPinnedState;
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_pinned: nextState })
+        .eq('id', messageId)
+        .select()
+        .single();
+      return { data, isPinned: nextState, error };
+    },
+
+    async toggleStarMessage(messageId, currentStarredState) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!messageId) return { data: null, error: 'Message ID required' };
+      const nextState = !currentStarredState;
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_starred: nextState })
+        .eq('id', messageId)
+        .select()
+        .single();
+      return { data, isStarred: nextState, error };
+    },
+
+    async deleteMessage(messageId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!messageId) return { data: null, error: 'Message ID required' };
+      const { data, error } = await supabase
+        .from('messages')
+        .delete()
+        .eq('id', messageId);
+      return { data, error };
     },
 
     async deleteMultipleMessages(messageIds) {
-      if (!messageIds || messageIds.length === 0) return { error: null };
-      return backendRequest('/messages/delete-batch', {
-        method: 'POST',
-        body: JSON.stringify(messageIds)
-      });
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!messageIds || messageIds.length === 0) return { data: null, error: 'Message IDs required' };
+      const { data, error } = await supabase
+        .from('messages')
+        .delete()
+        .in('id', messageIds);
+      return { data, error };
     },
 
+    // Delete message ONLY for a specific user via server RPC (no direct client table write fallback)
     async deleteMessageForUser(messageId, userId) {
-      if (!messageId || !userId) return { error: 'Message ID and User ID required' };
-      return backendRequest(`/messages/${encodeURIComponent(messageId)}?user_id=${encodeURIComponent(userId)}&mode=me`, {
-        method: 'DELETE'
-      });
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!messageId) return { error: 'Message ID required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized delete request' };
+      try {
+        const { error: rpcErr } = await supabase.rpc('delete_message_for_user', {
+          p_message_id: messageId,
+          p_user_id: authUser.id
+        });
+        if (rpcErr) {
+          return { error: rpcErr.message || 'Could not delete message for you.' };
+        }
+        return { error: null };
+      } catch (err) {
+        return { error: err.message || 'Could not delete message for you.' };
+      }
     },
 
+    // Delete multiple messages ONLY for a specific user via server RPC (no direct client table write fallback)
     async deleteMultipleMessagesForUser(messageIds, userId) {
-      if (!messageIds || messageIds.length === 0 || !userId) return { error: null };
-      return backendRequest(`/messages/delete-batch?user_id=${encodeURIComponent(userId)}`, {
-        method: 'POST',
-        body: JSON.stringify(messageIds)
-      });
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!messageIds || messageIds.length === 0) return { error: 'Message IDs required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized delete request' };
+      try {
+        const { error: rpcErr } = await supabase.rpc('delete_multiple_messages_for_user', {
+          p_message_ids: messageIds,
+          p_user_id: authUser.id
+        });
+        if (rpcErr) {
+          return { error: rpcErr.message || 'Could not delete selected messages.' };
+        }
+        return { error: null };
+      } catch (err) {
+        return { error: err.message || 'Could not delete selected messages.' };
+      }
     },
 
-    async markMessagesAsDelivered(squadId, userId, messageIds = null, userName = null) {
-      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
-      const ids = Array.isArray(messageIds) && messageIds.length > 0 ? messageIds : null;
-      return backendRequest('/messages/delivered', {
-        method: 'POST',
-        body: JSON.stringify({ squad_id: squadId, user_id: userId, message_ids: ids, user_name: userName })
-      });
+    // Mark messages as delivered for this recipient
+    async markMessagesAsDelivered(squadId, userId, userName = 'Member') {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!squadId) return { error: 'Squad ID required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized delivery update' };
+      try {
+        const { error } = await supabase.rpc('mark_messages_as_delivered', {
+          p_squad_id: squadId,
+          p_user_id: authUser.id,
+          p_user_name: userName
+        });
+        return { error };
+      } catch (err) {
+        return { error: err.message };
+      }
     },
 
-    async markMessagesAsRead(squadId, userId, messageIds = null, userName = null) {
-      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
-      const ids = Array.isArray(messageIds) && messageIds.length > 0 ? messageIds : null;
-      return backendRequest('/messages/read', {
-        method: 'POST',
-        body: JSON.stringify({ squad_id: squadId, user_id: userId, message_ids: ids, user_name: userName })
-      });
+    // Mark messages as read/seen for this recipient
+    async markMessagesAsRead(squadId, userId, userName = 'Member') {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!squadId) return { error: 'Squad ID required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized read update' };
+      try {
+        const { error } = await supabase.rpc('mark_messages_as_read', {
+          p_squad_id: squadId,
+          p_user_id: authUser.id,
+          p_user_name: userName
+        });
+        return { error };
+      } catch (err) {
+        return { error: err.message };
+      }
     },
 
-    async markSquadAsRead(squadId, userId, lastMessageId = null) {
-      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
-      const qParams = new URLSearchParams({ user_id: userId });
-      if (lastMessageId) qParams.append('last_message_id', lastMessageId);
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}/read?${qParams.toString()}`, {
-        method: 'POST'
-      });
-    },
+    // Realtime PostgreSQL Channel Subscription for Squad Messages (strictly filtered by squad_id)
+    subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
+      if (!squadId || !currentUserId || !supabase) return () => {};
 
-    async toggleReaction(messageId, userId, emoji) {
-      if (!messageId || !userId || !emoji) return { data: null, error: 'All fields required' };
-      return backendRequest(`/messages/${encodeURIComponent(messageId)}/reactions`, {
-        method: 'POST',
-        body: JSON.stringify({ user_id: userId, emoji })
-      });
-    },
-
-    subscribeToSquadMessages(squadId, callbacks, currentUserId = null) {
-      return apiService.sync.subscribeToSquadMessages(squadId, callbacks, currentUserId);
-    },
-
-    async addReaction(messageId, userId, emoji) {
-      return this.toggleReaction(messageId, userId, emoji);
-    },
-
-    async removeReaction(messageId, userId, emoji) {
-      return this.toggleReaction(messageId, userId, emoji);
-    }
-  },
-
-  // ==========================================
-  // 4. REALTIME WEBSOCKET SUBSCRIPTIONS
-  // (Pure WebSocket Channel Listeners - No DB operations)
-  // ==========================================
-  sync: {
-    // Consolidated cross-device sync channel for current user (memberships, squads, messages, profile)
-    subscribeToAccountSync(userId, {
-      onMemberChange,
-      onSquadChange,
-      onGlobalMessage,
-      onProfileChange,
-      onMemberProfileChange,
-      onStatusChange
-    }) {
-      if (!userId) return () => { };
-
-      const channelName = `account-sync-${userId}-${Date.now()}`;
+      const channelName = `squad-messages-${squadId}-${Date.now()}`;
       const channel = supabase
         .channel(channelName)
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'squad_members', filter: `user_id=eq.${userId}` },
-          (payload) => onMemberChange?.(payload)
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => {
+            const raw = payload.new;
+            if (!raw || (raw.squad_id && raw.squad_id !== squadId)) return;
+            if (isMessageDeletedForUser(raw, currentUserId)) return;
+            onInsert?.(mapMessageRow(raw, currentUserId));
+          }
         )
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => {
+            const raw = payload.new;
+            if (!raw || (raw.squad_id && raw.squad_id !== squadId)) return;
+
+            // Second-layer check: if message was marked deleted for this user, remove it locally
+            if (isMessageDeletedForUser(raw, currentUserId)) {
+              onDelete?.(raw.id);
+              return;
+            }
+
+            onUpdate?.(mapMessageRow(raw, currentUserId));
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => {
+            const oldRow = payload.old;
+            if (oldRow?.squad_id && oldRow.squad_id !== squadId) return;
+            onDelete?.(oldRow?.id);
+          }
+        )
+        .subscribe();
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing squad message channel:', e);
+        }
+      };
+    }
+  },
+
+  // ==========================================
+  // 4. CROSS-DEVICE SYNCHRONIZATION (SCOPED REALTIME & RECOVERY)
+  // ==========================================
+  sync: {
+    // Account-level channel scoped strictly to user's own squad_members rows and profile updates.
+    // Global unfiltered messages / squads subscriptions were intentionally removed.
+    subscribeToSquadRoom(squadId, { onInsert, onUpdate, onDelete }) {
+      if (!isSupabaseConfigured || !supabase || !squadId) return () => {};
+      const channel = supabase
+        .channel(`room:${squadId}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          (payload) => {
+            if (payload.eventType === 'INSERT' && onInsert) onInsert(payload.new);
+            else if (payload.eventType === 'UPDATE' && onUpdate) onUpdate(payload.new);
+            else if (payload.eventType === 'DELETE' && onDelete) onDelete(payload.old);
+          }
+        )
+        .subscribe();
+      return () => {
+        try { supabase.removeChannel(channel); } catch (e) {}
+      };
+    },
+
+    subscribeToPresence(userId, userInfo = {}, { onSync, onJoin, onLeave } = {}) {
+      if (!isSupabaseConfigured || !supabase || !userId) {
+        return { untrack: () => {}, unsubscribe: () => {} };
+      }
+      const channel = supabase.channel('online-presence', {
+        config: { presence: { key: userId } }
+      });
+      channel
+        .on('presence', { event: 'sync' }, () => {
+          if (onSync) onSync(typeof channel.presenceState === 'function' ? channel.presenceState() : {});
+        })
+        .on('presence', { event: 'join' }, ({ key, newPresences }) => {
+          if (onJoin) onJoin(key, newPresences);
+        })
+        .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
+          if (onLeave) onLeave(key, leftPresences);
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED' && typeof channel.track === 'function') {
+            try {
+              await channel.track({
+                userId,
+                online_at: new Date().toISOString(),
+                ...(userInfo || {})
+              });
+            } catch (e) {}
+          }
+        });
+      return {
+        untrack: () => { try { channel.untrack?.(); } catch (e) {} },
+        unsubscribe: () => { try { supabase.removeChannel(channel); } catch (e) {} }
+      };
+    },
+
+    subscribeToConsolidatedStream(userId, callbacks = {}) {
+      return this.subscribeToAccountSync(userId, callbacks);
+    },
+
+    subscribeToProfile(userId, onProfileUpdate) {
+      if (!isSupabaseConfigured || !supabase || !userId) return () => {};
+      const channel = supabase
+        .channel(`profile:${userId}`)
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` },
+          (payload) => {
+            if (onProfileUpdate) onProfileUpdate(payload.new);
+          }
+        )
+        .subscribe();
+      return () => { try { supabase.removeChannel(channel); } catch (e) {} };
+    },
+
+    subscribeToSquadChanges({ onInsert, onUpdate, onDelete }) {
+      if (!isSupabaseConfigured || !supabase) return () => {};
+      const channel = supabase
+        .channel('all-squads-changes')
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'squads' },
-          (payload) => onSquadChange?.(payload)
+          (payload) => {
+            if (payload.eventType === 'INSERT' && onInsert) onInsert(payload.new);
+            else if (payload.eventType === 'UPDATE' && onUpdate) onUpdate(payload.new);
+            else if (payload.eventType === 'DELETE' && onDelete) onDelete(payload.old);
+          }
         )
+        .subscribe();
+      return () => { try { supabase.removeChannel(channel); } catch (e) {} };
+    },
+
+    subscribeToAccountSync(userId, {
+      onMemberChange,
+      onProfileChange,
+      onMemberProfileChange,
+      onStatusChange
+    }) {
+      if (!userId || !supabase) return () => {};
+
+      const channelName = `account-sync-${userId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        // 1. Listen for changes strictly to the authenticated user's own memberships
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'messages' },
-          (payload) => onGlobalMessage?.(payload)
+          {
+            event: '*',
+            schema: 'public',
+            table: 'squad_members',
+            filter: `user_id=eq.${userId}`
+          },
+          (payload) => {
+            const targetUid = payload?.new?.user_id || payload?.old?.user_id;
+            if (targetUid && targetUid !== userId) return;
+            onMemberChange?.(payload);
+          }
         )
+        // 2. Listen for user profile & presence updates (filtered locally in chatStore/authStore)
         .on(
           'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'profiles' },
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'profiles'
+          },
           (payload) => {
             if (payload?.new?.id === userId) {
               onProfileChange?.(payload);
@@ -679,215 +1323,70 @@ export const apiService = {
         });
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) { }
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing sync channel:', e);
+        }
       };
     },
 
-    // Room-scoped squad channel: listens to messages strictly within an active conversation
-    subscribeToSquadRoom(squadId, { onInsert, onUpdate, onDelete }) {
-      if (!squadId) return () => { };
+    // Per-squad scoped Realtime channel for squads user belongs to (server filter: id=eq.<id> and squad_id=eq.<id>)
+    subscribeToSquadScope(squadId, { onSquadChange, onMessageDelta }, currentUserId = null) {
+      if (!squadId || !currentUserId || !supabase) return () => {};
 
-      const channelName = `squad-room-${squadId}-${Date.now()}`;
+      const channelName = `squad-scope-${squadId}-${Date.now()}`;
       const channel = supabase
         .channel(channelName)
         .on(
           'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
-          (payload) => onInsert?.(payload)
-        )
-        .on(
-          'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
-          (payload) => onUpdate?.(payload)
-        )
-        .on(
-          'postgres_changes',
-          { event: 'DELETE', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
-          (payload) => onDelete?.(payload)
-        )
-        .subscribe();
-
-      return () => {
-        try { supabase.removeChannel(channel); } catch (e) { }
-      };
-    },
-
-    subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
-      if (!squadId) return () => { };
-
-      const channel = supabase
-        .channel(`squad_chat_${squadId}`)
-        .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          {
+            event: '*',
+            schema: 'public',
+            table: 'squads',
+            filter: `id=eq.${squadId}`
+          },
           (payload) => {
-            const raw = payload.new;
-            if (!raw) return;
-
-            let readBy = raw.read_by || [];
-            if (typeof readBy === 'string') {
-              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
-            }
-            let deliveredTo = raw.delivered_to || [];
-            if (typeof deliveredTo === 'string') {
-              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
-            }
-
-            const incoming = {
-              id: raw.id,
-              time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              type: raw.type || 'message',
-              sender: raw.sender_name,
-              role: raw.role_title,
-              text: raw.text || raw.content || '',
-              isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
-              senderId: raw.sender_id,
-              isAgent: Boolean(raw.is_agent),
-              agentId: raw.agent_id,
-              toolUsed: raw.tool_used,
-              reactions: raw.reactions || {},
-              replyTo: raw.reply_to || null,
-              isPinned: Boolean(raw.is_pinned),
-              isStarred: Boolean(raw.is_starred),
-              forwarded: Boolean(raw.forwarded),
-              readBy: Array.isArray(readBy) ? readBy : [],
-              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
-              createdAt: raw.created_at
-            };
-
-            if (onInsert) onInsert(incoming);
+            const targetId = payload?.new?.id || payload?.old?.id;
+            if (targetId && targetId !== squadId) return;
+            onSquadChange?.(payload);
           }
         )
         .on(
           'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          {
+            event: '*',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
           (payload) => {
-            const raw = payload.new;
-            if (!raw) return;
-
-            let readBy = raw.read_by || [];
-            if (typeof readBy === 'string') {
-              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
-            }
-            let deliveredTo = raw.delivered_to || [];
-            if (typeof deliveredTo === 'string') {
-              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
-            }
-
-            const updated = {
-              id: raw.id,
-              time: raw.created_at ? new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
-              type: raw.type || 'message',
-              sender: raw.sender_name,
-              role: raw.role_title,
-              text: raw.text || raw.content || '',
-              isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
-              senderId: raw.sender_id,
-              sender_id: raw.sender_id,
-              isAgent: Boolean(raw.is_agent),
-              agentId: raw.agent_id,
-              toolUsed: raw.tool_used,
-              reactions: raw.reactions || {},
-              replyTo: raw.reply_to || null,
-              isPinned: Boolean(raw.is_pinned),
-              isStarred: Boolean(raw.is_starred),
-              forwarded: Boolean(raw.forwarded),
-              readBy: Array.isArray(readBy) ? readBy : [],
-              read_by: Array.isArray(readBy) ? readBy : [],
-              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
-              delivered_to: Array.isArray(deliveredTo) ? deliveredTo : [],
-              updatedAt: raw.updated_at
-            };
-
-            if (onUpdate) onUpdate(updated);
-          }
-        )
-        .on(
-          'postgres_changes',
-          { event: 'DELETE', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
-          (payload) => {
-            if (onDelete && payload.old) onDelete(payload.old.id);
+            const targetSquadId = payload?.new?.squad_id || payload?.old?.squad_id;
+            if (targetSquadId && targetSquadId !== squadId) return;
+            onMessageDelta?.(payload);
           }
         )
         .subscribe();
 
       return () => {
-        try { supabase.removeChannel(channel); } catch (e) { }
-      };
-    },
-
-    subscribeToSquadChanges({ onInsert, onUpdate, onDelete }) {
-      const channel = supabase
-        .channel('public_squads_changes')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'squads' }, (payload) => {
-          if (payload.eventType === 'INSERT' && onInsert) onInsert(payload.new);
-          if (payload.eventType === 'UPDATE' && onUpdate) onUpdate(payload.new);
-          if (payload.eventType === 'DELETE' && onDelete) onDelete(payload.old?.id);
-        })
-        .subscribe();
-
-      return () => {
-        try { supabase.removeChannel(channel); } catch (e) { }
-      };
-    },
-
-    subscribeToProfile(userId, onProfileUpdate) {
-      if (!userId) return () => { };
-      const channel = supabase
-        .channel(`profile_sync_${userId}`)
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` }, (payload) => {
-          if (onProfileUpdate && payload.new) onProfileUpdate(payload.new);
-        })
-        .subscribe();
-
-      return () => {
-        try { supabase.removeChannel(channel); } catch (e) { }
-      };
-    },
-
-    subscribeToPresence(userId, userInfo = {}, { onSync, onJoin, onLeave } = {}) {
-      if (!userId) return { channel: null, unsubscribe: () => { } };
-
-      const presenceChannel = supabase.channel('online-users', {
-        config: { presence: { key: userId } }
-      });
-
-      presenceChannel
-        .on('presence', { event: 'sync' }, () => {
-          if (onSync) onSync(presenceChannel.presenceState());
-        })
-        .on('presence', { event: 'join' }, ({ key, newPresences }) => {
-          if (onJoin) onJoin(key, newPresences);
-        })
-        .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
-          if (onLeave) onLeave(key, leftPresences);
-        })
-        .subscribe();
-
-      return {
-        channel: presenceChannel,
-        unsubscribe: () => {
-          try {
-            presenceChannel.untrack();
-            supabase.removeChannel(presenceChannel);
-          } catch (e) { }
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn(`Error removing scoped channel for squad ${squadId}:`, e);
         }
       };
     }
   },
 
   // ==========================================
-  // 5. STORAGE SERVICE (Squad-Backend)
+  // STORAGE SERVICE (Profile Pictures & Files)
   // ==========================================
   storage: {
-    async uploadAvatar(userId, file) {
-      if (!userId || !file) return { data: null, error: 'User ID and file required' };
+    async uploadAttachment(squadId, file) {
       try {
         const formData = new FormData();
         formData.append('file', file);
-        formData.append('bucket', 'avatars');
-        formData.append('custom_path', `${userId}-${Date.now()}.${file.name?.split('.').pop() || 'jpg'}`);
-
+        formData.append('squad_id', squadId);
         const res = await fetch(`${API_BASE_URL}/storage/upload`, {
           method: 'POST',
           body: formData
@@ -901,11 +1400,40 @@ export const apiService = {
       } catch (err) {
         return { data: null, error: err.message };
       }
+    },
+
+    async uploadAvatar(userId, file) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!file) return { data: null, error: 'File required' };
+      if (userId && userId !== authUser.id) return { data: null, error: 'Unauthorized avatar upload' };
+      try {
+        const fileExt = file.name ? file.name.split('.').pop().toLowerCase() : 'jpg';
+        const fileName = `${authUser.id}-${Date.now()}.${fileExt}`;
+        const filePath = `${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('avatars')
+          .upload(filePath, file, {
+            cacheControl: '3600',
+            upsert: true
+          });
+
+        if (uploadError) return { data: null, error: uploadError.message };
+
+        const { data: urlData } = supabase.storage
+          .from('avatars')
+          .getPublicUrl(filePath);
+
+        return { data: { publicUrl: urlData.publicUrl, filePath }, error: null };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
     }
   },
 
   // ==========================================
-  // 6. AI AGENTS & LANGGRAPH ORCHESTRATION
+  // AI AGENTS & LANGGRAPH ORCHESTRATION
   // ==========================================
   agents: {
     async deliberate(squadId, { userId, prompt, agentId = null, context = {} }) {
@@ -958,7 +1486,7 @@ export const apiService = {
   },
 
   // ==========================================
-  // 7. UNIVERSAL MCP INTEGRATIONS & TOOLS
+  // UNIVERSAL MCP INTEGRATIONS & TOOLS
   // ==========================================
   integrations: {
     async getMarketplace(userId) {

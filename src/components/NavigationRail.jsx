@@ -1,11 +1,21 @@
 import { useState, useRef, useEffect } from 'react';
 import { useChatStore } from '../data/chatStore';
-import { useAuthStore, authStore, DEFAULT_PERSONAS } from '../data/authStore';
+import { useAuthStore, authStore } from '../data/authStore';
+import { syncManager } from '../data/syncManager';
 
 export default function NavigationRail({ activeView, setActiveView }) {
   const store = useChatStore();
   const auth = useAuthStore();
-  const activeUser = auth.getCurrentUser() || store.getActiveUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM', email: '' };
+  const activeUser = auth.getCurrentUser() || store.getActiveUser();
+  const chatsMap = activeUser?.id ? store.getChats(activeUser.id) : {};
+  const hasUnreadChats = Object.values(chatsMap).some(
+    (c) => c && !c.isArchived && (c.isUnread || (c.unreadCount || 0) > 0)
+  );
+  const syncStatus = syncManager.getSnapshot();
+  const userName = activeUser?.name || '';
+  const userRole = activeUser?.role || '';
+  const userAvatar = activeUser?.avatar || (userName ? userName.slice(0, 2).toUpperCase() : '');
+  const userEmail = activeUser?.email || '';
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const menuRef = useRef(null);
@@ -24,7 +34,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
   }, [showUserMenu]);
 
   const navItems = [
-    { id: 'chat', label: 'Chats', icon: 'chat', badge: true },
+    { id: 'chat', label: 'Chats', icon: 'chat', badge: hasUnreadChats },
     { id: 'calls', label: 'Calls', icon: 'call' },
     { id: 'status', label: 'Agent Status & Observability', icon: 'track_changes' },
     { id: 'workspaces', label: 'Workspaces & Projects', icon: 'folder_supervised' },
@@ -109,20 +119,20 @@ export default function NavigationRail({ activeView, setActiveView }) {
           type="button"
           onClick={() => setShowUserMenu(!showUserMenu)}
           className="relative flex items-center justify-center cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full"
-          title={`${activeUser.name} (${activeUser.role}) - Workspace Account Details`}
+          title={`${userName} (${userRole}) - Workspace Account Details`}
         >
           <div className="w-10 h-10 rounded-full glass-icon-avatar p-0.5 flex items-center justify-center overflow-hidden">
-            {activeUser.avatarUrl ? (
-              <img src={activeUser.avatarUrl} alt={activeUser.name} className="w-full h-full rounded-full object-cover shadow-md" />
+            {activeUser?.avatarUrl ? (
+              <img src={activeUser.avatarUrl} alt={userName} className="w-full h-full rounded-full object-cover shadow-md" />
             ) : (
               <div className="w-full h-full rounded-full bg-primary flex items-center justify-center shadow-md text-on-primary font-headline-sm text-xs font-semibold">
-                {activeUser.avatar || 'SV'}
+                {userAvatar}
               </div>
             )}
           </div>
           <span 
-            className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-tertiary-fixed border-2 border-white shadow-xs" 
-            title="Online & Synchronized"
+            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white shadow-xs ${syncStatus.isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`}
+            title={syncStatus.isOnline ? 'Connected' : 'Offline'}
           />
         </button>
 
@@ -131,23 +141,23 @@ export default function NavigationRail({ activeView, setActiveView }) {
           <div className="absolute left-[72px] bottom-1 w-64 bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container-high p-3 z-50 text-left space-y-3 animate-in fade-in slide-in-from-left-2 duration-150">
             {/* User Details */}
             <div className="flex items-center gap-2.5 border-b border-surface-container pb-2.5">
-              {activeUser.avatarUrl ? (
-                <img src={activeUser.avatarUrl} alt={activeUser.name} className="w-10 h-10 rounded-full object-cover shadow-xs flex-shrink-0" />
+              {activeUser?.avatarUrl ? (
+                <img src={activeUser.avatarUrl} alt={userName} className="w-10 h-10 rounded-full object-cover shadow-xs flex-shrink-0" />
               ) : (
                 <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
-                  {activeUser.avatar || 'SV'}
+                  {userAvatar}
                 </div>
               )}
               <div className="overflow-hidden min-w-0">
                 <p className="text-xs font-semibold text-on-surface truncate">
-                  {activeUser.name}
+                  {userName}
                 </p>
                 <p className="text-[10px] text-on-surface-variant truncate">
-                  {activeUser.role}
+                  {userRole}
                 </p>
-                {activeUser.email && (
+                {userEmail && (
                   <p className="text-[10px] text-on-surface-variant/80 truncate font-code-sm">
-                    {activeUser.email}
+                    {userEmail}
                   </p>
                 )}
               </div>
@@ -156,11 +166,8 @@ export default function NavigationRail({ activeView, setActiveView }) {
             {/* Connection Status Badge */}
             <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-container-low text-[11px] text-on-surface-variant font-medium">
               <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Online & Synchronized</span>
-              </span>
-              <span className="text-[10px] font-code-sm px-1.5 py-0.5 rounded bg-surface-container font-semibold">
-                v2.4
+                <span className={`w-2 h-2 rounded-full ${syncStatus.isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                <span>{syncStatus.isOnline ? 'Supabase Connected' : 'Offline Mode'}</span>
               </span>
             </div>
 

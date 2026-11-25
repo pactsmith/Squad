@@ -17,9 +17,13 @@ class SyncManager {
   constructor() {
     this.userId = null;
     this.unsubscribeChannel = null;
+    this.squadSubscriptions = new Map();
+    this.chatStoreUnsubscribe = null;
     this.presenceSubscription = null;
     this.squadRoomUnsubscribe = null;
-    this.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    this.isOnline = typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+      ? navigator.onLine
+      : true;
     this.status = 'idle'; // 'idle' | 'connecting' | 'connected' | 'syncing' | 'offline'
     this.lastSyncedAt = null;
     this.listeners = new Set();
@@ -61,6 +65,62 @@ class SyncManager {
     }
   }
 
+  // Unsubscribe from per-squad channels when squads are removed or user logs out
+  clearSquadSubscriptions() {
+    for (const [, unsub] of this.squadSubscriptions.entries()) {
+      try {
+        unsub?.();
+      } catch (e) {
+        console.warn('Error closing squad Realtime subscription:', e);
+      }
+    }
+    this.squadSubscriptions.clear();
+  }
+
+  // Subscribe strictly to squads the authenticated user belongs to (and unsubscribe left/removed ones)
+  reconcileSquadSubscriptions() {
+    if (!this.userId || !this.isOnline || !authStore.isAuthenticated()) {
+      this.clearSquadSubscriptions();
+      return;
+    }
+
+    const userChats = chatStore.getChats(this.userId) || {};
+    const allowedSquadIds = new Set(Object.keys(userChats));
+
+    for (const [squadId, unsub] of this.squadSubscriptions.entries()) {
+      if (!allowedSquadIds.has(squadId)) {
+        try {
+          unsub?.();
+        } catch (e) {
+          console.warn(`Error unsubscribing squad ${squadId}:`, e);
+        }
+        this.squadSubscriptions.delete(squadId);
+      }
+    }
+
+    for (const squadId of allowedSquadIds) {
+      if (!this.squadSubscriptions.has(squadId)) {
+        const unsub = apiService.sync.subscribeToSquadScope(
+          squadId,
+          {
+            onSquadChange: (payload) => {
+              chatStore.handleSquadDelta(payload);
+              this.lastSyncedAt = new Date().toISOString();
+              this.emitChange();
+            },
+            onMessageDelta: (payload) => {
+              chatStore.handleScopedMessageDelta?.(payload, this.activeChatId);
+              this.lastSyncedAt = new Date().toISOString();
+              this.emitChange();
+            }
+          },
+          this.userId
+        );
+        this.squadSubscriptions.set(squadId, unsub);
+      }
+    }
+  }
+
   // Initialize sync for the active authenticated user
   init(userId) {
     if (!userId) return;
@@ -71,9 +131,14 @@ class SyncManager {
     this.status = this.isOnline ? 'connecting' : 'offline';
     this.emitChange();
 
+    this.chatStoreUnsubscribe = chatStore.subscribe(() => {
+      this.reconcileSquadSubscriptions();
+    });
+
     if (this.isOnline) {
       chatStore.loadSquadsFromSupabase(userId);
       this.startRealtimeSubscription();
+      this.reconcileSquadSubscriptions();
       this.flushQueue();
 
       // Zero-DB in-memory Presence Tracking
@@ -93,7 +158,7 @@ class SyncManager {
     if (typeof window !== 'undefined') {
       this.beforeUnloadHandler = () => {
         if (this.userId) {
-          apiService.auth?.setOfflineBeacon?.(this.userId);
+          apiService.auth?.setOfflineBeacon?.(this.userId, authStore.getAccessToken?.());
           this.presenceSubscription?.untrack?.();
         }
       };
@@ -119,7 +184,7 @@ class SyncManager {
   }
 
   // Tear down active subscriptions and mark user offline
-  destroy() {
+  destroy({ skipOfflineUpdate = false } = {}) {
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
@@ -140,6 +205,13 @@ class SyncManager {
       this.presenceSubscription = null;
     }
 
+    if (this.chatStoreUnsubscribe) {
+      try {
+        this.chatStoreUnsubscribe();
+      } catch (e) {}
+      this.chatStoreUnsubscribe = null;
+    }
+
     if (typeof window !== 'undefined') {
       if (this.beforeUnloadHandler) {
         window.removeEventListener('beforeunload', this.beforeUnloadHandler);
@@ -152,10 +224,12 @@ class SyncManager {
       }
     }
 
-    if (this.userId) {
-      const closingUserId = this.userId;
+    const closingUserId = this.userId;
+    if (closingUserId && !skipOfflineUpdate) {
       apiService.auth?.setOnlineStatus?.(closingUserId, false)?.catch?.(() => {});
     }
+
+    this.clearSquadSubscriptions();
 
     if (this.unsubscribeChannel) {
       try {
@@ -165,6 +239,7 @@ class SyncManager {
       }
       this.unsubscribeChannel = null;
     }
+    this.activeChatId = null;
     this.userId = null;
     this.status = 'idle';
     this.emitChange();
@@ -176,9 +251,13 @@ class SyncManager {
     if (online) {
       this.status = 'syncing';
       this.emitChange();
+      if (this.userId) {
+        apiService.auth?.setOnlineStatus?.(this.userId, true)?.catch?.(() => {});
+      }
 
       // 1. Re-establish Realtime WebSocket channel & presence
       this.startRealtimeSubscription();
+      this.reconcileSquadSubscriptions();
 
       // 2. Flush pending mutations queued while offline from IndexedDB
       await this.flushQueue();
@@ -211,6 +290,7 @@ class SyncManager {
         this.emitChange();
       }
     } else {
+      this.clearSquadSubscriptions();
       this.status = 'offline';
       try {
         this.presenceSubscription?.untrack?.();
@@ -219,7 +299,7 @@ class SyncManager {
     }
   }
 
-  // Subscribe to consolidated Supabase Realtime multi-table stream
+  // Subscribe to consolidated Supabase Realtime account stream (filtered to user's squad_members and profiles)
   startRealtimeSubscription() {
     if (!this.userId || !this.isOnline) return;
 
@@ -234,39 +314,26 @@ class SyncManager {
       // 1. Changes to squad memberships (pinned, archived, muted, unread, cleared_at, joined/left)
       onMemberChange: (payload) => {
         chatStore.handleMemberDelta(payload);
+        this.reconcileSquadSubscriptions();
         this.lastSyncedAt = new Date().toISOString();
         this.emitChange();
       },
 
-      // 2. Changes to squad identity, governance, permanent agents, or connected tools
-      onSquadChange: (payload) => {
-        chatStore.handleSquadDelta(payload);
-        this.lastSyncedAt = new Date().toISOString();
-        this.emitChange();
-      },
-
-      // 3. Live messages across any conversation
-      onGlobalMessage: (payload) => {
-        chatStore.handleGlobalMessageDelta(payload, this.activeChatId);
-        this.lastSyncedAt = new Date().toISOString();
-        this.emitChange();
-      },
-
-      // 4. User profile & preferences updates across devices
+      // 2. User profile & preferences updates across devices
       onProfileChange: (payload) => {
         authStore.handleProfileDelta(payload);
         this.lastSyncedAt = new Date().toISOString();
         this.emitChange();
       },
 
-      // 5. Contact / member profile presence & last seen updates across conversations
+      // 3. Contact / member profile presence & last seen updates across conversations
       onMemberProfileChange: (payload) => {
         chatStore.handleProfileDelta(payload);
         this.lastSyncedAt = new Date().toISOString();
         this.emitChange();
       },
 
-      // 5. Connection status updates from Supabase Realtime
+      // 4. Connection status updates from Supabase Realtime
       onStatusChange: (realtimeStatus) => {
         if (realtimeStatus === 'SUBSCRIBED') {
           this.status = 'connected';

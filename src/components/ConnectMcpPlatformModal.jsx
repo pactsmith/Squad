@@ -213,6 +213,10 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-900 flex items-center gap-2">
+            <span className="material-symbols-outlined text-[18px] text-amber-700 flex-shrink-0">info</span>
+            <span>MCP runtime integration is not connected yet. Selections are stored as squad metadata only.</span>
+          </div>
           {activeTab === 'platforms' && (
             <div className="space-y-2.5">
               <p className="font-body-sm text-[11px] text-on-surface-variant leading-relaxed px-0.5">

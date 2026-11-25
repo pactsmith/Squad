@@ -80,7 +80,7 @@ const WALLPAPER_PRESETS = [
 
 export default function SettingsWorkspace() {
   const auth = useAuthStore();
-  const currentUser = auth.getCurrentUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM' };
+  const currentUser = auth.getCurrentUser() || {};
   const fileInputRef = useRef(null);
   const prefs = currentUser?.preferences || {};
 
@@ -313,6 +313,18 @@ export default function SettingsWorkspace() {
       }
     }).catch(console.warn);
   }, [currentUser?.id, currentUser?.dbId]);
+
+  const getOfflineQueueCount = () => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const raw = localStorage.getItem('synapse_offline_sync_queue_v1');
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  };
 
   const getDeviceInfo = () => {
     if (typeof window === 'undefined') return 'Desktop Browser';
@@ -841,30 +853,32 @@ export default function SettingsWorkspace() {
               {currentUser.avatarUrl ? (
                 <img
                   src={currentUser.avatarUrl}
-                  alt={currentUser.name}
+                  alt={currentUser.name || 'User avatar'}
                   className="w-11 h-11 rounded-full object-cover shadow-xs border border-surface-container-high"
                 />
               ) : (
                 <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
-                  {currentUser.avatar || 'ME'}
+                  {currentUser.avatar || (currentUser.name ? currentUser.name.slice(0, 2).toUpperCase() : '?')}
                 </div>
               )}
               <span
-                className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-tertiary-fixed border-2 border-surface-container-lowest"
-                title="Online & Synchronized"
+                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface-container-lowest ${currentUser?.id ? 'bg-tertiary-fixed' : 'bg-outline-variant'}`}
+                title={currentUser?.id ? 'Signed in' : 'Not signed in'}
               />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-label-md text-on-surface truncate font-semibold">
-                  {currentUser.name}
+                  {currentUser.name || 'Signed-in User'}
                 </h3>
-                <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
-                  {currentUser.role?.split(' ')?.[0] || 'Member'}
-                </span>
+                {currentUser.role && (
+                  <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
+                    {currentUser.role.split(' ')[0]}
+                  </span>
+                )}
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant truncate">
-                {currentUser.role || 'Software Engineer'}
+                {currentUser.role || 'No role set'}
               </p>
               <button 
                 onClick={() => setActiveSection('account-security')}
@@ -878,19 +892,34 @@ export default function SettingsWorkspace() {
 
         {/* Dynamic Nav Menu */}
         <div className="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md">
-          {['Account & Communication', 'AI & Collaboration', 'Preferences & Support'].map((groupName) => {
-            const groupItems = filteredSections.filter(s => s.group === groupName);
-            if (groupItems.length === 0) return null;
+          {filteredSections.length === 0 ? (
+            <div className="p-4 text-center space-y-2">
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                No matching settings found for "{searchQuery}".
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-xs text-primary font-semibold hover:underline"
+              >
+                Clear search
+              </button>
+            </div>
+          ) : (
+            ['Account & Communication', 'AI & Collaboration', 'Preferences & Support'].map((groupName) => {
+              const groupItems = filteredSections.filter(s => s.group === groupName);
+              if (groupItems.length === 0) return null;
 
-            return (
-              <div key={groupName} className="space-y-0.5">
-                <div className="px-3 py-1 font-code-sm text-[10px] text-secondary uppercase tracking-wider font-semibold">
-                  {groupName}
+              return (
+                <div key={groupName} className="space-y-0.5">
+                  <div className="px-3 py-1 font-code-sm text-[10px] text-secondary uppercase tracking-wider font-semibold">
+                    {groupName}
+                  </div>
+                  {groupItems.map(item => renderMenuItem(item.id, item.icon, item.label, item.subtext, item.badge))}
                 </div>
-                {groupItems.map(item => renderMenuItem(item.id, item.icon, item.label, item.subtext, item.badge))}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </aside>
 
@@ -906,7 +935,7 @@ export default function SettingsWorkspace() {
                   Live Synchronized
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[11px]">
-                  Client-side Synapse Core
+                  Supabase Profile Sync
                 </span>
                 {saveSuccess && (
                   <span className="px-3 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[11px] font-bold flex items-center gap-1 animate-pulse">
@@ -1475,15 +1504,15 @@ export default function SettingsWorkspace() {
           {activeSection === 'ai-agents' && (
             <div className="space-y-space-lg">
               <section className="space-y-space-sm">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Participation Modes</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Select how autonomously AI agents participate in team discussions.</p>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Participation Modes (Preference Only)</h2>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">Select how AI agents will participate once agent orchestration is connected.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-space-sm pt-1">
                   {[
                     { id: 'silent', icon: 'hearing', title: 'Silent', desc: 'AI observes context but does not respond', badge: 'Passive' },
                     { id: 'hint', icon: 'lightbulb', title: 'Hint', desc: 'Lightweight suggestions when prompted', badge: 'Opt-in' },
                     { id: 'correction', icon: 'fact_check', title: 'Correction', desc: 'Flags schema & architectural conflicts', badge: 'Guardrail' },
                     { id: 'full-response', icon: 'chat', title: 'Full Response', desc: 'Agents answer directly in squad conversation', badge: 'Standard' },
-                    { id: 'multi-agent', icon: 'hub', title: 'Multi-Agent', desc: 'Tech Lead + Specialists deliberate autonomously', badge: 'Active', isHighlight: true }
+                    { id: 'multi-agent', icon: 'hub', title: 'Multi-Agent', desc: 'Tech Lead + Specialists deliberate', badge: 'Preset' }
                   ].map((mode) => {
                     const isSelected = activeMode === mode.id;
                     return (
@@ -1529,7 +1558,7 @@ export default function SettingsWorkspace() {
                   <div className="p-space-md flex items-center justify-between gap-4">
                     <div>
                       <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Allow AI agents to process messages</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Permits squad agents to parse stream context for real-time telemetry analysis.</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (AI agent runtime is not connected yet).</p>
                     </div>
                     <div onClick={() => toggleSwitch('processMessages')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.processMessages ? 'bg-primary' : 'bg-surface-container-highest'}`}>
                       <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.processMessages ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -1539,7 +1568,7 @@ export default function SettingsWorkspace() {
                   <div className="p-space-md flex items-center justify-between gap-4">
                     <div>
                       <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Require human approval before external MCP actions</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Mandatory sign-off before writing GitHub issues or executing DB operations.</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (MCP gateway is not connected yet).</p>
                     </div>
                     <div onClick={() => toggleSwitch('requireApproval')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.requireApproval ? 'bg-primary' : 'bg-surface-container-highest'}`}>
                       <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.requireApproval ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -1605,7 +1634,7 @@ export default function SettingsWorkspace() {
                 </div>
                 <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Audit Logs Recorded Yet</h3>
                 <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
-                  Autonomous agent tool executions, GitHub PR proposals, and policy approvals will be recorded here in real-time.
+                  Activity &amp; audit logging backend is not connected yet.
                 </p>
               </div>
             </div>
@@ -1633,7 +1662,7 @@ export default function SettingsWorkspace() {
                         />
                       ) : (
                         <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xl shadow-sm">
-                          {currentUser.avatar || 'SV'}
+                          {currentUser.avatar || (profileName || currentUser.name || '?').slice(0, 2).toUpperCase()}
                         </div>
                       )}
                       {isUploadingAvatar && (
@@ -1690,7 +1719,7 @@ export default function SettingsWorkspace() {
                       <input
                         value={profileName}
                         onChange={(e) => setProfileName(e.target.value)}
-                        placeholder="e.g. Jane Doe"
+                        placeholder="Enter your full name"
                         className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
                         required
                       />
@@ -1729,10 +1758,7 @@ export default function SettingsWorkspace() {
                         Email Address
                       </label>
                       <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-body-sm">
-                        <span className="truncate text-on-surface-variant">{currentUser.email || 'user@synapse.ai'}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[10px] font-semibold flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[13px]">verified</span> Verified
-                        </span>
+                        <span className="truncate text-on-surface-variant">{currentUser.email || 'No email linked'}</span>
                       </div>
                     </div>
                   </div>
@@ -1777,6 +1803,13 @@ export default function SettingsWorkspace() {
                     </button>
                   </div>
                 </form>
+                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
+                  <div>
+                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Hardware Passkey Authentication</h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">WebAuthn / passkey authentication is not configured yet.</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-semibold">Not configured</span>
+                </div>
               </div>
             </div>
           )}
@@ -1798,10 +1831,13 @@ export default function SettingsWorkspace() {
                     className="w-full sm:w-80 p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
                   >
                     <option value="off">Off (Keep messages indefinitely)</option>
-                    <option value="24h">24 Hours</option>
-                    <option value="7d">7 Days</option>
-                    <option value="90d">90 Days</option>
+                    <option value="24h">24 Hours (Scheduled cleanup not connected)</option>
+                    <option value="7d">7 Days (Scheduled cleanup not connected)</option>
+                    <option value="90d">90 Days (Scheduled cleanup not connected)</option>
                   </select>
+                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
+                    Note: Automatic message expiration job and end-to-end key verification are not connected yet.
+                  </p>
                 </div>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between gap-4">
@@ -1820,11 +1856,19 @@ export default function SettingsWorkspace() {
           {/* VIEW 11: LINKED DEVICES */}
           {activeSection === 'linked-devices' && (
             <div className="space-y-space-md">
-              <div className="flex items-center justify-between">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Sessions & Linked Devices</h2>
-                <button onClick={() => setShowQrModal(true)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md flex items-center gap-1.5 shadow-xs">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Current Session &amp; Linked Devices</h2>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">Multi-device QR linking and remote session revocation are not connected yet.</p>
+                </div>
+                <button
+                  type="button"
+                  disabled
+                  title="QR device linking is not connected yet"
+                  className="px-3.5 py-1.5 rounded-xl bg-surface-container text-on-surface-variant/60 font-label-md text-label-md flex items-center gap-1.5 cursor-not-allowed"
+                >
                   <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
-                  <span>Link New Device</span>
+                  <span>Link Device (Not connected)</span>
                 </button>
               </div>
 
@@ -1837,8 +1881,8 @@ export default function SettingsWorkspace() {
                       </div>
                       <div>
                         <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">{session.name}</h3>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant">{session.location} · IP: {session.ip}</p>
-                        <span className="font-code-sm text-[11px] text-tertiary font-medium">{session.active}</span>
+                        <p className="font-body-sm text-body-sm text-on-surface-variant">{session.label}</p>
+                        <span className="font-code-sm text-[11px] text-on-surface-variant font-medium">{session.active}</span>
                       </div>
                     </div>
                   </div>
@@ -1955,21 +1999,21 @@ export default function SettingsWorkspace() {
                     <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Synapse Engine Version</h3>
                     <p className="font-code-sm text-[12px] text-on-surface-variant">v1.0.0-release · React 18 / Vite 6 / Tailwind CSS / IndexedDB</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[11px] font-bold">● All Systems Operational</span>
+                  <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-bold">Core Chat Connected</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-sm pt-1">
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">MCP Gateway Latency</span>
-                    <p className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">14 ms</p>
+                    <span className="font-code-sm text-[11px] text-on-surface-variant">Auth &amp; Realtime Chat</span>
+                    <p className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">Supabase</p>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">Enclave Memory Handshake</span>
-                    <p className="font-headline-sm text-headline-sm text-secondary font-bold mt-0.5">Zero Retention</p>
+                    <span className="font-code-sm text-[11px] text-on-surface-variant">MCP Tool Gateway</span>
+                    <p className="font-headline-sm text-headline-sm text-on-surface-variant font-bold mt-0.5">Not connected</p>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">Active Model Enclaves</span>
-                    <p className="font-headline-sm text-headline-sm text-tertiary font-bold mt-0.5">Gemini 1.5 Pro</p>
+                    <span className="font-code-sm text-[11px] text-on-surface-variant">AI Agent Runtime</span>
+                    <p className="font-headline-sm text-headline-sm text-on-surface-variant font-bold mt-0.5">Not connected</p>
                   </div>
                 </div>
               </div>

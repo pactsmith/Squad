@@ -1,110 +1,142 @@
 // Synapse Auth & Session Store
-// Provides authentication state, Supabase profiles synchronization, and RBAC session persistence
+// Backed by Supabase Authentication (signInWithPassword, signUp, onAuthStateChange) and profiles table
 import { useState, useEffect } from 'react';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { chatStore } from './chatStore';
 import { apiService } from './apiService';
+import { syncManager } from './syncManager';
 
-const AUTH_STORAGE_KEY = 'synapse_auth_session_v1';
-
-// Seeded Dev Personas matching Supabase DB
-export const DEFAULT_PERSONAS = [
-  {
-    id: 'c1111111-1111-1111-1111-111111111111',
-    dbId: 'c1111111-1111-1111-1111-111111111111',
-    email: 'sachin@synapse.ai',
-    name: 'Sachin Varma',
-    role: 'Staff Eng · Systems',
-    avatar: 'SV',
-    defaultSquadRole: 'owner',
-    tagline: 'Squad Owner · Danger Zone Access'
-  },
-  {
-    id: 'c2222222-2222-2222-2222-222222222222',
-    dbId: 'c2222222-2222-2222-2222-222222222222',
-    email: 'aman@synapse.ai',
-    name: 'Aman Sharma',
-    role: 'Staff Systems Eng',
-    avatar: 'AS',
-    defaultSquadRole: 'admin',
-    tagline: 'Squad Admin · AI Pool & Approvals'
-  },
-  {
-    id: 'c3333333-3333-3333-3333-333333333333',
-    dbId: 'c3333333-3333-3333-3333-333333333333',
-    email: 'rahul@synapse.ai',
-    name: 'Rahul Sharma',
-    role: 'Staff AI Researcher',
-    avatar: 'RS',
-    defaultSquadRole: 'member',
-    tagline: 'Squad Member · Standard Contributor'
-  },
-  {
-    id: 'c4444444-4444-4444-4444-444444444444',
-    dbId: 'c4444444-4444-4444-4444-444444444444',
-    email: 'priya@synapse.ai',
-    name: 'Priya Shah',
-    role: 'Staff Product Manager',
-    avatar: 'PS',
-    defaultSquadRole: 'member',
-    tagline: 'Product Lead · Roadmap & GTM'
-  },
-  {
-    id: 'c5555555-5555-5555-5555-555555555555',
-    dbId: 'c5555555-5555-5555-5555-555555555555',
-    email: 'neha@synapse.ai',
-    name: 'Neha Kapoor',
-    role: 'Staff Systems Architect',
-    avatar: 'NK',
-    defaultSquadRole: 'member',
-    tagline: 'Systems Architect · Edge Telemetry'
-  }
-];
-
-function loadInitialAuth() {
-  if (typeof window === 'undefined') return { user: null, isAuthenticated: false };
-  try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.user && parsed.isAuthenticated) {
-        return parsed;
-      }
-    }
-  } catch (e) {
-    console.warn('Could not load auth from localStorage:', e);
-  }
-  return { user: null, isAuthenticated: false };
-}
-
-let authState = loadInitialAuth();
-let authListeners = new Set();
+let authState = {
+  user: null,
+  isAuthenticated: false,
+  isInitializing: Boolean(isSupabaseConfigured),
+  accessToken: null
+};
+const authListeners = new Set();
 
 function emitAuthChange() {
-  if (typeof window !== 'undefined') {
-    try {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authState));
-    } catch (e) {
-      console.warn('Could not persist auth to localStorage:', e);
-    }
-  }
   for (const listener of authListeners) {
     listener();
   }
 }
 
-// Synchronize initial active user with chatStore on startup
-if (authState.user && authState.isAuthenticated) {
-  if (chatStore.setActiveUser) {
-    chatStore.setActiveUser(authState.user.id, authState.user);
-  }
-  if (chatStore.loadSquadsFromSupabase) {
-    chatStore.loadSquadsFromSupabase(authState.user.id);
-  }
-  setTimeout(() => {
-    if (authStore?.refreshProfile && authState.user?.id) {
-      authStore.refreshProfile(authState.user.id);
+function mapProfileToUser(authUser, profile = null) {
+  const meta = authUser?.user_metadata || {};
+  const email = profile?.email || authUser?.email || '';
+  const fallbackName = meta.full_name || email.split('@')[0] || 'User';
+  const name = profile?.full_name || fallbackName;
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const fallbackAvatar = words.length > 1
+    ? (words[0][0] + words[1][0]).toUpperCase()
+    : name.slice(0, 2).toUpperCase() || 'U';
+
+  return {
+    id: profile?.id || authUser.id,
+    dbId: profile?.id || authUser.id,
+    email,
+    username: profile?.username || meta.username || email.split('@')[0] || '',
+    name,
+    role: profile?.role_title || meta.role_title || 'Software Engineer',
+    avatar: profile?.avatar_initials || fallbackAvatar,
+    avatarUrl: profile?.avatar_url || null,
+    bio: profile?.bio || '',
+    preferences: profile?.preferences || {},
+    tagline: profile?.bio || profile?.role_title || meta.role_title || 'Software Engineer'
+  };
+}
+
+async function hydrateFromSession(session) {
+  if (!session?.user) {
+    const hadUser = Boolean(authState.user);
+    authState = {
+      user: null,
+      isAuthenticated: false,
+      isInitializing: false,
+      accessToken: null
+    };
+    if (hadUser) {
+      syncManager.destroy?.({ skipOfflineUpdate: true });
+      if (supabase?.removeAllChannels) {
+        supabase.removeAllChannels().catch(() => {});
+      }
+      if (chatStore.resetUser) {
+        chatStore.resetUser();
+      }
     }
-  }, 0);
+    emitAuthChange();
+    return null;
+  }
+
+  const authUser = session.user;
+  const previousUserId = authState.user?.id;
+  let profile = null;
+
+  try {
+    const { data: byId } = await apiService.auth.getProfileById(authUser.id);
+    profile = byId;
+
+    if (!profile && authUser.email) {
+      const { data: byEmail } = await apiService.auth.getProfileByEmail(authUser.email);
+      profile = byEmail;
+    }
+
+    if (!profile && authUser.email) {
+      const meta = authUser.user_metadata || {};
+      const emailPrefix = authUser.email.split('@')[0] || 'user';
+      const cleanUsername = (meta.username || emailPrefix).toLowerCase().replace(/[^a-z0-9_]/g, '');
+      const fullName = meta.full_name || emailPrefix;
+      const { data: created } = await apiService.auth.upsertProfile({
+        id: authUser.id,
+        email: authUser.email,
+        username: cleanUsername,
+        full_name: fullName,
+        role_title: meta.role_title || 'Software Engineer'
+      });
+      if (created) profile = created;
+    }
+  } catch (err) {
+    console.warn('Could not load user profile during session hydration:', err);
+  }
+
+  const mappedUser = mapProfileToUser(authUser, profile);
+  authState = {
+    user: mappedUser,
+    isAuthenticated: true,
+    isInitializing: false,
+    accessToken: session.access_token || null
+  };
+  emitAuthChange();
+
+  if (previousUserId !== mappedUser.id) {
+    if (chatStore.setActiveUser) {
+      chatStore.setActiveUser(mappedUser.id, mappedUser);
+    }
+    if (chatStore.loadSquadsFromSupabase) {
+      chatStore.loadSquadsFromSupabase(mappedUser.id);
+    }
+  }
+
+  return mappedUser;
+}
+
+if (typeof window !== 'undefined' && isSupabaseConfigured && supabase) {
+  supabase.auth.getSession()
+    .then(({ data }) => hydrateFromSession(data?.session || null))
+    .catch((err) => {
+      console.warn('Supabase getSession error:', err);
+      authState = { ...authState, isInitializing: false };
+      emitAuthChange();
+    });
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') {
+      hydrateFromSession(null);
+    } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+      hydrateFromSession(session);
+    }
+  });
+} else {
+  authState = { ...authState, isInitializing: false };
 }
 
 export const authStore = {
@@ -112,167 +144,148 @@ export const authStore = {
     return authState.user;
   },
 
+  getAccessToken() {
+    return authState.accessToken;
+  },
+
   isAuthenticated() {
     return Boolean(authState.isAuthenticated && authState.user);
   },
 
-  // Log in with credentials, verifying against Supabase profiles via centralized apiService
+  isInitializing() {
+    return Boolean(authState.isInitializing);
+  },
+
+  // Sign in using Supabase Auth (supports email, or @username resolved via profiles lookup)
   async login(identifier, password) {
     const rawInput = (identifier || '').trim();
     if (!rawInput) {
-      return { success: false, error: 'Email or Username is required' };
+      return { success: false, error: 'Email or @username is required.' };
     }
-    const cleanIdentifier = rawInput.toLowerCase().replace(/^@/, '');
+    if (!password) {
+      return { success: false, error: 'Password is required.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, error: 'Supabase is not configured. Check your .env file.' };
+    }
 
-    let loggedInUser = null;
+    let targetEmail = rawInput.toLowerCase();
+    const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail);
 
-    // 1. Check seeded demo personas first (by email or username)
-    const foundPersona = DEFAULT_PERSONAS.find(
-      (p) => p.email.toLowerCase() === cleanIdentifier || (p.username && p.username.toLowerCase() === cleanIdentifier)
-    );
-
-    if (foundPersona) {
-      loggedInUser = { ...foundPersona };
-    } else {
-      // 2. Query Supabase profiles table via centralized apiService
+    if (!looksLikeEmail) {
+      // TODO: Replace client-side username-to-email lookup with a dedicated server-side RPC once profiles RLS restricts unauthenticated reads
       try {
+        const cleanIdentifier = rawInput.toLowerCase().replace(/^@/, '');
         const { data: profile } = await apiService.auth.getProfileByUsernameOrEmail(cleanIdentifier);
-
-        if (profile) {
-          loggedInUser = {
-            id: profile.id,
-            dbId: profile.id,
-            email: profile.email,
-            username: profile.username || cleanIdentifier,
-            name: profile.full_name,
-            role: profile.role_title || 'Software Engineer',
-            avatar: profile.avatar_initials || profile.full_name?.slice(0, 2).toUpperCase() || 'SV',
-            avatarUrl: profile.avatar_url || null,
-            bio: profile.bio || '',
-            defaultSquadRole: 'owner',
-            preferences: profile.preferences || {},
-            tagline: profile.bio || profile.role_title || 'Software Engineer'
+        if (!profile?.email) {
+          return {
+            success: false,
+            error: `Account "@${cleanIdentifier}" not found. Try signing in with your email address.`
           };
-        } else {
-          return { success: false, error: `Account "${rawInput}" not found. Please register a new account.` };
         }
+        targetEmail = profile.email.toLowerCase();
       } catch (err) {
-        console.warn('apiService auth login error:', err);
-        return { success: false, error: 'Unable to connect to authentication service.' };
+        return { success: false, error: 'Please sign in with your registered email address.' };
       }
     }
 
-    authState = {
-      user: loggedInUser,
-      isAuthenticated: true
-    };
-    emitAuthChange();
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: targetEmail,
+        password
+      });
 
-    // Sync active user in chat store and fetch their squads
-    if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(loggedInUser.id, loggedInUser);
-    }
-    if (chatStore.loadSquadsFromSupabase) {
-      chatStore.loadSquadsFromSupabase(loggedInUser.id);
-    }
+      if (error) {
+        return {
+          success: false,
+          error: error.message || 'Invalid login credentials.'
+        };
+      }
 
-    return { success: true, user: loggedInUser };
+      const user = await hydrateFromSession(data.session || { user: data.user });
+      return { success: true, user };
+    } catch (err) {
+      return { success: false, error: err.message || 'Unable to sign in.' };
+    }
   },
 
-  // Register a new user and create their Supabase profile via centralized apiService
+  // Register a new user via Supabase Auth signUp() and create/sync their profile
   async register({ email, username, password, name, roleTitle }) {
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, error: 'Supabase is not configured. Check your .env file.' };
+    }
+
     const trimmedEmail = (email || '').trim().toLowerCase();
-    const cleanUsername = (username || trimmedEmail.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '');
+    const cleanUsername = (username || trimmedEmail.split('@')[0] || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^@/, '')
+      .replace(/[^a-z0-9_]/g, '');
     const trimmedName = (name || '').trim() || cleanUsername;
-    const words = trimmedName.split(' ');
+    const trimmedRole = (roleTitle || '').trim() || 'Software Engineer';
+
+    if (!trimmedEmail) {
+      return { success: false, error: 'Work email is required.' };
+    }
+    if (!cleanUsername) {
+      return { success: false, error: 'Please choose a valid unique username.' };
+    }
+    if (!password || password.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters.' };
+    }
+
+    const words = trimmedName.split(/\s+/).filter(Boolean);
     const initials = words.length > 1
       ? (words[0][0] + words[1][0]).toUpperCase()
       : trimmedName.slice(0, 2).toUpperCase();
 
-    if (!cleanUsername) {
-      return { success: false, error: 'Please choose a valid unique username.' };
-    }
-
-    let createdUser = null;
-
     try {
-      // Check if username is already taken
+      // Best-effort uniqueness check for username
       const { data: userConflict } = await apiService.auth.getProfileByUsernameOrEmail(cleanUsername);
-      if (userConflict && userConflict.email.toLowerCase() !== trimmedEmail) {
+      if (userConflict && userConflict.email?.toLowerCase() !== trimmedEmail) {
         return { success: false, error: `Username "@${cleanUsername}" is already taken. Please choose another.` };
       }
 
-      const { data: newProf, error: regError } = await apiService.auth.upsertProfile({
+      const { data, error } = await supabase.auth.signUp({
         email: trimmedEmail,
-        username: cleanUsername,
-        full_name: trimmedName,
-        role_title: (roleTitle || '').trim() || 'Software Engineer',
-        avatar_initials: initials
+        password,
+        options: {
+          data: {
+            username: cleanUsername,
+            full_name: trimmedName,
+            role_title: trimmedRole
+          }
+        }
       });
 
-      if (regError) {
-        return { success: false, error: regError.message || 'Registration failed.' };
+      if (error) {
+        return { success: false, error: error.message || 'Registration failed.' };
       }
 
-      if (newProf) {
-        createdUser = {
-          id: newProf.id,
-          dbId: newProf.id,
-          email: newProf.email,
-          username: newProf.username || cleanUsername,
-          name: newProf.full_name,
-          role: newProf.role_title,
-          avatar: newProf.avatar_initials,
-          defaultSquadRole: 'owner',
-          preferences: {},
-          isNewUser: true,
-          tagline: newProf.role_title
+      if (data?.user && data?.session) {
+        await apiService.auth.upsertProfile({
+          id: data.user.id,
+          email: trimmedEmail,
+          username: cleanUsername,
+          full_name: trimmedName,
+          role_title: trimmedRole,
+          avatar_initials: initials
+        });
+        const user = await hydrateFromSession(data.session);
+        return { success: true, user };
+      }
+
+      if (data?.user && !data?.session) {
+        return {
+          success: false,
+          needsEmailConfirmation: true,
+          message: 'Account created! Please check your email inbox to confirm your address before signing in.'
         };
       }
-    } catch (e) {
-      console.warn('apiService auth register error:', e);
-      return { success: false, error: e.message || 'Registration failed' };
-    }
 
-    if (!createdUser) {
-      return { success: false, error: 'Could not create account.' };
-    }
-
-    authState = {
-      user: createdUser,
-      isAuthenticated: true
-    };
-    emitAuthChange();
-
-    if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(createdUser.id, createdUser);
-    }
-    if (chatStore.loadSquadsFromSupabase) {
-      chatStore.loadSquadsFromSupabase(createdUser.id);
-    }
-
-    return { success: true, user: createdUser };
-  },
-
-  // Switch between personas (Used by quick demo buttons on signin screen)
-  switchPersona(personaIdOrObj) {
-    const target = typeof personaIdOrObj === 'string'
-      ? DEFAULT_PERSONAS.find((p) => p.id === personaIdOrObj || p.dbId === personaIdOrObj || p.email.toLowerCase().includes(personaIdOrObj.toLowerCase()))
-      : personaIdOrObj;
-
-    if (!target) return;
-
-    authState = {
-      user: { ...target },
-      isAuthenticated: true
-    };
-    emitAuthChange();
-
-    if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(target.id, target);
-    }
-    if (chatStore.loadSquadsFromSupabase) {
-      chatStore.loadSquadsFromSupabase(target.id);
+      return { success: false, error: 'Could not complete registration.' };
+    } catch (err) {
+      return { success: false, error: err.message || 'Registration failed.' };
     }
   },
 
@@ -293,10 +306,10 @@ export const authStore = {
   },
 
   async refreshProfile(userId = authState.user?.id) {
-    if (!userId) return null;
+    if (!userId || !isSupabaseConfigured) return null;
     try {
       const { data: profile, error } = await apiService.auth.getProfileById(userId);
-      if (profile && !error) {
+      if (profile && !error && authState.user) {
         const updatedUser = {
           ...authState.user,
           id: profile.id,
@@ -306,7 +319,7 @@ export const authStore = {
           name: profile.full_name,
           role: profile.role_title || 'Software Engineer',
           bio: profile.bio || '',
-          avatar: profile.avatar_initials || (profile.full_name || 'ME').slice(0, 2).toUpperCase(),
+          avatar: profile.avatar_initials || (profile.full_name || 'U').slice(0, 2).toUpperCase(),
           avatarUrl: profile.avatar_url || null,
           preferences: {
             ...(authState.user?.preferences || {}),
@@ -357,10 +370,7 @@ export const authStore = {
     try {
       const { data: updatedProfile, error } = await apiService.auth.updateProfile(userId, updates);
       if (error) {
-        authState = {
-          ...authState,
-          user: previousUser
-        };
+        authState = { ...authState, user: previousUser };
         emitAuthChange();
         if (chatStore.setActiveUser) {
           chatStore.setActiveUser(userId, previousUser);
@@ -380,10 +390,7 @@ export const authStore = {
           avatarUrl: updatedProfile.avatar_url || null,
           preferences: updatedProfile.preferences || optimisticUser.preferences || {}
         };
-        authState = {
-          ...authState,
-          user: confirmedUser
-        };
+        authState = { ...authState, user: confirmedUser };
         emitAuthChange();
         if (chatStore.setActiveUser) {
           chatStore.setActiveUser(userId, confirmedUser);
@@ -393,10 +400,7 @@ export const authStore = {
 
       return { success: true, user: optimisticUser };
     } catch (err) {
-      authState = {
-        ...authState,
-        user: previousUser
-      };
+      authState = { ...authState, user: previousUser };
       emitAuthChange();
       return { success: false, error: err.message };
     }
@@ -424,25 +428,39 @@ export const authStore = {
     }
   },
 
-  logout() {
+  async logout() {
     const prevUserId = authState.user?.id;
     if (prevUserId) {
-      apiService.auth?.setOnlineStatus?.(prevUserId, false)?.catch?.(() => {});
+      await apiService.auth?.setOnlineStatus?.(prevUserId, false)?.catch?.(() => {});
     }
-    authState = {
-      user: null,
-      isAuthenticated: false
-    };
-    if (typeof window !== 'undefined') {
+
+    // Clear all active Realtime channels and in-memory chat state before revoking session
+    syncManager.destroy?.({ skipOfflineUpdate: true });
+    if (supabase?.removeAllChannels) {
       try {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
+        await supabase.removeAllChannels();
       } catch (e) {
-        console.warn('Could not remove auth session:', e);
+        console.warn('Error removing Supabase channels on logout:', e);
       }
     }
     if (chatStore.resetUser) {
       chatStore.resetUser();
     }
+
+    try {
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+    } catch (e) {
+      console.warn('Supabase signOut error:', e);
+    }
+
+    authState = {
+      user: null,
+      isAuthenticated: false,
+      isInitializing: false,
+      accessToken: null
+    };
     emitAuthChange();
   },
 
