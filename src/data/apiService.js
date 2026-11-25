@@ -261,7 +261,7 @@ export const apiService = {
 
     async updateMemberChatState(squadId, userId, updates) {
       if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
-      return backendRequest(`/squads/${encodeURIComponent(squadId)}`, {
+      return backendRequest(`/squads/${encodeURIComponent(squadId)}/members/${encodeURIComponent(userId)}/state`, {
         method: 'PATCH',
         body: JSON.stringify(updates)
       });
@@ -758,7 +758,39 @@ export const apiService = {
           (payload) => {
             const raw = payload.new;
             if (!raw) return;
-            if (onUpdate) onUpdate(raw);
+
+            let readBy = raw.read_by || [];
+            if (typeof readBy === 'string') {
+              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
+            }
+            let deliveredTo = raw.delivered_to || [];
+            if (typeof deliveredTo === 'string') {
+              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
+            }
+
+            const updated = {
+              id: raw.id,
+              time: raw.created_at ? new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
+              type: raw.type || 'message',
+              sender: raw.sender_name,
+              role: raw.role_title,
+              text: raw.text || raw.content || '',
+              isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
+              senderId: raw.sender_id,
+              isAgent: Boolean(raw.is_agent),
+              agentId: raw.agent_id,
+              toolUsed: raw.tool_used,
+              reactions: raw.reactions || {},
+              replyTo: raw.reply_to || null,
+              isPinned: Boolean(raw.is_pinned),
+              isStarred: Boolean(raw.is_starred),
+              forwarded: Boolean(raw.forwarded),
+              readBy: Array.isArray(readBy) ? readBy : [],
+              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
+              updatedAt: raw.updated_at
+            };
+
+            if (onUpdate) onUpdate(updated);
           }
         )
         .on(

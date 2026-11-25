@@ -180,7 +180,13 @@ export const chatStore = {
     for (const [id, chat] of Object.entries(storeChats)) {
       if (chat.type === 'direct') {
         // Direct messages are strictly private to participants
-        const isParticipant = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId));
+        const isParticipant =
+          (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) ||
+          chat.ownerId === userId ||
+          chat.owner_id === userId ||
+          chat.membership?.user_id === userId ||
+          Boolean(chat.userRole) ||
+          (chat.id && chat.id.includes(userId));
         if (isParticipant) {
           result[id] = hydrateChat(chat);
         }
@@ -188,7 +194,12 @@ export const chatStore = {
       }
 
       // Group squads: visible only if user is member or creator/owner
-      const isMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) || chat.ownerId === userId;
+      const isMember =
+        (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) ||
+        chat.ownerId === userId ||
+        chat.owner_id === userId ||
+        chat.membership?.user_id === userId ||
+        Boolean(chat.userRole);
       if (isMember) {
         result[id] = hydrateChat(chat);
       }
@@ -239,7 +250,8 @@ export const chatStore = {
             isWarning: Boolean(s.is_warning),
             description: s.description || '',
             tags: s.tags || [],
-            ownerId: s.ownerId,
+            ownerId: s.ownerId || s.owner_id,
+            userRole: s.userRole || s.user_role || s.membership?.role || existingSquad.userRole || 'member',
             governance: s.governance || existingSquad.governance || {
               membersCanInvite: true,
               adminOnlyMessaging: false,
@@ -247,18 +259,24 @@ export const chatStore = {
               aiRecordingConsentRequired: true,
               allowMemberAgentInvoking: true
             },
-            humans: s.humans || existingSquad.humans || [],
+            humans: (Array.isArray(s.humans) && s.humans.length > 0)
+              ? s.humans
+              : (Array.isArray(existingSquad.humans) && existingSquad.humans.length > 0)
+                ? existingSquad.humans
+                : [{ id: userId, dbId: userId, role: s.user_role || 'member' }],
             router: existingSquad.router || {
               id: 'workspace-router',
               name: 'Workspace Router',
               role: 'Background orchestration',
               status: 'Active'
             },
-            permanentAgentIds: s.permanentAgentIds || existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'],
+            permanentAgentIds: s.permanentAgentIds || s.permanent_agent_ids || existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'],
             temporaryAgents: existingSquad.temporaryAgents || [],
             connectedTools: Array.isArray(s.connectedTools)
               ? s.connectedTools
-              : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : []),
+              : (Array.isArray(s.connected_tools)
+                ? s.connected_tools
+                : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : [])),
             activities: existingSquad.activities || [],
             messages: dbMsgs || [],
             lastActivity: (dbMsgs && dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) 
@@ -271,12 +289,12 @@ export const chatStore = {
               const readBy = Array.isArray(m.readBy) ? m.readBy : [];
               return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
             }).length,
-            isPinned: s.isPinned ?? existingSquad.isPinned ?? false,
-            isArchived: s.isArchived ?? existingSquad.isArchived ?? false,
-            isMuted: s.isMuted ?? existingSquad.isMuted ?? false,
-            isUnread: s.isUnread ?? existingSquad.isUnread ?? false,
-            isFavourite: s.isFavourite ?? existingSquad.isFavourite ?? false,
-            clearedAt: s.clearedAt || existingSquad.clearedAt || null
+            isPinned: s.isPinned ?? s.is_pinned ?? existingSquad.isPinned ?? false,
+            isArchived: s.isArchived ?? s.is_archived ?? existingSquad.isArchived ?? false,
+            isMuted: s.isMuted ?? s.is_muted ?? existingSquad.isMuted ?? false,
+            isUnread: s.isUnread ?? s.is_unread ?? existingSquad.isUnread ?? false,
+            isFavourite: s.isFavourite ?? s.is_favourite ?? existingSquad.isFavourite ?? false,
+            clearedAt: s.clearedAt || s.cleared_at || s.membership?.cleared_at || existingSquad.clearedAt || null
           };
         }
         storeChats = nextChats;
@@ -1123,13 +1141,15 @@ export const chatStore = {
   getUserRole(chatId, userId = activeUserId) {
     if (!chatId) return null;
     const chat = storeChats[chatId];
-    if (!chat || chat.type === 'direct' || !chat.humans) return null;
-    if (chat.ownerId === userId) return 'owner';
+    if (!chat || chat.type === 'direct') return null;
+    if (chat.ownerId === userId || chat.owner_id === userId) return 'owner';
+    if (chat.userRole) return chat.userRole;
+    if (chat.membership?.role) return chat.membership.role;
     const member = (chat.humans || []).filter(Boolean).find((h) => h && (h.id === userId || h.dbId === userId));
     if (member?.isOwner) return 'owner';
     if (chat.createdBy && member?.name && chat.createdBy === member.name) return 'owner';
     if (member?.isAdmin) return 'admin';
-    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : (member ? 'member' : null);
+    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : (member ? 'member' : 'member');
   },
 
   // Update squad governance configuration (Squad groups only)
