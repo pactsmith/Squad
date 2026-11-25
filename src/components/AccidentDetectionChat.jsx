@@ -209,8 +209,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               replyTo: updated.replyTo || null,
               isPinned: updated.isPinned,
               isStarred: updated.isStarred,
-              readBy: updated.readBy || [],
-              deliveredTo: updated.deliveredTo || []
+              readBy: updated.readBy || updated.read_by || [],
+              read_by: updated.read_by || updated.readBy || [],
+              deliveredTo: updated.deliveredTo || updated.delivered_to || [],
+              delivered_to: updated.delivered_to || updated.deliveredTo || []
             });
           }
         },
@@ -2186,8 +2188,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
                   {msg.isSelf && (() => {
                     const currentUid = currentUser?.id || currentUser?.dbId || 'user';
-                    const otherReaders = Array.isArray(msg.readBy) ? msg.readBy.filter((r) => r.user_id !== currentUid && r.user_id !== msg.senderId) : [];
-                    const otherDelivered = Array.isArray(msg.deliveredTo) ? msg.deliveredTo.filter((d) => d.user_id !== currentUid && d.user_id !== msg.senderId) : [];
+                    const rawReadBy = Array.isArray(msg.readBy) ? msg.readBy : Array.isArray(msg.read_by) ? msg.read_by : [];
+                    const rawDeliveredTo = Array.isArray(msg.deliveredTo) ? msg.deliveredTo : Array.isArray(msg.delivered_to) ? msg.delivered_to : [];
+                    const senderId = msg.senderId || msg.sender_id || currentUid;
+
+                    const otherReaders = rawReadBy.filter((r) => r && (r.user_id !== currentUid && r.userId !== currentUid) && (r.user_id !== senderId && r.userId !== senderId));
+                    const otherDelivered = rawDeliveredTo.filter((d) => d && (d.user_id !== currentUid && d.userId !== currentUid) && (d.user_id !== senderId && d.userId !== senderId));
                     const isRead = otherReaders.length > 0;
                     const isDelivered = otherDelivered.length > 0 || isRead;
 
@@ -2197,7 +2203,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           // Double Blue Tick (Seen / Read by recipient)
                           <span 
                             className="material-symbols-outlined text-[16px] text-primary transition-colors font-medium" 
-                            title={`Read by ${otherReaders.map((r) => r.user_name || 'Recipient').join(', ')}`}
+                            title={`Read by ${otherReaders.map((r) => r.user_name || r.userName || 'Recipient').join(', ')}`}
                           >
                             done_all
                           </span>
@@ -2205,7 +2211,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                           // Double Grey Tick (Delivered to recipient device)
                           <span 
                             className="material-symbols-outlined text-[16px] text-outline transition-colors" 
-                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || 'Recipient').join(', ')}`}
+                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || d.userName || 'Recipient').join(', ')}`}
                           >
                             done_all
                           </span>
@@ -2952,7 +2958,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       {/* MODAL: MESSAGE INFO */}
       {messageInfoModal && (
         <MessageInfoModal
-          message={messageInfoModal}
+          message={messages.find((m) => m.id === messageInfoModal.id) || messageInfoModal}
           currentChat={currentChat}
           currentUser={currentUser}
           onClose={() => setMessageInfoModal(null)}

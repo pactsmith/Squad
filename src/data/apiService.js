@@ -451,6 +451,7 @@ export const apiService = {
             text: msg.text || msg.content || '',
             isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
             senderId: msg.sender_id,
+            sender_id: msg.sender_id,
             isAgent: Boolean(msg.is_agent),
             agentId: msg.agent_id,
             toolUsed: msg.tool_used,
@@ -460,7 +461,9 @@ export const apiService = {
             isStarred: Boolean(msg.is_starred),
             forwarded: Boolean(msg.forwarded),
             readBy: Array.isArray(readBy) ? readBy : [],
+            read_by: Array.isArray(readBy) ? readBy : [],
             deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
+            delivered_to: Array.isArray(deliveredTo) ? deliveredTo : [],
             createdAt: msg.created_at
           };
         });
@@ -579,19 +582,21 @@ export const apiService = {
       });
     },
 
-    async markMessagesAsDelivered(squadId, userId) {
+    async markMessagesAsDelivered(squadId, userId, messageIds = null, userName = null) {
       if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      const ids = Array.isArray(messageIds) && messageIds.length > 0 ? messageIds : null;
       return backendRequest('/messages/delivered', {
         method: 'POST',
-        body: JSON.stringify({ squad_id: squadId, user_id: userId, message_ids: [squadId] })
+        body: JSON.stringify({ squad_id: squadId, user_id: userId, message_ids: ids, user_name: userName })
       });
     },
 
-    async markMessagesAsRead(squadId, userId) {
+    async markMessagesAsRead(squadId, userId, messageIds = null, userName = null) {
       if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      const ids = Array.isArray(messageIds) && messageIds.length > 0 ? messageIds : null;
       return backendRequest('/messages/read', {
         method: 'POST',
-        body: JSON.stringify({ squad_id: squadId, user_id: userId, message_ids: [squadId] })
+        body: JSON.stringify({ squad_id: squadId, user_id: userId, message_ids: ids, user_name: userName })
       });
     },
 
@@ -778,6 +783,7 @@ export const apiService = {
               text: raw.text || raw.content || '',
               isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
               senderId: raw.sender_id,
+              sender_id: raw.sender_id,
               isAgent: Boolean(raw.is_agent),
               agentId: raw.agent_id,
               toolUsed: raw.tool_used,
@@ -787,7 +793,9 @@ export const apiService = {
               isStarred: Boolean(raw.is_starred),
               forwarded: Boolean(raw.forwarded),
               readBy: Array.isArray(readBy) ? readBy : [],
+              read_by: Array.isArray(readBy) ? readBy : [],
               deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
+              delivered_to: Array.isArray(deliveredTo) ? deliveredTo : [],
               updatedAt: raw.updated_at
             };
 

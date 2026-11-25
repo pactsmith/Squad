@@ -465,10 +465,20 @@ export const chatStore = {
   // Update a message
   updateMessage(chatId, messageId, updates) {
     if (!storeChats[chatId]) return;
+    let targetMsg = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      messages: (storeChats[chatId].messages || []).map((m) => (m.id === messageId ? { ...m, ...updates } : m))
+      messages: (storeChats[chatId].messages || []).map((m) => {
+        if (m.id === messageId) {
+          targetMsg = { ...m, ...updates };
+          return targetMsg;
+        }
+        return m;
+      })
     };
+    if (targetMsg) {
+      idbStorage.putMessage(targetMsg).catch(() => {});
+    }
     emitChange();
   },
 
@@ -546,17 +556,18 @@ export const chatStore = {
     if (!storeChats[chatId] || !userId) return;
     const nowIso = new Date().toISOString();
     let hasChanges = false;
+    const updatedMsgs = [];
 
     storeChats[chatId] = {
       ...storeChats[chatId],
       isUnread: false,
       unreadCount: 0,
       messages: (storeChats[chatId].messages || []).map((m) => {
-        if (!m || m.isSelf || m.senderId === userId || m.sender === userName) return m;
-        const readBy = Array.isArray(m.readBy) ? [...m.readBy] : [];
-        const deliveredTo = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : [];
-        const alreadyRead = readBy.some((r) => r.user_id === userId);
-        const alreadyDelivered = deliveredTo.some((d) => d.user_id === userId);
+        if (!m || m.isSelf || m.senderId === userId || m.sender_id === userId || m.sender === userName) return m;
+        const readBy = Array.isArray(m.readBy) ? [...m.readBy] : Array.isArray(m.read_by) ? [...m.read_by] : [];
+        const deliveredTo = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : Array.isArray(m.delivered_to) ? [...m.delivered_to] : [];
+        const alreadyRead = readBy.some((r) => r.user_id === userId || r.userId === userId);
+        const alreadyDelivered = deliveredTo.some((d) => d.user_id === userId || d.userId === userId);
 
         let changed = false;
         if (!alreadyDelivered) {
@@ -570,26 +581,27 @@ export const chatStore = {
           readBy.push({ user_id: userId, user_name: userName, read_at: nowIso });
         }
         if (changed) {
-          return { ...m, readBy, deliveredTo };
+          const mod = { ...m, readBy, read_by: readBy, deliveredTo, delivered_to: deliveredTo };
+          updatedMsgs.push(mod);
+          return mod;
         }
         return m;
       })
     };
 
-    if (hasChanges) {
-      emitChange();
-      const currentMsgs = storeChats[chatId].messages || [];
-      const latestMsg = currentMsgs.length > 0 ? currentMsgs[currentMsgs.length - 1] : null;
-      // High-performance O(1) watermark update
-      apiService.messages.markSquadAsRead(chatId, userId, latestMsg?.id, latestMsg?.createdAt).catch(console.warn);
-      apiService.messages.markMessagesAsDelivered(chatId, userId, userName).catch(console.warn);
-      apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
-    } else {
-      const currentMsgs = storeChats[chatId].messages || [];
-      const latestMsg = currentMsgs.length > 0 ? currentMsgs[currentMsgs.length - 1] : null;
-      apiService.messages.markSquadAsRead(chatId, userId, latestMsg?.id, latestMsg?.createdAt).catch(console.warn);
-      emitChange();
+    if (updatedMsgs.length > 0) {
+      idbStorage.putMessages(updatedMsgs).catch(() => {});
     }
+
+    const currentMsgs = storeChats[chatId].messages || [];
+    const latestMsg = currentMsgs.length > 0 ? currentMsgs[currentMsgs.length - 1] : null;
+    const unreadMessageIds = updatedMsgs.map((m) => m.id);
+
+    // High-performance O(1) watermark update and Supabase read receipt broadcast
+    apiService.messages.markSquadAsRead(chatId, userId, latestMsg?.id, latestMsg?.createdAt).catch(console.warn);
+    apiService.messages.markMessagesAsDelivered(chatId, userId, unreadMessageIds.length > 0 ? unreadMessageIds : null, userName).catch(console.warn);
+    apiService.messages.markMessagesAsRead(chatId, userId, unreadMessageIds.length > 0 ? unreadMessageIds : null, userName).catch(console.warn);
+    emitChange();
   },
 
   // Toggle emoji reaction on a message (Strictly ONE reaction per user per message) & sync to Supabase Realtime
