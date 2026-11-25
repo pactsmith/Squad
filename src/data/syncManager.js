@@ -18,7 +18,9 @@ class SyncManager {
     this.unsubscribeChannel = null;
     this.squadSubscriptions = new Map();
     this.chatStoreUnsubscribe = null;
-    this.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    this.isOnline = typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+      ? navigator.onLine
+      : true;
     this.status = 'idle'; // 'idle' | 'connecting' | 'connected' | 'syncing' | 'offline'
     this.lastSyncedAt = null;
     this.listeners = new Set();
