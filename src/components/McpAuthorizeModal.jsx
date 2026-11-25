@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 
@@ -39,25 +39,53 @@ const DEFAULT_PROVIDER_SCOPES = {
   ]
 };
 
-export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) {
-  const currentUser = useAuthStore((s) => s.user) || {};
-  const userId = currentUser.id || currentUser.dbId || 'u_default';
+function normalizeProvider(item) {
+  if (!item) return 'custom';
+  let p = (item.provider || item.id || '').toLowerCase().replace('mcp-', '');
+  if (p === 'search') return 'brave_search';
+  if (p === 'filesystem') return 'files';
+  return p;
+}
 
-  const [authMethod, setAuthMethod] = useState(
-    item?.auth_types?.includes('oauth') || !item?.auth_types ? 'oauth' : 'token'
-  );
-  const [accountEmail, setAccountEmail] = useState(currentUser.email || '');
+export default function McpAuthorizeModal({
+  isOpen,
+  item,
+  onClose,
+  onSuccess,
+  userId: propUserId,
+  currentUser: propUser
+}) {
+  const auth = useAuthStore();
+  const currentAuthUser = auth?.getCurrentUser?.() || {};
+  const currentUser = propUser || currentAuthUser;
+  const userId = propUserId || currentUser.id || currentUser.dbId || currentAuthUser.id || currentAuthUser.dbId || 'user';
+
+  const [authMethod, setAuthMethod] = useState('oauth');
+  const [accountEmail, setAccountEmail] = useState('');
   const [tokenInput, setTokenInput] = useState('');
   const [authStep, setAuthStep] = useState('idle'); // 'idle' | 'authorizing' | 'success' | 'error'
   const [authProgress, setAuthProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
   const [validationError, setValidationError] = useState('');
 
+  // Reset form and state whenever modal opens or active item changes
+  useEffect(() => {
+    if (isOpen && item) {
+      setAuthStep('idle');
+      setAuthProgress(0);
+      setStatusMessage('');
+      setValidationError('');
+      setTokenInput('');
+      setAccountEmail(currentUser.email || currentAuthUser.email || '');
+      setAuthMethod(item.auth_types?.includes('oauth') || !item.auth_types ? 'oauth' : 'token');
+    }
+  }, [isOpen, item]);
+
   if (!isOpen || !item) return null;
 
-  const providerKey = (item.provider || item.id || '').toLowerCase().replace('mcp-', '');
-  const scopes = DEFAULT_PROVIDER_SCOPES[providerKey] || [
-    { name: 'Read Access', desc: 'Discover and query tool capabilities', sensitive: false },
+  const normalizedProvider = normalizeProvider(item);
+  const scopes = DEFAULT_PROVIDER_SCOPES[normalizedProvider] || [
+    { name: 'Read Access', desc: 'Discover and query tool capabilities via MCP tools/list', sensitive: false },
     { name: 'Execute Tools', desc: 'Autonomous execution in AI squad conversations', sensitive: false }
   ];
 
@@ -82,15 +110,15 @@ export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) 
       // Step 3: Call backend to register and test MCP tool list
       const payload = {
         user_id: userId,
-        provider: item.provider || item.id,
+        provider: normalizedProvider,
         name: item.name,
         auth_type: 'oauth',
         credentials: {
-          token: `oauth_${item.provider || item.id}_${Date.now()}`
+          token: `oauth_${normalizedProvider}_${Date.now()}`
         },
         metadata: {
-          account: accountEmail.trim() || currentUser.email || 'authorized_user',
-          connected_by: currentUser.name || 'User',
+          account: accountEmail.trim() || currentUser.email || currentAuthUser.email || 'authorized_user',
+          connected_by: currentUser.name || currentAuthUser.name || 'User',
           auth_flow: 'oauth2_consent_grant',
           scopes: item.default_scopes || scopes.map((s) => s.name)
         }
@@ -105,7 +133,7 @@ export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) 
         setTimeout(() => {
           if (onSuccess) onSuccess(res.data);
           onClose();
-        }, 800);
+        }, 600);
       } else {
         setAuthStep('error');
         setValidationError(res.error || 'OAuth authorization failed. Please try again.');
@@ -136,21 +164,21 @@ export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) 
     setStatusMessage('Validating token credentials with endpoint...');
 
     try {
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 450));
       setAuthProgress(70);
       setStatusMessage('Encrypting token with AES-GCM and discovering tools...');
 
       const payload = {
         user_id: userId,
-        provider: item.provider || item.id,
+        provider: normalizedProvider,
         name: item.name,
         auth_type: 'token',
         credentials: {
           token: tokenInput.trim()
         },
         metadata: {
-          account: accountEmail.trim() || currentUser.email || 'authorized_user',
-          connected_by: currentUser.name || 'User',
+          account: accountEmail.trim() || currentUser.email || currentAuthUser.email || 'authorized_user',
+          connected_by: currentUser.name || currentAuthUser.name || 'User',
           auth_flow: 'personal_access_token'
         }
       };
@@ -164,7 +192,7 @@ export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) 
         setTimeout(() => {
           if (onSuccess) onSuccess(res.data);
           onClose();
-        }, 800);
+        }, 600);
       } else {
         setAuthStep('error');
         setValidationError(res.error || 'Token authorization failed.');
@@ -223,7 +251,7 @@ export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) 
                 {currentUser.name || 'Current User'}
               </span>
               <span className="font-code-sm text-on-surface-variant text-[11px]">
-                {currentUser.email || 'No email attached'}
+                {currentUser.email || accountEmail || 'Authenticated Session'}
               </span>
             </div>
           </div>
@@ -329,9 +357,9 @@ export default function McpAuthorizeModal({ isOpen, item, onClose, onSuccess }) 
                   setValidationError('');
                 }}
                 placeholder={
-                  item.provider === 'github'
+                  normalizedProvider === 'github'
                     ? 'ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
-                    : item.provider === 'slack'
+                    : normalizedProvider === 'slack'
                     ? 'xoxb-xxxxxxxxxxxxxxxxxxxxxxxx'
                     : 'Paste your secret API / access token'
                 }

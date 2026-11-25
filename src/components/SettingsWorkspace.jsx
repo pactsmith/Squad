@@ -293,6 +293,27 @@ export default function SettingsWorkspace() {
     return unsub;
   }, []);
 
+  // Sync MCP gateways with actual user connections from backend
+  useEffect(() => {
+    const uId = currentUser?.id || currentUser?.dbId;
+    if (!uId) return;
+    apiService.integrations.getConnections(uId).then((res) => {
+      const activeConns = res.data?.connections || [];
+      if (activeConns.length > 0) {
+        setMcpServers(prev => {
+          return prev.map(s => {
+            const providerKey = (s.provider || s.id).replace('mcp-', '');
+            const matchingConn = activeConns.find(c => c.provider === providerKey || (providerKey === 'search' && c.provider === 'brave_search'));
+            if (matchingConn && matchingConn.status === 'connected') {
+              return { ...s, active: true, status: 'Connected', latency: s.latency || '14ms' };
+            }
+            return s;
+          });
+        });
+      }
+    }).catch(console.warn);
+  }, [currentUser?.id, currentUser?.dbId]);
+
   const getDeviceInfo = () => {
     if (typeof window === 'undefined') return 'Desktop Browser';
     const ua = navigator.userAgent;
@@ -429,13 +450,20 @@ export default function SettingsWorkspace() {
 
   const handleMcpAuthSuccess = (connectionData) => {
     if (!authorizingMcpServer) return;
+    const providerKey = (authorizingMcpServer.provider || authorizingMcpServer.id).replace('mcp-', '');
     setMcpServers(prev => {
-      const updated = prev.map(s => s.id === authorizingMcpServer.id ? {
-        ...s,
-        active: true,
-        status: 'Connected',
-        latency: s.latency || '12ms'
-      } : s);
+      const updated = prev.map(s => {
+        const sKey = (s.provider || s.id).replace('mcp-', '');
+        if (s.id === authorizingMcpServer.id || sKey === providerKey || (sKey === 'search' && providerKey === 'brave_search')) {
+          return {
+            ...s,
+            active: true,
+            status: 'Connected',
+            latency: s.latency || '12ms'
+          };
+        }
+        return s;
+      });
       authStore.updatePreferences({ mcpServers: updated });
       return updated;
     });
@@ -2044,6 +2072,8 @@ export default function SettingsWorkspace() {
       <McpAuthorizeModal
         isOpen={!!authorizingMcpServer}
         item={authorizingMcpServer}
+        userId={currentUser?.id || currentUser?.dbId}
+        currentUser={currentUser}
         onClose={() => setAuthorizingMcpServer(null)}
         onSuccess={handleMcpAuthSuccess}
       />

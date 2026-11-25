@@ -663,9 +663,11 @@ export default function IntegrationsWorkspace() {
       <McpAuthorizeModal
         isOpen={!!connectModalItem}
         item={connectModalItem}
+        userId={userId}
+        currentUser={currentUser}
         onClose={() => setConnectModalItem(null)}
         onSuccess={async (connData) => {
-          triggerToast(`🎉 Successfully authorized and connected ${connectModalItem.name}!`);
+          triggerToast(`🎉 Successfully authorized and connected ${connectModalItem?.name || 'integration'}!`);
           setConnectModalItem(null);
           await loadData();
         }}

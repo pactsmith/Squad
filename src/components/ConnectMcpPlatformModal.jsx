@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useChatStore } from '../data/chatStore';
+import { useAuthStore } from '../data/authStore';
 import McpAuthorizeModal from './McpAuthorizeModal';
 
 const MCP_PLATFORMS = [
@@ -72,6 +73,9 @@ const MCP_PLATFORMS = [
 ];
 
 export default function ConnectMcpPlatformModal({ chat, onClose }) {
+  const auth = useAuthStore();
+  const currentUser = auth?.getCurrentUser?.() || {};
+  const userId = currentUser.id || currentUser.dbId || 'user';
   const store = useChatStore();
   const currentTools = chat?.connectedTools || chat?.tools || [];
 
@@ -351,6 +355,8 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
       <McpAuthorizeModal
         isOpen={!!authorizingPlatform}
         item={authorizingPlatform}
+        userId={userId}
+        currentUser={currentUser}
         onClose={() => setAuthorizingPlatform(null)}
         onSuccess={handlePlatformAuthSuccess}
       />
