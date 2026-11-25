@@ -988,6 +988,7 @@ export default function SettingsWorkspace() {
                       return (
                         <div
                           key={preset.id}
+                          data-wallpaper-preset={preset.id}
                           onClick={() => handleWallpaperSelect(preset.id)}
                           className={`p-3 rounded-xl cursor-pointer border transition-all flex flex-col justify-between h-28 relative overflow-hidden ${
                             isSelected

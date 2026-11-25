@@ -347,7 +347,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // Handle message sending
   const handleSendMessage = async (e) => {
     e?.preventDefault();
-    if (!messageInput.trim() || isSending) return;
+    const userText = (messageInput || messageInputRef.current?.value || '').trim();
+    if (!userText || isSending) return;
 
     // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
     if (currentChat?.type === 'group' && currentChat?.governance?.adminOnlyMessaging && !isAdminOrOwner) {
@@ -355,7 +356,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       return;
     }
 
-    const userText = messageInput.trim();
     const activeReplyTo = replyingTo ? {
       id: replyingTo.id,
       sender: replyingTo.sender,
@@ -363,6 +363,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     } : null;
 
     setMessageInput('');
+    if (messageInputRef.current) messageInputRef.current.value = '';
     setReplyingTo(null);
     setIsSending(true);
 
@@ -411,7 +412,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       setIsSending(false);
 
       if (error) {
-        console.error('Failed to send message to Supabase:', error);
+        console.warn('Failed to send message to Supabase, queued for retry:', error);
         syncManager.queueAction('SEND_MESSAGE', messagePayload);
         showToastFeedback('Network interrupted · Message queued to retry');
       }
@@ -1091,6 +1092,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             return (
               <div
                 key={chat.id}
+                data-chat-id={chat.id}
                 onClick={() => {
                   setSelectedChat(chat.id);
                   if (chat.isUnread || (chat.unreadCount > 0)) {

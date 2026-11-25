@@ -129,6 +129,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
             </label>
             <input
               type="text"
+              data-squad-name-input="true"
               required
               value={title}
               onChange={(e) => { setTitle(e.target.value); setErrorMsg(''); }}
@@ -295,6 +296,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
             </button>
             <button
               type="submit"
+              data-create-squad-submit="true"
               disabled={isSubmitting}
               className="px-5 py-2 text-xs font-semibold rounded-xl bg-primary text-white shadow-md hover:bg-primary/95 transition-all flex items-center gap-1.5"
             >
