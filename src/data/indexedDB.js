@@ -434,6 +434,102 @@ class IndexedDBStorage {
       }
     });
   }
+
+  // ==========================================
+  // STORAGE STATS & CACHE PURGE OPERATIONS
+  // ==========================================
+
+  async getStats() {
+    const db = await this.getDB();
+    if (!db) {
+      return {
+        squadsCount: this.memoryFallback.squads.size,
+        messagesCount: this.memoryFallback.messages.size,
+        queueCount: this.memoryFallback.queue.length,
+        metaCount: this.memoryFallback.meta.size
+      };
+    }
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(['squads', 'messages', 'offline_queue', 'sync_meta'], 'readonly');
+        let squadsCount = 0;
+        let messagesCount = 0;
+        let queueCount = 0;
+        let metaCount = 0;
+
+        const squadsReq = tx.objectStore('squads').count();
+        squadsReq.onsuccess = () => { squadsCount = squadsReq.result || 0; };
+
+        const msgsReq = tx.objectStore('messages').count();
+        msgsReq.onsuccess = () => { messagesCount = msgsReq.result || 0; };
+
+        const queueReq = tx.objectStore('offline_queue').count();
+        queueReq.onsuccess = () => { queueCount = queueReq.result || 0; };
+
+        const metaReq = tx.objectStore('sync_meta').count();
+        metaReq.onsuccess = () => { metaCount = metaReq.result || 0; };
+
+        tx.oncomplete = () => {
+          resolve({ squadsCount, messagesCount, queueCount, metaCount });
+        };
+        tx.onerror = () => {
+          resolve({
+            squadsCount: this.memoryFallback.squads.size,
+            messagesCount: this.memoryFallback.messages.size,
+            queueCount: this.memoryFallback.queue.length,
+            metaCount: this.memoryFallback.meta.size
+          });
+        };
+      } catch {
+        resolve({
+          squadsCount: this.memoryFallback.squads.size,
+          messagesCount: this.memoryFallback.messages.size,
+          queueCount: this.memoryFallback.queue.length,
+          metaCount: this.memoryFallback.meta.size
+        });
+      }
+    });
+  }
+
+  async clearMessages() {
+    this.memoryFallback.messages.clear();
+    const db = await this.getDB();
+    if (!db) return true;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('messages', 'readwrite');
+        tx.objectStore('messages').clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  async clearAllCache() {
+    this.memoryFallback.messages.clear();
+    this.memoryFallback.queue = [];
+    this.memoryFallback.meta.clear();
+
+    const db = await this.getDB();
+    if (!db) return true;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(['messages', 'offline_queue', 'sync_meta'], 'readwrite');
+        tx.objectStore('messages').clear();
+        tx.objectStore('offline_queue').clear();
+        tx.objectStore('sync_meta').clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
 }
 
 export const idbStorage = new IndexedDBStorage();

@@ -50,6 +50,23 @@ export default function App() {
     }
   }, [currentUser?.id]);
 
+  // Apply accessibility classes based on user preferences
+  useEffect(() => {
+    const toggles = currentUser?.preferences?.toggles || {};
+    if (typeof document !== 'undefined') {
+      if (toggles.reducedMotion) {
+        document.documentElement.classList.add('reduced-motion');
+      } else {
+        document.documentElement.classList.remove('reduced-motion');
+      }
+      if (toggles.highContrast) {
+        document.documentElement.classList.add('high-contrast');
+      } else {
+        document.documentElement.classList.remove('high-contrast');
+      }
+    }
+  }, [currentUser?.preferences?.toggles?.reducedMotion, currentUser?.preferences?.toggles?.highContrast]);
+
   if (!isAuthenticated) {
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
   }

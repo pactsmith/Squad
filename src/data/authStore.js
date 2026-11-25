@@ -308,7 +308,10 @@ export const authStore = {
           bio: profile.bio || '',
           avatar: profile.avatar_initials || (profile.full_name || 'ME').slice(0, 2).toUpperCase(),
           avatarUrl: profile.avatar_url || null,
-          preferences: profile.preferences || authState.user?.preferences || {}
+          preferences: {
+            ...(authState.user?.preferences || {}),
+            ...((profile.preferences && typeof profile.preferences === 'object') ? profile.preferences : {})
+          }
         };
         authState = {
           ...authState,

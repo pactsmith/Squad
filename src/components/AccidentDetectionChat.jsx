@@ -14,19 +14,25 @@ import MessageInfoModal from './MessageInfoModal';
 import ForwardMessageModal from './ForwardMessageModal';
 import AskAiModal from './AskAiModal';
 import DeleteMessageModal from './DeleteMessageModal';
-import { authStore } from '../data/authStore';
+import { authStore, useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
 import { formatLastSeen } from '../data/timeUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
-  const currentUser = authStore.getCurrentUser() || store.getActiveUser() || {
+  const auth = useAuthStore();
+  const currentUser = auth.getCurrentUser() || authStore.getCurrentUser() || store.getActiveUser() || {
     id: 'user',
     name: 'Team Member',
     role: 'Software Engineer',
     avatar: 'TM'
   };
+  const userPreferences = currentUser?.preferences || {};
+  const wallpaper = userPreferences.wallpaper || 'doodle';
+  const doodleOpacity = userPreferences.doodleOpacity ?? 0.08;
+  const fontScale = userPreferences.fontScale ?? 14;
+  const enterToSend = userPreferences.toggles?.enterToSend ?? true;
   const chatsMap = store.getChats(currentUser?.id);
 
   const [selectedChat, setSelectedChat] = useState(null);
@@ -1231,8 +1237,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
       {/* 2. MAIN CONVERSATION / VIDEO STAGE COLUMN */}
       <section className="flex flex-col flex-1 h-full min-w-0 bg-surface relative overflow-hidden">
-        {/* Fixed WhatsApp/Telegram Vector Doodle Background Pattern Layer */}
-        <div className="chat-doodle-bg" aria-hidden="true" />
+        {/* Dynamic Vector/Pattern Wallpaper Background Layer */}
+        <div 
+          className={`chat-doodle-bg chat-wallpaper-${wallpaper}`} 
+          style={{ opacity: doodleOpacity }}
+          aria-hidden="true" 
+        />
         {activeCall && activeCall.type === 'video' && !isCallMinimized ? (
           <GroupVideoCallStage
             chat={currentChat}
@@ -1575,6 +1585,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         <div 
           ref={messagesContainerRef}
           onScroll={handleScroll}
+          style={{ fontSize: `${fontScale}px` }}
           className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
         >
           {/* LOADING STATE */}
@@ -2391,13 +2402,18 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage();
+                    if (e.key === 'Enter') {
+                      if (enterToSend && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      } else if (!enterToSend && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
                     }
                   }}
                   className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-                  placeholder={`Message ${currentChat.title}...`}
+                  placeholder={enterToSend ? `Message ${currentChat.title}...` : `Message ${currentChat.title}... (Ctrl+Enter to send)`}
                   rows={1}
                 />
 
@@ -2419,7 +2435,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       ? 'glass-icon-btn-active cursor-pointer'
                       : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
                   }`}
-                  title="Send message (Enter)"
+                  title={enterToSend ? "Send message (Enter)" : "Send message (Ctrl+Enter)"}
                 >
                   {isSending ? (
                     <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
