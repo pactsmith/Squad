@@ -75,57 +75,12 @@ function hydrateChat(chat) {
   };
 }
 
-function getStorageKey(uid) {
-  return uid ? `synapse_squad_chats_v3_${uid}` : 'synapse_squad_chats_v3_guest';
-}
-
-function getInitialActiveUserId() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem('synapse_auth_session_v1');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.user?.id) return parsed.user.id;
-    }
-  } catch (e) {
-    console.warn('Could not read user id for chatStore:', e);
-  }
-  return null;
-}
-
-// Cleanly initialize store scoped strictly to active user id
-function loadInitialChats(uid = getInitialActiveUserId()) {
-  if (typeof window === 'undefined' || !uid) return {};
-  try {
-    const raw = localStorage.getItem(getStorageKey(uid));
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        return parsed;
-      }
-    }
-  } catch (e) {
-    console.warn('Could not hydrate chats from localStorage:', e);
-  }
-  return {};
-}
-
-let activeUserId = getInitialActiveUserId();
+let activeUserId = null;
 let customActiveUser = null;
-let storeChats = loadInitialChats();
+let storeChats = {};
 let listeners = new Set();
 
 function emitChange() {
-  if (typeof window !== 'undefined' && activeUserId) {
-    try {
-      localStorage.setItem(getStorageKey(activeUserId), JSON.stringify(storeChats));
-      // Purge legacy global key to prevent cross-account bleed
-      localStorage.removeItem('synapse_squad_chats_v2');
-      localStorage.removeItem('synapse_squad_chats_v1');
-    } catch (e) {
-      console.warn('Could not persist chats to localStorage:', e);
-    }
-  }
   for (const listener of listeners) {
     listener();
   }
@@ -743,10 +698,8 @@ export const chatStore = {
 
   setActiveUser(userId, customUser = null) {
     activeUserId = userId;
-    if (customUser) {
-      customActiveUser = customUser;
-    }
-    storeChats = loadInitialChats(userId);
+    customActiveUser = customUser || null;
+    storeChats = {};
     emitChange();
   },
 
@@ -754,56 +707,7 @@ export const chatStore = {
     if (customActiveUser && customActiveUser.id === activeUserId) {
       return customActiveUser;
     }
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem('synapse_auth_session_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.user) return parsed.user;
-        }
-      } catch {}
-    }
-    if (activeUserId === 'c2222222-2222-2222-2222-222222222222') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Aman Sharma',
-        role: 'Staff Systems Eng',
-        avatar: 'AS',
-        isAdmin: true,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c3333333-3333-3333-3333-333333333333') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Rahul Sharma',
-        role: 'Staff AI Researcher',
-        avatar: 'RS',
-        isAdmin: false,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c1111111-1111-1111-1111-111111111111') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Sachin Varma',
-        role: 'Staff Eng · Systems',
-        avatar: 'SV',
-        isAdmin: true,
-        isOwner: true
-      };
-    }
-    return {
-      id: activeUserId || 'user',
-      name: 'Team Member',
-      role: 'Software Engineer',
-      avatar: 'TM',
-      isAdmin: false,
-      isOwner: false
-    };
+    return null;
   },
 
   resetUser() {
@@ -814,8 +718,9 @@ export const chatStore = {
   },
 
   // Create a brand new Squad (Persisted to Supabase via apiService)
-  createSquad({ title, description, icon = 'hub', tags = [], permanentAgentIds = ['backend-eng', 'qa-agent'], governance = {} }, creator = null) {
+  createSquad({ title, description, icon = 'hub', tags = [], permanentAgentIds = [], governance = {} }, creator = null) {
     const user = creator || this.getActiveUser();
+    if (!user || !user.id) return null;
     const id = (title || 'squad')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
