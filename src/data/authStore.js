@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { chatStore } from './chatStore';
 import { apiService } from './apiService';
+import { syncManager } from './syncManager';
 
 let authState = {
   user: null,
@@ -53,8 +54,14 @@ async function hydrateFromSession(session) {
       isInitializing: false,
       accessToken: null
     };
-    if (hadUser && chatStore.resetUser) {
-      chatStore.resetUser();
+    if (hadUser) {
+      syncManager.destroy?.({ skipOfflineUpdate: true });
+      if (supabase?.removeAllChannels) {
+        supabase.removeAllChannels().catch(() => {});
+      }
+      if (chatStore.resetUser) {
+        chatStore.resetUser();
+      }
     }
     emitAuthChange();
     return null;
@@ -421,8 +428,22 @@ export const authStore = {
   async logout() {
     const prevUserId = authState.user?.id;
     if (prevUserId) {
-      apiService.auth?.setOnlineStatus?.(prevUserId, false)?.catch?.(() => {});
+      await apiService.auth?.setOnlineStatus?.(prevUserId, false)?.catch?.(() => {});
     }
+
+    // Clear all active Realtime channels and in-memory chat state before revoking session
+    syncManager.destroy?.({ skipOfflineUpdate: true });
+    if (supabase?.removeAllChannels) {
+      try {
+        await supabase.removeAllChannels();
+      } catch (e) {
+        console.warn('Error removing Supabase channels on logout:', e);
+      }
+    }
+    if (chatStore.resetUser) {
+      chatStore.resetUser();
+    }
+
     try {
       if (supabase) {
         await supabase.auth.signOut();
@@ -430,15 +451,13 @@ export const authStore = {
     } catch (e) {
       console.warn('Supabase signOut error:', e);
     }
+
     authState = {
       user: null,
       isAuthenticated: false,
       isInitializing: false,
       accessToken: null
     };
-    if (chatStore.resetUser) {
-      chatStore.resetUser();
-    }
     emitAuthChange();
   },
 

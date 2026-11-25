@@ -40,12 +40,43 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // WhatsApp-style Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
   const [toastMessage, setToastMessage] = useState('');
+  const [toastVariant, setToastVariant] = useState('success'); // 'success' | 'error'
+  const [toastRetryAction, setToastRetryAction] = useState(null);
   const [showToast, setShowToast] = useState(false);
+  const toastTimerRef = useRef(null);
+
+  const dismissToast = () => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setShowToast(false);
+    setToastRetryAction(null);
+  };
 
   const showToastFeedback = (msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastVariant('success');
+    setToastRetryAction(null);
     setToastMessage(msg);
     setShowToast(true);
-    setTimeout(() => setShowToast(false), 2800);
+    toastTimerRef.current = setTimeout(() => {
+      setShowToast(false);
+      toastTimerRef.current = null;
+    }, 2800);
+  };
+
+  const showErrorToastWithRetry = (msg, retryFn = null) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastVariant('error');
+    setToastRetryAction(() => retryFn);
+    setToastMessage(msg);
+    setShowToast(true);
+    toastTimerRef.current = setTimeout(() => {
+      setShowToast(false);
+      setToastRetryAction(null);
+      toastTimerRef.current = null;
+    }, 6500);
   };
   
   // Message input & state
@@ -409,20 +440,48 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   };
 
   // WhatsApp-style Delete Message Handlers:
-  // 1. Delete for Me: Message disappears ONLY for current user; stays for other users!
-  const handleDeleteForMe = async (msg) => {
-    if (!msg || !selectedChat) return;
-    store.deleteMessage(selectedChat, msg.id);
-    const uid = currentUser?.id || currentUser?.dbId || 'user';
-    await apiService.messages.deleteMessageForUser(msg.id, uid);
+  // 1. Delete for Me: Message disappears ONLY for current user via RPC (no direct table fallback)
+  const handleDeleteForMe = async (msg, targetChatId = selectedChat) => {
+    const uid = currentUser?.id || currentUser?.dbId;
+    if (!msg || !targetChatId || !uid) return;
+    const res = await apiService.messages.deleteMessageForUser(msg.id, uid);
+    if (res?.error) {
+      showErrorToastWithRetry(res.error || 'Could not delete message for you.', () => handleDeleteForMe(msg, targetChatId));
+      return;
+    }
+    store.deleteMessage(targetChatId, msg.id);
     showToastFeedback('Message deleted for you');
   };
 
+  const handleBulkDeleteForMe = async (idsArray, targetChatId = selectedChat) => {
+    const uid = currentUser?.id || currentUser?.dbId;
+    if (!targetChatId || !uid || !idsArray?.length) return;
+    const res = await apiService.messages.deleteMultipleMessagesForUser(idsArray, uid);
+    if (res?.error) {
+      showErrorToastWithRetry(
+        res.error || `Could not delete ${idsArray.length} messages.`,
+        () => handleBulkDeleteForMe(idsArray, targetChatId)
+      );
+      return;
+    }
+    store.deleteMultipleMessages(targetChatId, idsArray);
+    showToastFeedback(`Deleted ${idsArray.length} messages for you`);
+    setSelectionMode(false);
+    setSelectedMessageIds(new Set());
+  };
+
   // 2. Delete for Everyone: Message removed globally from Supabase
-  const handleDeleteForEveryone = async (msg) => {
-    if (!msg || !selectedChat) return;
-    store.deleteMessage(selectedChat, msg.id);
-    await apiService.messages.deleteMessage(msg.id);
+  const handleDeleteForEveryone = async (msg, targetChatId = selectedChat) => {
+    if (!msg || !targetChatId) return;
+    const res = await apiService.messages.deleteMessage(msg.id);
+    if (res?.error) {
+      showErrorToastWithRetry(
+        res.error?.message || res.error || 'Could not delete message for everyone.',
+        () => handleDeleteForEveryone(msg, targetChatId)
+      );
+      return;
+    }
+    store.deleteMessage(targetChatId, msg.id);
     showToastFeedback('Message deleted for everyone');
   };
 
@@ -2149,12 +2208,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       onConfirm: async () => {
                         setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
                         const idsArray = Array.from(selectedMessageIds);
-                        store.deleteMultipleMessages(selectedChat, idsArray);
-                        const uid = currentUser?.id || currentUser?.dbId || 'user';
-                        await apiService.messages.deleteMultipleMessagesForUser(idsArray, uid);
-                        showToastFeedback(`Deleted ${idsArray.length} messages for you`);
-                        setSelectionMode(false);
-                        setSelectedMessageIds(new Set());
+                        await handleBulkDeleteForMe(idsArray, selectedChat);
                       }
                     });
                   }}
@@ -2794,9 +2848,40 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
       {/* TOAST NOTIFICATION FEEDBACK */}
       {showToast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-on-primary px-4 py-2.5 rounded-2xl shadow-2xl border border-primary-container text-xs font-medium flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-          <span className="material-symbols-outlined text-[17px] text-surface-container-low">check_circle</span>
+        <div
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-2xl border text-xs font-medium flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2 duration-150 ${
+            toastVariant === 'error'
+              ? 'bg-error-container text-on-error-container border-error/30'
+              : 'bg-primary text-on-primary border-primary-container'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[17px]">
+            {toastVariant === 'error' ? 'error' : 'check_circle'}
+          </span>
           <span>{toastMessage}</span>
+          {toastVariant === 'error' && toastRetryAction && (
+            <button
+              type="button"
+              onClick={() => {
+                const retry = toastRetryAction;
+                dismissToast();
+                retry();
+              }}
+              className="px-2.5 py-1 rounded-lg bg-error text-white font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Retry
+            </button>
+          )}
+          {toastVariant === 'error' && (
+            <button
+              type="button"
+              onClick={dismissToast}
+              className="text-on-error-container/70 hover:text-on-error-container flex items-center cursor-pointer"
+              aria-label="Dismiss notification"
+            >
+              <span className="material-symbols-outlined text-[15px]">close</span>
+            </button>
+          )}
         </div>
       )}
 

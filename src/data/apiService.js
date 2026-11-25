@@ -3,6 +3,23 @@
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
 
 const MISSING_CONFIG_ERR = 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
+const AUTH_REQUIRED_ERR = 'Authentication required. Please sign in.';
+
+async function requireAuthenticatedSession() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { session: null, user: null, error: MISSING_CONFIG_ERR };
+  }
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    const session = data?.session || null;
+    if (error || !session?.access_token || !session?.user) {
+      return { session: null, user: null, error: error?.message || AUTH_REQUIRED_ERR };
+    }
+    return { session, user: session.user, error: null };
+  } catch (err) {
+    return { session: null, user: null, error: err?.message || AUTH_REQUIRED_ERR };
+  }
+}
 
 function parseJsonArray(value) {
   if (Array.isArray(value)) return value;
@@ -67,6 +84,8 @@ export const apiService = {
   // ==========================================
   auth: {
     async getProfileByEmail(email) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!email) return { data: null, error: 'Email required' };
       const normalized = email.trim().toLowerCase();
       const { data, error } = await supabase
@@ -77,7 +96,9 @@ export const apiService = {
       return { data, error };
     },
 
+    // Pre-login username lookup (only for @username resolution during sign-in/sign-up; relies on config presence)
     async getProfileByUsernameOrEmail(identifier) {
+      if (!isSupabaseConfigured || !supabase) return { data: null, error: MISSING_CONFIG_ERR };
       if (!identifier) return { data: null, error: 'Identifier required' };
       const clean = identifier.trim().toLowerCase().replace(/^@/, '');
       const { data, error } = await supabase
@@ -89,15 +110,18 @@ export const apiService = {
     },
 
     async searchProfiles(query = '', excludeUserId = null) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr };
       try {
+        const effectiveExcludeId = excludeUserId || authUser.id;
         let req = supabase
           .from('profiles')
           .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at')
           .order('full_name', { ascending: true })
           .limit(25);
 
-        if (excludeUserId) {
-          req = req.neq('id', excludeUserId);
+        if (effectiveExcludeId) {
+          req = req.neq('id', effectiveExcludeId);
         }
 
         const clean = (query || '').trim().toLowerCase().replace(/^@/, '');
@@ -113,21 +137,24 @@ export const apiService = {
     },
 
     async getProfileById(id) {
-      if (!id) return { data: null, error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const targetId = id || authUser.id;
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', id)
+        .eq('id', targetId)
         .maybeSingle();
       return { data, error };
     },
 
     async upsertProfile(profile) {
-      if (!supabase) return { data: null, error: { message: MISSING_CONFIG_ERR } };
-      const email = (profile.email || '').trim().toLowerCase();
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: { message: authErr } };
+      const email = (profile.email || authUser.email || '').trim().toLowerCase();
       const username = (profile.username || email.split('@')[0] || '').trim().toLowerCase().replace(/^@/, '');
       const payload = {
-        ...(profile.id ? { id: profile.id } : {}),
+        id: authUser.id,
         email,
         username,
         full_name: profile.full_name || profile.name,
@@ -139,38 +166,45 @@ export const apiService = {
       };
       const { data, error } = await supabase
         .from('profiles')
-        .upsert(payload, profile.id ? { onConflict: 'id' } : undefined)
+        .upsert(payload, { onConflict: 'id' })
         .select()
         .single();
       return { data, error };
     },
 
     async updatePreferences(userId, preferences) {
-      if (!userId) return { data: null, error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const targetId = userId || authUser.id;
+      if (targetId !== authUser.id) return { data: null, error: 'Unauthorized preference update' };
       const { data, error } = await supabase
         .from('profiles')
         .update({
           preferences: preferences || {},
           updated_at: new Date().toISOString()
         })
-        .eq('id', userId)
+        .eq('id', authUser.id)
         .select()
         .single();
       return { data, error };
     },
 
     async getPreferences(userId) {
-      if (!userId) return { data: null, error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       const { data, error } = await supabase
         .from('profiles')
         .select('preferences')
-        .eq('id', userId)
+        .eq('id', userId || authUser.id)
         .maybeSingle();
       return { data: data?.preferences || null, error };
     },
 
     async updateProfile(userId, updates) {
-      if (!userId) return { data: null, error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const targetId = userId || authUser.id;
+      if (targetId !== authUser.id) return { data: null, error: 'Unauthorized profile update' };
       try {
         if (updates.username) {
           const clean = updates.username.trim().toLowerCase().replace(/^@/, '');
@@ -179,7 +213,7 @@ export const apiService = {
             .select('id, email')
             .eq('username', clean)
             .maybeSingle();
-          if (conflict && conflict.id !== userId) {
+          if (conflict && conflict.id !== authUser.id) {
             return { data: null, error: `Username "@${clean}" is already taken.` };
           }
         }
@@ -193,7 +227,7 @@ export const apiService = {
           const words = name.split(' ');
           payload.avatar_initials = words.length > 1
             ? (words[0][0] + words[1][0]).toUpperCase()
-            : name.slice(0, 2).toUpperCase() || 'SV';
+            : name.slice(0, 2).toUpperCase() || 'ME';
         }
         if (updates.username !== undefined) {
           payload.username = updates.username.trim().toLowerCase().replace(/^@/, '');
@@ -217,7 +251,7 @@ export const apiService = {
         const { data, error } = await supabase
           .from('profiles')
           .update(payload)
-          .eq('id', userId)
+          .eq('id', authUser.id)
           .select()
           .single();
 
@@ -228,7 +262,9 @@ export const apiService = {
     },
 
     async setOnlineStatus(userId, isOnline) {
-      if (!userId) return { data: null, error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (userId && userId !== authUser.id) return { data: null, error: 'Unauthorized status update' };
       try {
         const payload = {
           is_online: Boolean(isOnline),
@@ -237,7 +273,7 @@ export const apiService = {
         const { data, error } = await supabase
           .from('profiles')
           .update(payload)
-          .eq('id', userId)
+          .eq('id', authUser.id)
           .select('id, is_online, last_seen_at')
           .maybeSingle();
         return { data, error };
@@ -247,12 +283,13 @@ export const apiService = {
     },
 
     setOfflineBeacon(userId, accessToken = null) {
-      if (!userId || !isSupabaseConfigured) return;
+      // Strictly require authenticated session access token; never fall back to anon key
+      if (!userId || !accessToken || !isSupabaseConfigured) return;
       try {
         const url = `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}`;
         const headers = {
           'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${accessToken || SUPABASE_ANON_KEY}`,
+          'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
           'Prefer': 'return=minimal'
         };
@@ -285,13 +322,16 @@ export const apiService = {
   // ==========================================
   squads: {
     async getUserSquads(userId) {
-      if (!userId) return { data: [], error: 'User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr };
+      const effectiveUserId = authUser.id;
+      if (userId && userId !== effectiveUserId) return { data: [], error: 'Unauthorized squad access' };
       try {
         // Query user's squad memberships joined with squad record
         const { data: memberRows, error: mErr } = await supabase
           .from('squad_members')
           .select('squad_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, squads(*)')
-          .eq('user_id', userId);
+          .eq('user_id', effectiveUserId);
 
         if (mErr) return { data: [], error: mErr };
         if (!memberRows || memberRows.length === 0) return { data: [], error: null };
@@ -359,6 +399,9 @@ export const apiService = {
     },
 
     async getSquadById(squadId, currentUserId = null) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const effectiveUid = currentUserId || authUser.id;
       if (!squadId) return { data: null, error: 'Squad ID required' };
       try {
         const { data: s, error: sErr } = await supabase
@@ -375,7 +418,7 @@ export const apiService = {
           .select('user_id, role, cleared_at, is_pinned, is_archived, is_muted, is_unread, is_favourite, profiles(id, full_name, username, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at)')
           .eq('squad_id', squadId);
 
-        const currentMember = (members || []).find((m) => m.user_id === currentUserId);
+        const currentMember = (members || []).find((m) => m.user_id === effectiveUid);
 
         const humans = (members || []).map((m) => ({
           id: m.user_id,
@@ -388,7 +431,7 @@ export const apiService = {
           bio: m.profiles?.bio || '',
           isOwner: m.role === 'owner',
           isAdmin: m.role === 'admin' || m.role === 'owner',
-          isSelf: m.user_id === currentUserId,
+          isSelf: m.user_id === effectiveUid,
           online: Boolean(m.profiles?.is_online),
           lastSeenAt: m.profiles?.last_seen_at || null
         }));
@@ -424,21 +467,25 @@ export const apiService = {
 
     // Persist per-user chat preferences (pinned, archived, muted, unread, favourite) to squad_members
     async updateMemberChatState(squadId, userId, updates) {
-      const cleanUserId = typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId;
-      if (!squadId || !cleanUserId) return { data: null, error: 'Squad ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const cleanUserId = (typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId) || authUser.id;
+      if (!squadId || cleanUserId !== authUser.id) return { data: null, error: 'Unauthorized chat state update' };
       const { data, error } = await supabase
         .from('squad_members')
         .update(updates)
         .eq('squad_id', squadId)
-        .eq('user_id', cleanUserId)
+        .eq('user_id', authUser.id)
         .select();
       return { data, error };
     },
 
     async createSquad({ id, title, description, icon, tags, governance, permanentAgentIds }, creator) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!creator || !creator.id) return { data: null, error: 'Creator required' };
       const squadId = id || `squad-${Date.now()}`;
-      const creatorId = creator.dbId || creator.id;
+      const creatorId = authUser.id;
 
       try {
         // 1. Insert squad
@@ -486,8 +533,10 @@ export const apiService = {
     },
 
     async joinSquad(squadId, user, role = 'member') {
-      const userId = user.dbId || user.id;
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const userId = authUser.id;
+      if (!squadId || (user?.id && user.id !== userId)) return { data: null, error: 'Unauthorized squad join' };
       const { data, error } = await supabase
         .from('squad_members')
         .upsert({
@@ -501,7 +550,9 @@ export const apiService = {
     },
 
     async getOrCreateDirectChat(currentUser, targetUser) {
-      const currentUid = currentUser?.id || currentUser?.dbId;
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      const currentUid = authUser.id;
       const targetUid = targetUser?.id || targetUser?.dbId;
       if (!currentUid || !targetUid) {
         return { data: null, error: 'Both users required to start a direct chat' };
@@ -565,6 +616,8 @@ export const apiService = {
     },
 
     async updateSquadGovernance(squadId, governance) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
       const { data, error } = await supabase
         .from('squads')
@@ -576,6 +629,8 @@ export const apiService = {
     },
 
     async addMemberByUsername(squadId, usernameOrEmail, role = 'member') {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId || !usernameOrEmail) return { data: null, error: 'Squad ID and username required' };
       const clean = usernameOrEmail.trim().toLowerCase().replace(/^@/, '');
 
@@ -619,6 +674,8 @@ export const apiService = {
     },
 
     async removeMember(squadId, userId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
       const cleanUserId = typeof userId === 'object' ? (userId?.id || userId?.dbId) : userId;
       if (!squadId || !cleanUserId) return { data: null, error: 'Squad ID and User ID required' };
       const { error } = await supabase
@@ -630,6 +687,8 @@ export const apiService = {
     },
 
     async updatePermanentAgents(squadId, permanentAgentIds) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
       const { data, error } = await supabase
         .from('squads')
@@ -641,6 +700,8 @@ export const apiService = {
     },
 
     async updateConnectedTools(squadId, connectedTools) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
       const { data, error } = await supabase
         .from('squads')
@@ -652,6 +713,8 @@ export const apiService = {
     },
 
     async deleteSquad(squadId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
       const { data, error } = await supabase
         .from('squads')
@@ -662,13 +725,15 @@ export const apiService = {
 
     // Per-user chat clearing isolation (WhatsApp/Telegram model)
     async clearChatForUser(squadId, userId) {
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!squadId || (userId && userId !== authUser.id)) return { data: null, error: 'Unauthorized clear chat' };
       const nowIso = new Date().toISOString();
       const { data, error } = await supabase
         .from('squad_members')
         .update({ cleared_at: nowIso })
         .eq('squad_id', squadId)
-        .eq('user_id', userId);
+        .eq('user_id', authUser.id);
       return { data, clearedAt: nowIso, error };
     }
   },
@@ -679,32 +744,35 @@ export const apiService = {
   messages: {
     // Clear chat for a specific user without affecting any other member
     async clearChatForUser(squadId, userId) {
-      if (!squadId || !userId) return { data: null, error: 'Squad ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!squadId || (userId && userId !== authUser.id)) return { data: null, error: 'Unauthorized clear chat' };
       const nowIso = new Date().toISOString();
       const { data, error } = await supabase
         .from('squad_members')
         .update({ cleared_at: nowIso })
         .eq('squad_id', squadId)
-        .eq('user_id', userId);
+        .eq('user_id', authUser.id);
       return { data, clearedAt: nowIso, error };
     },
 
     async getMessages(squadId, currentUserId = null) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr };
+      const effectiveUid = currentUserId || authUser.id;
       if (!squadId) return { data: [], error: 'Squad ID required' };
       try {
         // Query user's cleared_at timestamp to isolate their view
         let clearedAtTimestamp = 0;
-        if (currentUserId) {
-          const { data: memberData } = await supabase
-            .from('squad_members')
-            .select('cleared_at')
-            .eq('squad_id', squadId)
-            .eq('user_id', currentUserId)
-            .maybeSingle();
+        const { data: memberData } = await supabase
+          .from('squad_members')
+          .select('cleared_at')
+          .eq('squad_id', squadId)
+          .eq('user_id', effectiveUid)
+          .maybeSingle();
 
-          if (memberData?.cleared_at) {
-            clearedAtTimestamp = new Date(memberData.cleared_at).getTime();
-          }
+        if (memberData?.cleared_at) {
+          clearedAtTimestamp = new Date(memberData.cleared_at).getTime();
         }
 
         const { data: dbMessages, error } = await supabase
@@ -722,50 +790,13 @@ export const apiService = {
             const msgTime = new Date(msg.created_at).getTime();
             if (msgTime <= clearedAtTimestamp) return false;
           }
-          if (currentUserId && msg.deleted_for) {
-            let delList = msg.deleted_for;
-            if (typeof delList === 'string') {
-              try { delList = JSON.parse(delList); } catch (e) { delList = []; }
-            }
-            if (Array.isArray(delList) && delList.includes(currentUserId)) {
-              return false;
-            }
+          if (isMessageDeletedForUser(msg, effectiveUid)) {
+            return false;
           }
           return true;
         });
 
-        const mapped = visibleMessages.map((msg) => {
-          let readBy = msg.read_by || [];
-          if (typeof readBy === 'string') {
-            try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
-          }
-          let deliveredTo = msg.delivered_to || [];
-          if (typeof deliveredTo === 'string') {
-            try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
-          }
-
-          return {
-            id: msg.id,
-            time: new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            type: msg.type || 'message',
-            sender: msg.sender_name,
-            role: msg.role_title,
-            text: msg.text || '',
-            isSelf: currentUserId ? (msg.sender_id === currentUserId) : false,
-            senderId: msg.sender_id,
-            isAgent: Boolean(msg.is_agent),
-            agentId: msg.agent_id,
-            toolUsed: msg.tool_used,
-            reactions: msg.reactions || {},
-            replyTo: msg.reply_to || null,
-            isPinned: Boolean(msg.is_pinned),
-            isStarred: Boolean(msg.is_starred),
-            forwarded: Boolean(msg.forwarded),
-            readBy: Array.isArray(readBy) ? readBy : [],
-            deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
-            createdAt: msg.created_at
-          };
-        });
+        const mapped = visibleMessages.map((msg) => mapMessageRow(msg, effectiveUid));
 
         return { data: mapped, error: null };
       } catch (err) {
@@ -774,6 +805,8 @@ export const apiService = {
     },
 
     async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null, replyTo = null, forwarded = false }) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!squadId || (!text && type === 'message')) {
         return { data: null, error: 'Squad ID and message text required' };
       }
@@ -782,8 +815,8 @@ export const apiService = {
       const payload = {
         id: msgId,
         squad_id: squadId,
-        sender_id: senderId || 'user',
-        sender_name: senderName || 'User',
+        sender_id: authUser.id,
+        sender_name: senderName || authUser.user_metadata?.full_name || 'Member',
         role_title: roleTitle || 'Member',
         text: text || '',
         type,
@@ -833,6 +866,8 @@ export const apiService = {
     },
 
     async updateMessage(messageId, updates) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageId) return { data: null, error: 'Message ID required' };
       const { data, error } = await supabase
         .from('messages')
@@ -844,6 +879,8 @@ export const apiService = {
     },
 
     async togglePinMessage(messageId, currentPinnedState) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageId) return { data: null, error: 'Message ID required' };
       const nextState = !currentPinnedState;
       const { data, error } = await supabase
@@ -856,6 +893,8 @@ export const apiService = {
     },
 
     async toggleStarMessage(messageId, currentStarredState) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageId) return { data: null, error: 'Message ID required' };
       const nextState = !currentStarredState;
       const { data, error } = await supabase
@@ -868,6 +907,8 @@ export const apiService = {
     },
 
     async deleteMessage(messageId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageId) return { data: null, error: 'Message ID required' };
       const { data, error } = await supabase
         .from('messages')
@@ -877,6 +918,8 @@ export const apiService = {
     },
 
     async deleteMultipleMessages(messageIds) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
       if (!messageIds || messageIds.length === 0) return { data: null, error: 'Message IDs required' };
       const { data, error } = await supabase
         .from('messages')
@@ -885,62 +928,56 @@ export const apiService = {
       return { data, error };
     },
 
-    // Delete message ONLY for a specific user (Other participants continue to see it)
+    // Delete message ONLY for a specific user via server RPC (no direct client table write fallback)
     async deleteMessageForUser(messageId, userId) {
-      if (!messageId || !userId) return { data: null, error: 'Message ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!messageId) return { error: 'Message ID required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized delete request' };
       try {
         const { error: rpcErr } = await supabase.rpc('delete_message_for_user', {
           p_message_id: messageId,
-          p_user_id: userId
+          p_user_id: authUser.id
         });
         if (rpcErr) {
-          const { data: curr } = await supabase
-            .from('messages')
-            .select('deleted_for')
-            .eq('id', messageId)
-            .maybeSingle();
-          let list = curr?.deleted_for || [];
-          if (typeof list === 'string') {
-            try { list = JSON.parse(list); } catch (e) { list = []; }
-          }
-          if (!Array.isArray(list)) list = [];
-          if (!list.includes(userId)) {
-            list.push(userId);
-            await supabase.from('messages').update({ deleted_for: list }).eq('id', messageId);
-          }
+          return { error: rpcErr.message || 'Could not delete message for you.' };
         }
         return { error: null };
       } catch (err) {
-        return { error: err.message };
+        return { error: err.message || 'Could not delete message for you.' };
       }
     },
 
-    // Delete multiple messages ONLY for a specific user
+    // Delete multiple messages ONLY for a specific user via server RPC (no direct client table write fallback)
     async deleteMultipleMessagesForUser(messageIds, userId) {
-      if (!messageIds || messageIds.length === 0 || !userId) return { data: null, error: 'Message IDs and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!messageIds || messageIds.length === 0) return { error: 'Message IDs required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized delete request' };
       try {
         const { error: rpcErr } = await supabase.rpc('delete_multiple_messages_for_user', {
           p_message_ids: messageIds,
-          p_user_id: userId
+          p_user_id: authUser.id
         });
         if (rpcErr) {
-          for (const mId of messageIds) {
-            await this.deleteMessageForUser(mId, userId);
-          }
+          return { error: rpcErr.message || 'Could not delete selected messages.' };
         }
         return { error: null };
       } catch (err) {
-        return { error: err.message };
+        return { error: err.message || 'Could not delete selected messages.' };
       }
     },
 
     // Mark messages as delivered for this recipient
     async markMessagesAsDelivered(squadId, userId, userName = 'Member') {
-      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!squadId) return { error: 'Squad ID required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized delivery update' };
       try {
         const { error } = await supabase.rpc('mark_messages_as_delivered', {
           p_squad_id: squadId,
-          p_user_id: userId,
+          p_user_id: authUser.id,
           p_user_name: userName
         });
         return { error };
@@ -951,11 +988,14 @@ export const apiService = {
 
     // Mark messages as read/seen for this recipient
     async markMessagesAsRead(squadId, userId, userName = 'Member') {
-      if (!squadId || !userId) return { error: 'Squad ID and User ID required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { error: authErr };
+      if (!squadId) return { error: 'Squad ID required' };
+      if (userId && userId !== authUser.id) return { error: 'Unauthorized read update' };
       try {
         const { error } = await supabase.rpc('mark_messages_as_read', {
           p_squad_id: squadId,
-          p_user_id: userId,
+          p_user_id: authUser.id,
           p_user_name: userName
         });
         return { error };
@@ -1145,10 +1185,13 @@ export const apiService = {
   // ==========================================
   storage: {
     async uploadAvatar(userId, file) {
-      if (!userId || !file) return { data: null, error: 'User ID and file required' };
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr };
+      if (!file) return { data: null, error: 'File required' };
+      if (userId && userId !== authUser.id) return { data: null, error: 'Unauthorized avatar upload' };
       try {
         const fileExt = file.name ? file.name.split('.').pop().toLowerCase() : 'jpg';
-        const fileName = `${userId}-${Date.now()}.${fileExt}`;
+        const fileName = `${authUser.id}-${Date.now()}.${fileExt}`;
         const filePath = `${fileName}`;
 
         const { error: uploadError } = await supabase.storage
