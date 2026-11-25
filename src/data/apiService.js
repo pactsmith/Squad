@@ -611,6 +611,10 @@ export const apiService = {
       });
     },
 
+    subscribeToSquadMessages(squadId, callbacks, currentUserId = null) {
+      return apiService.sync.subscribeToSquadMessages(squadId, callbacks, currentUserId);
+    },
+
     async addReaction(messageId, userId, emoji) {
       return this.toggleReaction(messageId, userId, emoji);
     },
@@ -625,6 +629,83 @@ export const apiService = {
   // (Pure WebSocket Channel Listeners - No DB operations)
   // ==========================================
   sync: {
+    // Consolidated cross-device sync channel for current user (memberships, squads, messages, profile)
+    subscribeToAccountSync(userId, {
+      onMemberChange,
+      onSquadChange,
+      onGlobalMessage,
+      onProfileChange,
+      onMemberProfileChange,
+      onStatusChange
+    }) {
+      if (!userId) return () => {};
+
+      const channelName = `account-sync-${userId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'squad_members', filter: `user_id=eq.${userId}` },
+          (payload) => onMemberChange?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'squads' },
+          (payload) => onSquadChange?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'messages' },
+          (payload) => onGlobalMessage?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'profiles' },
+          (payload) => {
+            if (payload?.new?.id === userId) {
+              onProfileChange?.(payload);
+            }
+            onMemberProfileChange?.(payload);
+          }
+        )
+        .subscribe((status) => {
+          onStatusChange?.(status);
+        });
+
+      return () => {
+        try { supabase.removeChannel(channel); } catch (e) {}
+      };
+    },
+
+    // Room-scoped squad channel: listens to messages strictly within an active conversation
+    subscribeToSquadRoom(squadId, { onInsert, onUpdate, onDelete }) {
+      if (!squadId) return () => {};
+
+      const channelName = `squad-room-${squadId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          (payload) => onInsert?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          (payload) => onUpdate?.(payload)
+        )
+        .on(
+          'postgres_changes',
+          { event: 'DELETE', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          (payload) => onDelete?.(payload)
+        )
+        .subscribe();
+
+      return () => {
+        try { supabase.removeChannel(channel); } catch (e) {}
+      };
+    },
+
     subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
       if (!squadId) return () => {};
 
