@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import AuthScreen from './components/AuthScreen';
 import { useAuthStore } from './data/authStore';
 import { syncManager } from './data/syncManager';
+import { isSupabaseConfigured, supabaseConfigError } from './data/supabaseClient';
 
 // Lazy-load secondary workspaces to enable code splitting and reduce initial bundle size
 const CallsWorkspace = lazy(() => import('./components/CallsWorkspace'));
@@ -32,11 +33,13 @@ export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
+  const isAuthInitializing = auth.isInitializing?.();
   const currentUser = auth.getCurrentUser();
   const [syncState, setSyncState] = useState(syncManager.getSnapshot());
 
   // Initialize unified cross-device sync manager on login and fetch fresh profile from Supabase
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     if (currentUser?.id) {
       auth.refreshProfile(currentUser.id);
       syncManager.init(currentUser.id);
@@ -49,6 +52,50 @@ export default function App() {
       };
     }
   }, [currentUser?.id]);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-6 bg-surface text-on-surface">
+        <div className="max-w-md w-full bg-surface-container-lowest rounded-3xl border border-surface-container-high shadow-xl p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-error-container text-error flex items-center justify-center flex-shrink-0">
+              <span className="material-symbols-outlined text-[22px]">error</span>
+            </div>
+            <div>
+              <h1 className="font-headline-md text-headline-sm font-semibold text-on-surface">
+                Configuration Required
+              </h1>
+              <p className="text-xs text-on-surface-variant">
+                Supabase environment variables are missing
+              </p>
+            </div>
+          </div>
+          <p className="text-xs text-on-surface-variant leading-relaxed">
+            {supabaseConfigError}
+          </p>
+          <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container font-code-sm text-[11px] text-on-surface space-y-1">
+            <p>VITE_SUPABASE_URL=https://your-project-ref.supabase.co</p>
+            <p>VITE_SUPABASE_ANON_KEY=your-anon-key-here</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAuthInitializing) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center p-6 bg-surface text-on-surface">
+        <div className="p-space-lg max-w-sm w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center animate-spin">
+            <span className="material-symbols-outlined text-[24px]">progress_activity</span>
+          </div>
+          <p className="font-label-md text-body-sm text-on-surface-variant font-medium">
+            Checking session...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
@@ -114,16 +161,17 @@ export default function App() {
                     {activeView} Workspace
                   </h2>
                   <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                    Connected to Synapse Multi-Agent Orchestration Engine.
+                    {activeView === 'workspaces'
+                      ? 'Shared agent workspaces are not connected yet.'
+                      : 'External MCP & third-party integrations are not connected yet.'}
                   </p>
                 </div>
                 <div className="p-space-sm bg-surface-container-low rounded-lg text-left text-body-sm font-code-sm text-on-surface-variant space-y-1">
-                  <div className="flex items-center gap-1.5 text-primary font-semibold">
-                    <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
-                    <span>Active Agent Nodes: 3</span>
+                  <div className="flex items-center gap-1.5 font-semibold text-on-surface-variant">
+                    <span className="w-2 h-2 rounded-full bg-outline-variant"></span>
+                    <span>Status: Not connected yet</span>
                   </div>
-                  <p>MCP Ingress: Live (GitHub, PostgreSQL)</p>
-                  <p>Data Residency: India (Mumbai Central) IN-South</p>
+                  <p>No live agent nodes or MCP ingress configured.</p>
                 </div>
                 <div className="flex justify-center gap-2">
                   <button

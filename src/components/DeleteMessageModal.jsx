@@ -28,8 +28,8 @@ export default function DeleteMessageModal({
 
   if (!isOpen || !message) return null;
 
-  const currentUid = currentUser?.id || currentUser?.dbId || 'user';
-  const isSender = message.isSelf || message.senderId === currentUid || message.sender === currentUser?.name;
+  const currentUid = currentUser?.id || currentUser?.dbId || null;
+  const isSender = Boolean(message.isSelf || (currentUid && message.senderId === currentUid));
   const canDeleteForEveryone = isSender || isAdminOrOwner;
 
   return (

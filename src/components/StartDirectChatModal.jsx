@@ -205,7 +205,7 @@ export default function StartDirectChatModal({ currentUser, onClose, onSelectCha
 
         {/* Modal Footer */}
         <div className="flex items-center justify-between pt-3 border-t border-surface-container/60 text-[11px] text-on-surface-variant">
-          <span>End-to-end encrypted direct message</span>
+          <span>Private 1-on-1 direct conversation</span>
           <button
             onClick={onClose}
             className="px-4 py-1.5 rounded-xl bg-surface-container text-on-surface hover:bg-surface-container-high text-xs font-medium transition-all"

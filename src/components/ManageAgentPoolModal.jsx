@@ -49,7 +49,7 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
                 Manage Workspace Agents
               </h3>
               <p className="font-code-sm text-[11px] text-on-surface-variant">
-                {chat.title} · Router Workforce Selection
+                {chat.title} · Display Templates (AI agents not connected yet)
               </p>
             </div>
           </div>
@@ -66,14 +66,14 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
           <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800">
             <span className="material-symbols-outlined text-[18px] text-amber-600 flex-shrink-0">shield</span>
             <p>
-              <strong>Read-Only Mode:</strong> Autonomous agent workforce routing is restricted to Squad Admins and the Squad Owner.
+              <strong>Read-Only Mode:</strong> Agent template configuration is restricted to Squad Admins and the Squad Owner.
             </p>
           </div>
         ) : (
-          <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start gap-2.5 text-body-sm">
-            <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">info</span>
+          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-body-sm">
+            <span className="material-symbols-outlined text-amber-700 text-[18px] mt-0.5">info</span>
             <p className="text-on-surface-variant text-[12px] leading-relaxed">
-              Selected workspace agents receive priority when the Workspace Router needs their capability. Selected agents remain Available in the workspace pool until a task is dispatched; selection does not imply continuous background execution.
+              <strong>AI agents are not connected yet.</strong> The options below are display-only templates saved to squad metadata; live agent execution requires connecting an orchestration backend.
             </p>
           </div>
         )}
@@ -84,16 +84,16 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
-                Selected Agents ({permanentList.length})
+                Selected Templates ({permanentList.length})
               </span>
-              <span className="font-code-sm text-[11px] text-primary bg-primary-container/10 px-2 py-0.5 rounded-full font-medium">
-                Selected · Router Pool
+              <span className="font-code-sm text-[11px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full font-medium">
+                Not connected
               </span>
             </div>
 
             {permanentList.length === 0 ? (
               <p className="text-body-sm text-on-surface-variant text-[12px] p-3 rounded-xl bg-surface-container-low text-center italic">
-                No permanent agents configured. Select from available agents below.
+                No agent templates selected. Pick display templates below if desired.
               </p>
             ) : (
               <div className="space-y-2">
@@ -121,11 +121,11 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
                               className="px-1.5 py-0.2 rounded text-[9px] font-semibold"
                               style={{ backgroundColor: identity.badgeBg, color: identity.badgeText }}
                             >
-                              SELECTED
+                              TEMPLATE
                             </span>
                           </div>
                           <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                            {agent.role} · <span className="text-primary font-medium">Available</span>
+                            {agent.role} · <span>Not connected</span>
                           </p>
                         </div>
                       </div>
@@ -142,14 +142,14 @@ export default function ManageAgentPoolModal({ chat, onClose, onSave }) {
             )}
           </div>
 
-          {/* Available Candidate Agents (Unchecked) */}
+          {/* Template Agents (Unchecked) */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider">
-                Available Candidate Agents ({availableList.length})
+                Agent Templates ({availableList.length})
               </span>
               <span className="font-code-sm text-[10px] text-on-surface-variant">
-                Click to add to pool
+                Display-only templates
               </span>
             </div>
 

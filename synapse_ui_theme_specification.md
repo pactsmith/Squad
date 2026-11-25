@@ -1,7 +1,7 @@
 # Synapse — UI Theme & Color System Specification
 
-> **Specification Type:** Production UI Theme & Design System Source of Truth  
-> **Repository Target:** [Squad](./)  
+> **Specification Type:** UI Theme & Design System Reference (Design Tokens & Target Visual Language)  
+> **Repository Target:** [SquadChat](./)  
 > **Primary Design Foundation:** Anthropic Ivory Light / Cream Canvas (`#FAF9F5`)  
 > **Scope:** Theme Tokens, Surfaces, Typography, Agent Color Identities, Borders, Elevation, Interactive States, Accessibility & Component Mapping.
 
@@ -219,8 +219,8 @@ Agent Accent Border: 4px solid [Agent Accent Color] (e.g. #4338ca Indigo)
 ```text
 HUMAN MESSAGE (Self)
 ┌────────────────────────────────────────────────────────┐
-│ Sachin Varma                             12:40 PM     │
-│ Ingest cluster simulations confirm TimescaleDB...      │
+│ Team Member                              12:40 PM     │
+│ Example message bubble text...                         │
 │                                                   ✓✓  │
 └────────────────────────────────────────────────────────┘
 Bg: #ffffff | Border: #eee7e3 @ 60% | Check: #152434
@@ -289,6 +289,9 @@ The **Workspace Router** maintains a **neutral orchestration identity**, disting
 
 ## 12. Temporary Agent Colors & Lifecycle
 
+> [!NOTE]
+> **Implementation Status:** Multi-agent lifecycle state transitions, active orchestration dots, and MCP gateway tool execution are **target design tokens only** (not connected yet). Currently, `ALL_AGENTS` entries render as display-only templates.
+
 Temporary specialists execute through a discrete 4-stage lifecycle:
 
 ```mermaid
@@ -332,7 +335,7 @@ stateDiagram-v2
 * **Nav Icon Hover:** `hover:bg-surface-container-high hover:text-on-surface` (`#eee7e3` / `#1e1b19`)
 * **Active Selected Nav Item:** `bg-primary text-on-primary rounded-xl shadow-sm` (`#152434` / `#ffffff`)
 * **Notification Unread Badge:** `bg-secondary` (`#9b4500` terracotta dot)
-* **Profile Avatar (Sachin Varma):** `bg-primary text-on-primary` (`#152434`), hover `group-hover:ring-2 group-hover:ring-secondary` (`#9b4500`)
+* **Profile Avatar:** `bg-primary text-on-primary` (`#152434`), hover `group-hover:ring-2 group-hover:ring-secondary` (`#9b4500`)
 * **Profile Status Dot:** `bg-tertiary-fixed` (`#adf3b8`) with `border-2 border-surface-container-low`
 
 ---
@@ -371,7 +374,7 @@ stateDiagram-v2
 1. **Human Teammates:**
    * **Container:** `bg-primary-container` (`#2b3a4a`) with `text-on-primary-container` (`#94a4b7`)
    * **Active Self Avatar:** `bg-primary text-on-primary` (`#152434` / `#ffffff`)
-   * **Generation:** Monogram initials (e.g. `SV` for Sachin Varma, `PS` for Priya Shah).
+   * **Generation:** Two-letter monogram initials derived from the user's profile name (e.g. `TM` for Team Member).
 2. **AI Agents:**
    * **Container:** Assigned strictly by agent ID through `getAgentVisualIdentity()` (e.g. `#e0e7ff` for Backend Engineer, `#ccfbf1` for Database Architect).
    * **Generation:** Static Material Symbol icon based on capability (`terminal`, `flaky`, `inventory_2`, `schema`, `hub`).
@@ -537,7 +540,7 @@ stateDiagram-v2
 * **Action Items**: `text-white/90 hover:bg-white/10 active:bg-white/15` with `14px` Geist/Inter font.
 * **Destructive Action**: `text-red-400 hover:bg-red-500/10`.
 
-### C. Zero-Dummy-Data Workspace Empty States (`TasksWorkspace.jsx` & `FilesWorkspace.jsx`)
-* **Hero Container**: `bg-surface-container-lowest` (`#ffffff`) or `bg-surface-container-low` with subtle 1px border `border-surface-container-high/60`.
-* **Action Option Cards**: 4-column responsive grid with hover lift `hover:border-primary/40 hover:shadow-md transition-all`, leading icon pill `bg-surface-container-high/40`, high contrast title `text-on-surface`, and secondary label `text-on-surface-variant`.
+### C. Workspace Empty States (`TasksWorkspace.jsx` & `FilesWorkspace.jsx`)
+* **Hero Container**: `bg-surface-container-lowest/90` (`#ffffff`) with subtle 1px border `border-surface-container-high` and glass icon badge (`glass-icon-badge`).
+* **Unconnected Service Banner**: `bg-surface-container-low` with dashed border `border-dashed border-surface-container-high` indicating `"Not connected yet"` status alongside disabled or honest next actions (`bg-surface-container text-on-surface-variant/60`).
 

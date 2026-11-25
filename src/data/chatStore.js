@@ -4,8 +4,7 @@ import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
 import { apiService } from './apiService';
 
-// Seeded Template Squads (Zero hardcoded mock messages; messages are loaded dynamically from backend)
-// Empty initial state: all squads are dynamically scoped to the logged-in user from Supabase PostgreSQL
+// In-memory chat state: all squads and messages load dynamically for the logged-in user from Supabase PostgreSQL
 const INITIAL_CHATS = {};
 
 // Global consolidated call records
@@ -15,12 +14,12 @@ let globalCalls = [];
 function hydrateChat(chat) {
   if (!chat) return null;
   const permanentAgents = (chat.permanentAgentIds || []).filter(Boolean).map((id) => {
-    const base = ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Agent', icon: 'smart_toy', status: 'Available' };
+    const base = ALL_AGENTS[id] || { id, name: id, role: 'AI Agent Template', icon: 'smart_toy', status: 'Template' };
     return { ...base, isPermanent: true };
   });
   const tempAgents = (chat.temporaryAgents || []).filter(Boolean).map((t) => {
     const tId = t?.id || t;
-    const base = ALL_AGENTS[tId] || { id: tId, name: t?.name || tId, role: t?.role || 'Specialist', icon: 'schema', status: 'Working' };
+    const base = ALL_AGENTS[tId] || { id: tId, name: t?.name || tId, role: t?.role || 'Specialist Template', icon: 'schema', status: 'Not connected' };
     return { ...base, ...(typeof t === 'object' ? t : {}), isSpecialist: true, isTemporary: true };
   });
   const governance = chat.type === 'direct' ? null : (chat.governance || {
@@ -75,63 +74,42 @@ function hydrateChat(chat) {
   };
 }
 
-function getStorageKey(uid) {
-  return uid ? `synapse_squad_chats_v3_${uid}` : 'synapse_squad_chats_v3_guest';
-}
-
-function getInitialActiveUserId() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem('synapse_auth_session_v1');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.user?.id) return parsed.user.id;
-    }
-  } catch (e) {
-    console.warn('Could not read user id for chatStore:', e);
-  }
-  return null;
-}
-
-// Cleanly initialize store scoped strictly to active user id
-function loadInitialChats(uid = getInitialActiveUserId()) {
-  if (typeof window === 'undefined' || !uid) return {};
-  try {
-    const raw = localStorage.getItem(getStorageKey(uid));
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        return parsed;
-      }
-    }
-  } catch (e) {
-    console.warn('Could not hydrate chats from localStorage:', e);
-  }
-  return {};
-}
-
-let activeUserId = getInitialActiveUserId();
+let activeUserId = null;
 let customActiveUser = null;
-let storeChats = loadInitialChats();
+let storeChats = {};
 let listeners = new Set();
 
-function emitChange() {
-  if (typeof window !== 'undefined' && activeUserId) {
+function isUserMemberOfChat(chat, userId) {
+  if (!chat || !userId) return false;
+  const isHumanMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId));
+  return isHumanMember || (chat.type !== 'direct' && chat.ownerId === userId);
+}
+
+function parseDeletedForList(rawDeletedFor) {
+  if (Array.isArray(rawDeletedFor)) return rawDeletedFor;
+  if (typeof rawDeletedFor === 'string') {
     try {
-      localStorage.setItem(getStorageKey(activeUserId), JSON.stringify(storeChats));
-      // Purge legacy global key to prevent cross-account bleed
-      localStorage.removeItem('synapse_squad_chats_v2');
-      localStorage.removeItem('synapse_squad_chats_v1');
-    } catch (e) {
-      console.warn('Could not persist chats to localStorage:', e);
+      const parsed = JSON.parse(rawDeletedFor);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
   }
+  return [];
+}
+
+function emitChange() {
   for (const listener of listeners) {
     listener();
   }
 }
 
 export const chatStore = {
+  isMember(chatId, userId = activeUserId) {
+    if (!chatId || !userId || !storeChats[chatId]) return false;
+    return isUserMemberOfChat(storeChats[chatId], userId);
+  },
+
   // Return user-scoped squads and direct messages
   getChats(userId = activeUserId) {
     if (!userId) return {};
@@ -206,10 +184,12 @@ export const chatStore = {
             router: existingSquad.router || {
               id: 'workspace-router',
               name: 'Workspace Router',
-              role: 'Background orchestration',
-              status: 'Active'
+              role: 'Not connected',
+              status: 'Not connected'
             },
-            permanentAgentIds: s.permanentAgentIds || existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids)
+              ? s.permanent_agent_ids
+              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || [])),
             temporaryAgents: existingSquad.temporaryAgents || [],
             connectedTools: Array.isArray(s.connectedTools)
               ? s.connectedTools
@@ -721,21 +701,6 @@ export const chatStore = {
     emitChange();
   },
 
-  // Record an orchestration activity for the observability drawer (Zero fake chat message fabrication)
-  triggerBackgroundOrchestration(chatId, userText) {
-    const chat = storeChats[chatId];
-    if (!chat || chat.type === 'direct') return;
-
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    this.addActivity(chatId, {
-      time: timeStr,
-      agentId: 'workspace-router',
-      agentName: 'Workspace Router',
-      type: 'router_analyze',
-      summary: `Analyzed requirement: "${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}"`
-    });
-  },
-
   setActiveUserId(userId) {
     activeUserId = userId;
     emitChange();
@@ -743,10 +708,8 @@ export const chatStore = {
 
   setActiveUser(userId, customUser = null) {
     activeUserId = userId;
-    if (customUser) {
-      customActiveUser = customUser;
-    }
-    storeChats = loadInitialChats(userId);
+    customActiveUser = customUser || null;
+    storeChats = {};
     emitChange();
   },
 
@@ -754,56 +717,7 @@ export const chatStore = {
     if (customActiveUser && customActiveUser.id === activeUserId) {
       return customActiveUser;
     }
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem('synapse_auth_session_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.user) return parsed.user;
-        }
-      } catch {}
-    }
-    if (activeUserId === 'c2222222-2222-2222-2222-222222222222') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Aman Sharma',
-        role: 'Staff Systems Eng',
-        avatar: 'AS',
-        isAdmin: true,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c3333333-3333-3333-3333-333333333333') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Rahul Sharma',
-        role: 'Staff AI Researcher',
-        avatar: 'RS',
-        isAdmin: false,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c1111111-1111-1111-1111-111111111111') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Sachin Varma',
-        role: 'Staff Eng · Systems',
-        avatar: 'SV',
-        isAdmin: true,
-        isOwner: true
-      };
-    }
-    return {
-      id: activeUserId || 'user',
-      name: 'Team Member',
-      role: 'Software Engineer',
-      avatar: 'TM',
-      isAdmin: false,
-      isOwner: false
-    };
+    return null;
   },
 
   resetUser() {
@@ -814,8 +728,9 @@ export const chatStore = {
   },
 
   // Create a brand new Squad (Persisted to Supabase via apiService)
-  createSquad({ title, description, icon = 'hub', tags = [], permanentAgentIds = ['backend-eng', 'qa-agent'], governance = {} }, creator = null) {
+  createSquad({ title, description, icon = 'hub', tags = [], permanentAgentIds = [], governance = {} }, creator = null) {
     const user = creator || this.getActiveUser();
+    if (!user || !user.id) return null;
     const id = (title || 'squad')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -827,10 +742,10 @@ export const chatStore = {
       type: 'group',
       icon: icon || 'hub',
       isWarning: false,
-      description: description || 'Collaborative engineering squad with autonomous AI agents.',
+      description: description || 'Collaborative engineering squad.',
       tags: tags.length > 0 ? tags : ['General', 'Engineering'],
       createdBy: user.name,
-      createdAt: 'Just now',
+      createdAt: new Date().toISOString(),
       ownerId: user.dbId || user.id,
       governance: {
         membersCanInvite: true,
@@ -856,10 +771,10 @@ export const chatStore = {
       router: {
         id: 'workspace-router',
         name: 'Workspace Router',
-        role: 'Background orchestration',
-        status: 'Active'
+        role: 'Not connected',
+        status: 'Not connected'
       },
-      permanentAgentIds: permanentAgentIds.length > 0 ? permanentAgentIds : ['backend-eng', 'qa-agent'],
+      permanentAgentIds: Array.isArray(permanentAgentIds) ? permanentAgentIds : [],
       temporaryAgents: [],
       connectedTools: [],
       activities: [],
@@ -920,7 +835,7 @@ export const chatStore = {
       description: `Direct conversation with ${contactName}`,
       tags: ['Direct'],
       createdBy: user.name,
-      createdAt: 'Just now',
+      createdAt: new Date().toISOString(),
       ownerId: currentUid,
       governance: null,
       humans: [
@@ -1161,8 +1076,8 @@ export const chatStore = {
                 router: {
                   id: 'workspace-router',
                   name: 'Workspace Router',
-                  role: 'Background orchestration',
-                  status: 'Active'
+                  role: 'Not connected',
+                  status: 'Not connected'
                 },
                 temporaryAgents: [],
                 activities: [],
@@ -1208,48 +1123,53 @@ export const chatStore = {
 
   // Handle Realtime Delta: squads table updates (title, icon, governance, agents, mcp tools)
   handleSquadDelta(payload) {
+    if (!activeUserId) return;
     const { eventType, new: newRecord, old: oldRecord } = payload;
     const squadId = newRecord?.id || oldRecord?.id;
-    if (!squadId) return;
+    if (!squadId || !storeChats[squadId]) return;
+    if (!isUserMemberOfChat(storeChats[squadId], activeUserId)) return;
 
     if (eventType === 'DELETE') {
-      if (storeChats[squadId]) {
-        const copy = { ...storeChats };
-        delete copy[squadId];
-        storeChats = copy;
-        emitChange();
-      }
+      const copy = { ...storeChats };
+      delete copy[squadId];
+      storeChats = copy;
+      emitChange();
       return;
     }
 
     if (eventType === 'UPDATE' && newRecord) {
-      if (storeChats[squadId]) {
-        const existing = storeChats[squadId];
-        storeChats[squadId] = {
-          ...existing,
-          title: newRecord.title || existing.title,
-          description: newRecord.description !== undefined ? newRecord.description : existing.description,
-          icon: newRecord.icon || existing.icon,
-          tags: newRecord.tags || existing.tags,
-          governance: newRecord.governance || existing.governance,
-          permanentAgentIds: newRecord.permanent_agent_ids || existing.permanentAgentIds,
-          connectedTools: Array.isArray(newRecord.connected_tools) ? newRecord.connected_tools : existing.connectedTools
-        };
-        emitChange();
-      }
+      const existing = storeChats[squadId];
+      storeChats[squadId] = {
+        ...existing,
+        title: newRecord.title || existing.title,
+        description: newRecord.description !== undefined ? newRecord.description : existing.description,
+        icon: newRecord.icon || existing.icon,
+        tags: newRecord.tags || existing.tags,
+        governance: newRecord.governance || existing.governance,
+        permanentAgentIds: newRecord.permanent_agent_ids || existing.permanentAgentIds,
+        connectedTools: Array.isArray(newRecord.connected_tools) ? newRecord.connected_tools : existing.connectedTools
+      };
+      emitChange();
     }
   },
 
-  // Handle Realtime Delta: live messages across any conversation
-  handleGlobalMessageDelta(payload, activeChatId = null) {
+  // Handle Realtime Delta: live messages strictly scoped to squads the active user belongs to
+  handleScopedMessageDelta(payload, activeChatId = null) {
+    if (!activeUserId) return;
     const { eventType, new: raw, old: oldRecord } = payload;
     if (!raw && !oldRecord) return;
     const squadId = raw?.squad_id || oldRecord?.squad_id;
     if (!squadId || !storeChats[squadId]) return;
 
     const existingChat = storeChats[squadId];
+    // Second-layer client defense: verify current user is a participant of the target squad
+    if (!isUserMemberOfChat(existingChat, activeUserId)) return;
 
     if (eventType === 'INSERT') {
+      if (parseDeletedForList(raw.deleted_for).includes(activeUserId)) {
+        return;
+      }
+
       // Check if message should be ignored due to cleared_at
       if (existingChat.clearedAt && raw.created_at) {
         if (new Date(raw.created_at).getTime() <= new Date(existingChat.clearedAt).getTime()) {
@@ -1268,16 +1188,23 @@ export const chatStore = {
         sender: raw.sender_name,
         role: raw.role_title,
         text: raw.text || '',
-        isSelf: activeUserId ? (raw.sender_id === activeUserId) : false,
+        isSelf: raw.sender_id === activeUserId,
+        senderId: raw.sender_id,
         isAgent: Boolean(raw.is_agent),
         agentId: raw.agent_id,
         toolUsed: raw.tool_used,
         reactions: raw.reactions || {},
+        replyTo: raw.reply_to || null,
+        isPinned: Boolean(raw.is_pinned),
+        isStarred: Boolean(raw.is_starred),
+        forwarded: Boolean(raw.forwarded),
+        readBy: Array.isArray(raw.read_by) ? raw.read_by : [],
+        deliveredTo: Array.isArray(raw.delivered_to) ? raw.delivered_to : [],
         createdAt: raw.created_at
       };
 
       const isCurrentActive = activeChatId === squadId;
-      const isSelfMsg = activeUserId ? (raw.sender_id === activeUserId) : false;
+      const isSelfMsg = raw.sender_id === activeUserId;
       const prevUnreadCount = existingChat.unreadCount || 0;
       const nextUnreadCount = isCurrentActive ? 0 : (isSelfMsg ? prevUnreadCount : prevUnreadCount + 1);
       const isUnread = isCurrentActive ? false : (nextUnreadCount > 0 || (isSelfMsg ? existingChat.isUnread : true));
@@ -1294,13 +1221,23 @@ export const chatStore = {
     }
 
     if (eventType === 'UPDATE' && raw) {
+      if (parseDeletedForList(raw.deleted_for).includes(activeUserId)) {
+        this.deleteMessage(squadId, raw.id);
+        return;
+      }
+
       let reactions = raw.reactions || {};
       if (typeof reactions === 'string') {
         try { reactions = JSON.parse(reactions); } catch (e) { reactions = {}; }
       }
       this.updateMessage(squadId, raw.id, {
         text: raw.text,
-        reactions
+        reactions,
+        replyTo: raw.reply_to || null,
+        isPinned: Boolean(raw.is_pinned),
+        isStarred: Boolean(raw.is_starred),
+        readBy: Array.isArray(raw.read_by) ? raw.read_by : [],
+        deliveredTo: Array.isArray(raw.delivered_to) ? raw.delivered_to : []
       });
       return;
     }
@@ -1308,6 +1245,10 @@ export const chatStore = {
     if (eventType === 'DELETE' && oldRecord?.id) {
       this.deleteMessage(squadId, oldRecord.id);
     }
+  },
+
+  handleGlobalMessageDelta(payload, activeChatId = null) {
+    return this.handleScopedMessageDelta(payload, activeChatId);
   },
 
   // Handle Realtime Delta: profiles table updates (online/offline status, last_seen_at, name, avatar)
