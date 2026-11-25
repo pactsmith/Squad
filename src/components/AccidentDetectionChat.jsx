@@ -22,22 +22,20 @@ import { formatLastSeen } from '../data/timeUtils';
 export default function AccidentDetectionChat({ onNavigateCalls }) {
   const store = useChatStore();
   const currentUser = authStore.getCurrentUser() || store.getActiveUser() || {
-    id: 'user',
-    name: 'Team Member',
-    role: 'Software Engineer',
-    avatar: 'TM'
+    id: null,
+    name: '',
+    role: '',
+    avatar: ''
   };
-  const chatsMap = store.getChats(currentUser?.id);
+  const chatsMap = currentUser?.id ? store.getChats(currentUser.id) : {};
 
   const [selectedChat, setSelectedChat] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
+  const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [isMessageSearchOpen, setIsMessageSearchOpen] = useState(false);
+  const [messageSearchQuery, setMessageSearchQuery] = useState('');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
-  const [, setPresenceTicker] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setPresenceTicker((t) => t + 1), 30000);
-    return () => clearInterval(timer);
-  }, []);
 
   // WhatsApp-style Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
@@ -52,7 +50,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
-  const [isAiWorking, setIsAiWorking] = useState(false);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState(null);
@@ -223,15 +220,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     };
   }, [selectedChat, currentUser?.id]);
 
-  // Active call timer effect
-  useEffect(() => {
-    if (!activeCall) return;
-    const interval = setInterval(() => {
-      setActiveCall((prev) => (prev ? { ...prev, seconds: prev.seconds + 1 } : null));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [Boolean(activeCall)]);
-
   const formatTimer = (totalSec) => {
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
@@ -361,15 +349,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         showToastFeedback('Network interrupted · Message queued to retry');
       }
     }
-
-    // Background multi-agent orchestration telemetry (Invisible orchestration, user speaks normally)
-    if (currentChat?.type === 'group') {
-      setIsAiWorking(true);
-      setTimeout(() => {
-        setIsAiWorking(false);
-      }, 1200);
-      store.triggerBackgroundOrchestration(selectedChat, userText);
-    }
   };
 
   // WhatsApp-style Message Context Menu Action Router
@@ -484,184 +463,22 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     showToastFeedback(`Forwarded message to ${targetChatIds.length} ${targetChatIds.length === 1 ? 'chat' : 'chats'}`);
   };
 
-  // Post Synapse AI answer into chat
-  const handleSendAiResponse = async (aiText) => {
-    const aiMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-    const aiPayload = {
-      id: aiMsgId,
-      squadId: selectedChat,
-      senderId: 'synapse-ai',
-      senderName: 'Synapse AI',
-      roleTitle: 'Autonomous Intelligence',
-      text: aiText,
-      type: 'message',
-      isAgent: true,
-      agentId: 'workspace-router'
-    };
-    store.addMessage(selectedChat, {
-      ...aiPayload,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isSelf: false
-    });
-    await apiService.messages.sendMessage(aiPayload);
-    showToastFeedback('Synapse AI response posted to chat');
+  // Calling is not connected yet (WebRTC signaling pending)
+  const startDirectCall = () => {
+    showToastFeedback('Voice & video calling are not connected yet (WebRTC service pending).');
   };
 
-  // DIRECT_CALL: Initiated directly with target contact (caller + target person ONLY)
-  const startDirectCall = (type = 'voice', targetUser) => {
-    if (!targetUser) return;
-
-    // DIRECT_CALL participant set: strictly [currentUser, targetUser]
-    const directParticipantObjects = [
-      {
-        id: currentUser.id,
-        name: currentUser.name,
-        role: currentUser.role ? `${currentUser.role} (You)` : 'You',
-        avatar: currentUser.avatar || 'SV',
-        isSelf: true,
-        hasCamera: true,
-        isMuted: false,
-        isSpeaking: false,
-        isAi: false
-      },
-      {
-        id: targetUser.id,
-        name: targetUser.name,
-        role: targetUser.role || 'Member',
-        avatar: targetUser.avatar || targetUser.name.slice(0, 2).toUpperCase(),
-        isSelf: false,
-        hasCamera: true,
-        isMuted: false,
-        isSpeaking: false,
-        isAi: false,
-        videoGradient: 'from-blue-900/40 via-slate-800 to-indigo-950/60'
-      }
-    ];
-
-    // Validation: DIRECT_CALL must contain exactly 2 participants
-    if (directParticipantObjects.length !== 2) {
-      console.error('Participant validation failed: DIRECT_CALL must have exactly 2 participants [caller, target]');
-      return;
-    }
-
-    // Reset any previous selection state so stale participants never leak
-    setSelectedCallMembers([]);
+  const startGroupCall = () => {
     setGroupCallModal(false);
-    setIsCallMinimized(false);
-
-    setActiveCall({
-      context: 'DIRECT_CALL',
-      type,
-      targetUserId: targetUser.id,
-      title: `${targetUser.name} · Direct ${type === 'video' ? 'Video' : 'Voice'} Call`,
-      participants: [currentUser.name, targetUser.name],
-      participantIds: [currentUser.id, targetUser.id],
-      participantObjects: directParticipantObjects,
-      seconds: 0,
-      isMuted: false,
-      isVideoOff: type === 'voice',
-      isScreenSharing: false
-    });
+    setSelectedCallMembers([]);
+    showToastFeedback('Group voice & video calling are not connected yet (WebRTC service pending).');
   };
 
-  // GROUP_CALL: Initiated with explicitly selected group members (caller + selected ONLY)
-  const startGroupCall = (type = 'voice', selectedMemberIds = []) => {
+  const handleInitiateCall = (type = 'voice') => {
     if (!currentChat) return;
-    // Validation: Must have at least 1 explicitly selected participant
-    if (!selectedMemberIds || selectedMemberIds.length === 0) {
-      console.warn('Cannot start GROUP_CALL: No participants selected');
-      return;
-    }
-
-    const selectedHumans = (currentChat.humans || []).filter(Boolean).filter(
-      (h) => !h.isSelf && selectedMemberIds.includes(h.id)
+    showToastFeedback(
+      `${type === 'video' ? 'Video' : 'Voice'} calling is not connected yet (WebRTC service pending).`
     );
-
-    if (selectedHumans.length === 0) {
-      return;
-    }
-
-    const gradients = [
-      'from-amber-900/40 via-slate-800 to-amber-950/60',
-      'from-cyan-900/40 via-slate-800 to-slate-900',
-      'from-indigo-950 via-slate-900 to-blue-950',
-      'from-emerald-950 via-slate-900 to-teal-950',
-      'from-rose-950 via-slate-900 to-purple-950'
-    ];
-
-    const groupParticipantObjects = [
-      {
-        id: currentUser.id,
-        name: currentUser.name,
-        role: currentUser.role ? `${currentUser.role} (You)` : 'You',
-        avatar: currentUser.avatar || 'SV',
-        isSelf: true,
-        hasCamera: true,
-        isMuted: false,
-        isSpeaking: false,
-        isAi: false
-      },
-      ...selectedHumans.map((h, idx) => ({
-        id: h.id,
-        name: h.name,
-        role: h.role || 'Member',
-        avatar: h.avatar || h.name.slice(0, 2).toUpperCase(),
-        isSelf: false,
-        hasCamera: true,
-        isMuted: false,
-        isSpeaking: false,
-        isAi: false,
-        videoGradient: gradients[idx % gradients.length]
-      }))
-    ];
-
-    setGroupCallModal(false);
-    setIsCallMinimized(false);
-
-    setActiveCall({
-      context: 'GROUP_CALL',
-      workspaceId: currentChat?.id,
-      type,
-      selectedParticipantIds: selectedMemberIds,
-      title: `${currentChat?.title || 'Squad'} · Group ${type === 'video' ? 'Video' : 'Voice'} Call`,
-      participants: groupParticipantObjects.map((p) => p.name),
-      participantIds: groupParticipantObjects.map((p) => p.id),
-      participantObjects: groupParticipantObjects,
-      seconds: 0,
-      isMuted: false,
-      isVideoOff: type === 'voice',
-      isScreenSharing: false
-    });
-  };
-
-  // Initiation of call: explicitly distinguishes DIRECT_CALL vs GROUP_CALL
-  const handleInitiateCall = (type = 'voice', specificTarget = null) => {
-    if (!currentChat) return;
-    // Reset participant selection state to guarantee fresh call context
-    setSelectedCallMembers([]);
-    setPendingCallType(type);
-
-    if (specificTarget) {
-      const targetIdentifier = Array.isArray(specificTarget) ? specificTarget[0] : specificTarget;
-      const targetHuman = (currentChat.humans || []).filter(Boolean).find(
-        (h) => h.id === targetIdentifier || h.name === targetIdentifier
-      );
-      if (targetHuman && !targetHuman.isSelf) {
-        startDirectCall(type, targetHuman);
-        return;
-      }
-    }
-
-    if (currentChat?.type === 'direct') {
-      // 1-to-1 conversation: target is the other person in this conversation
-      const contact = (currentChat?.humans || []).find((h) => h && !h.isSelf) || currentChat?.humans?.[0];
-      if (contact) startDirectCall(type, contact);
-    } else if (currentChat) {
-      // Group conversation: DO NOT preselect members!
-      // Opens participant selection with empty list so user must explicitly choose.
-      setSelectedCallMembers([]);
-      setGroupCallModal(true);
-    }
   };
 
   const handleEndCall = () => {
@@ -907,6 +724,12 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const filteredChats = chatsList
     .filter((c) => {
       if (!c || !c.id) return false;
+      if (chatSearchQuery.trim()) {
+        const q = chatSearchQuery.trim().toLowerCase();
+        const matchTitle = c.title?.toLowerCase().includes(q);
+        const matchDesc = c.description?.toLowerCase().includes(q);
+        if (!matchTitle && !matchDesc) return false;
+      }
       if (activeTab === 'archived') return Boolean(c.isArchived);
       if (c.isArchived && activeTab !== 'archived') return false;
       if (activeTab === 'unread') return c.isUnread || (c.unreadCount > 0) || c.isWarning;
@@ -968,10 +791,22 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface-container-low border border-transparent focus-within:border-primary/20 focus-within:bg-surface-container-lowest transition-all">
             <span className="material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
             <input
+              value={chatSearchQuery}
+              onChange={(e) => setChatSearchQuery(e.target.value)}
               className="w-full bg-transparent border-0 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
               placeholder="Search conversations..."
               type="text"
             />
+            {chatSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setChatSearchQuery('')}
+                aria-label="Clear conversation search"
+                className="text-on-surface-variant hover:text-on-surface flex items-center"
+              >
+                <span className="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            )}
           </div>
 
           {/* Category Tabs (All, Unread, Favourites, Groups, Direct, Archived) */}
@@ -1047,17 +882,29 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           {filteredChats.length === 0 ? (
             <div className="py-8 px-4 text-center space-y-2">
               <span className="material-symbols-outlined text-3xl text-on-surface-variant/40">
-                {activeTab === 'archived' ? 'inventory_2' : 'forum'}
+                {chatSearchQuery.trim() ? 'search_off' : (activeTab === 'archived' ? 'inventory_2' : 'forum')}
               </span>
               <p className="text-xs font-semibold text-on-surface">
-                {activeTab === 'archived' ? 'No archived chats' : 'No conversations yet'}
+                {chatSearchQuery.trim()
+                  ? `No conversations matching "${chatSearchQuery.trim()}"`
+                  : (activeTab === 'archived' ? 'No archived chats' : 'No conversations yet')}
               </p>
               <p className="text-[11px] text-on-surface-variant">
-                {activeTab === 'archived' 
-                  ? 'Right-click any conversation and select "Archive" to move it here.' 
-                  : 'Start a personal chat or create a squad to get started.'}
+                {chatSearchQuery.trim()
+                  ? 'Try a different keyword or clear your search filter.'
+                  : activeTab === 'archived'
+                    ? 'Right-click any conversation and select "Archive" to move it here.'
+                    : 'Start a personal chat or create a squad to get started.'}
               </p>
-              {activeTab !== 'archived' && (
+              {chatSearchQuery.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => setChatSearchQuery('')}
+                  className="px-3 py-1.5 rounded-xl glass-icon-btn text-primary text-xs font-medium hover:bg-surface-container transition-all"
+                >
+                  Clear search
+                </button>
+              ) : activeTab !== 'archived' && (
                 <div className="flex items-center justify-center gap-2 pt-2">
                   <button
                     type="button"
@@ -1137,7 +984,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       {chat.title}
                     </span>
                     <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || 'Today'}</span>
+                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || ''}</span>
                       {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                       <button
                         onClick={(e) => handleOpenChatMenu(chat, e)}
@@ -1315,11 +1162,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                         setIsDrawerOpen(true);
                       }}
                       className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
-                      title="Click to view AI Activity & Observability"
+                      title="AI agent orchestration is not connected yet"
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${isAiWorking ? 'bg-emerald-500 animate-pulse' : 'bg-outline-variant'}`} />
+                      <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
                       <span className="group-hover:underline text-[12px]">
-                        {isAiWorking ? 'AI Running...' : 'Router Standby'}
+                        AI Not Connected
                       </span>
                     </button>
                   </>
@@ -1343,7 +1190,17 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             )}
 
             <button 
-              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              type="button"
+              onClick={() => {
+                setIsMessageSearchOpen((prev) => !prev);
+                if (isMessageSearchOpen) setMessageSearchQuery('');
+              }}
+              aria-label="Search conversation"
+              className={`w-9 h-9 rounded-full flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                isMessageSearchOpen
+                  ? 'glass-icon-btn-active'
+                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+              }`}
               title="Search conversation"
             >
               <span className="material-symbols-outlined text-[20px]">search</span>
@@ -1434,6 +1291,34 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             </button>
           </div>
         </header>
+
+        {/* IN-CHAT MESSAGE SEARCH BAR */}
+        {isMessageSearchOpen && (
+          <div className="bg-surface-container-lowest border-b border-surface-container-high/60 px-4 py-2 flex items-center gap-2 z-20">
+            <span className="material-symbols-outlined text-[18px] text-on-surface-variant">search</span>
+            <input
+              type="text"
+              autoFocus
+              value={messageSearchQuery}
+              onChange={(e) => setMessageSearchQuery(e.target.value)}
+              placeholder="Search loaded messages in this chat..."
+              className="flex-1 bg-transparent text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
+            />
+            {messageSearchQuery && (
+              <span className="text-[11px] text-on-surface-variant font-code-sm">
+                {messages.filter((m) => m?.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase())).length} match(es)
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => { setIsMessageSearchOpen(false); setMessageSearchQuery(''); }}
+              aria-label="Close message search"
+              className="w-6 h-6 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant"
+            >
+              <span className="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </div>
+        )}
 
         {/* ARCHIVED CHAT NOTICE BANNER */}
         {currentChat?.isArchived && (
@@ -1593,14 +1478,35 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               <div className="max-w-md space-y-1">
                 <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">No messages in this chat</h3>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Start the conversation with <span className="font-medium text-on-surface">{currentChat?.title || 'this squad'}</span>. Send a message, share files, or start a call using the buttons above.
+                  Start the conversation with <span className="font-medium text-on-surface">{currentChat?.title || 'this squad'}</span> using the message box below.
                 </p>
               </div>
             </div>
           )}
 
+          {/* EMPTY MESSAGE SEARCH RESULTS STATE */}
+          {!isLoadingMessages && messages.length > 0 && messageSearchQuery.trim() && messages.filter((m) => m && m.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase())).length === 0 && (
+            <div className="flex flex-col items-center justify-center min-h-[240px] text-center p-space-lg text-on-surface-variant space-y-2">
+              <span className="material-symbols-outlined text-[32px] opacity-50">search_off</span>
+              <p className="font-headline-sm text-sm font-semibold text-on-surface">
+                No messages matching "{messageSearchQuery.trim()}"
+              </p>
+              <button
+                type="button"
+                onClick={() => setMessageSearchQuery('')}
+                className="px-3 py-1 rounded-xl glass-icon-btn text-primary text-xs font-medium"
+              >
+                Clear search
+              </button>
+            </div>
+          )}
+
           {/* RENDER MESSAGES & CALL EVENTS */}
-          {messages.filter(Boolean).map((msg) => {
+          {messages.filter(Boolean).filter((msg) => {
+            if (!messageSearchQuery.trim()) return true;
+            return msg.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase()) ||
+              msg.sender?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase());
+          }).map((msg) => {
             // CALL EVENT IN CONVERSATION TIMELINE (Like WhatsApp)
             if (msg.type === 'call-event') {
               const isMissed = msg.status === 'missed';
@@ -2171,17 +2077,6 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             );
           })}
 
-          {/* AI WORKING INDICATOR (Router background orchestration) */}
-          {isAiWorking && (
-            <div className="flex justify-start items-center gap-2 py-1">
-              <div className="bg-surface-container-lowest rounded-full px-3.5 py-1.5 shadow-xs border border-surface-container-high/60 flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-medium text-on-surface text-[12px]">Workspace Router</span>
-                <span className="text-[11px] text-on-surface-variant">evaluating requirement & delegating in background...</span>
-              </div>
-            </div>
-          )}
-
           {/* Dummy element for auto-scroll anchoring */}
           <div ref={messagesEndRef} className="h-1" />
         </div>
@@ -2327,8 +2222,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 {/* Attachment Button */}
                 <button 
                   type="button" 
-                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-                  title="Add attachment"
+                  onClick={() => showToastFeedback('File attachments are not connected yet.')}
+                  aria-label="Attachments not connected yet"
+                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+                  title="Attachments are not connected yet"
                 >
                   <span className="material-symbols-outlined text-[19px]">add</span>
                 </button>
@@ -2352,8 +2249,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 {/* Voice Input */}
                 <button 
                   type="button" 
-                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-                  title="Voice note"
+                  onClick={() => showToastFeedback('Voice notes are not connected yet.')}
+                  aria-label="Voice notes not connected yet"
+                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+                  title="Voice notes are not connected yet"
                 >
                   <span className="material-symbols-outlined text-[19px]">mic</span>
                 </button>
@@ -2612,6 +2511,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                   </div>
                 )}
 
+                {/* Empty Member Search Results */}
+                {memberSearchQuery.trim().length > 0 && memberSearchResults.length === 0 && !selectedProfileToAdd && (
+                  <div className="mt-1.5 p-3 rounded-xl border border-surface-container bg-surface-container-low text-center text-xs text-on-surface-variant">
+                    No matching users found for "{memberSearchQuery.trim()}".
+                  </div>
+                )}
+
                 {/* Selected Profile Card */}
                 {selectedProfileToAdd && (
                   <div className="mt-2 p-2.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between">
@@ -2731,45 +2637,15 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-body-sm">
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <h4 className="font-headline-sm text-primary font-bold mb-1">Option A: Relational / Time-Series Engine</h4>
-                <ul className="list-disc pl-4 space-y-1 text-on-surface-variant text-[12px]">
-                  <li>ACID transactional safety for mission-critical telemetry</li>
-                  <li>Native chunk compression and time-bucket indexing</li>
-                  <li>Standard SQL analytics and relational foreign keys</li>
-                </ul>
-              </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <h4 className="font-headline-sm text-secondary font-bold mb-1">Option B: Document / Key-Value Store</h4>
-                <ul className="list-disc pl-4 space-y-1 text-on-surface-variant text-[12px]">
-                  <li>Dynamic nested JSON payload schema without pre-migrations</li>
-                  <li>High write concurrency across distributed sensor nodes</li>
-                  <li>Native horizontal scaling and partition sharding</li>
-                </ul>
-              </div>
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-on-surface">
+              Architecture arbitration backend is not connected yet.
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-surface-container">
               <button 
                 onClick={() => setArbitrateModal(false)}
                 className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md"
               >
-                Cancel
-              </button>
-              <button 
-                onClick={() => {
-                  const decisionMsg = (currentChat?.messages || []).find((m) => m?.type === 'decision-card');
-                  if (decisionMsg) {
-                    store.updateMessage(selectedChat, decisionMsg.id, { 
-                      status: 'resolved',
-                      resolutionText: '✅ Option A selected: Relational time-series engine with JSONB fallback approved by engineering lead.'
-                    });
-                  }
-                  setArbitrateModal(false);
-                }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md shadow-xs hover:bg-primary-container transition-colors"
-              >
-                Confirm Architecture Selection
+                Close
               </button>
             </div>
           </div>
@@ -2798,16 +2674,16 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             </div>
             <div className="space-y-2.5 text-body-sm text-on-surface">
               <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-primary">Zero-Retention Orchestration</p>
-                <p className="text-on-surface-variant text-[12px]">Agent reasoning traces are maintained ephemerally in-memory and discarded post-deliberation.</p>
+                <p className="font-semibold text-primary">Transport Encryption</p>
+                <p className="text-on-surface-variant text-[12px]">Client-server connections use HTTPS / WSS via Supabase.</p>
               </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-primary">End-to-End Encryption (E2EE)</p>
-                <p className="text-on-surface-variant text-[12px]">Messages and MCP payloads transit over TLS 1.3 with ChaCha20-Poly1305 forward secrecy.</p>
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
+                <p className="font-semibold text-amber-900">End-to-End Encryption (E2EE) · Not Connected</p>
+                <p className="text-on-surface-variant text-[12px]">Client-side E2EE key exchange is not implemented yet. Messages are stored server-side in PostgreSQL.</p>
               </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-primary">Data Residency</p>
-                <p className="text-on-surface-variant text-[12px]">Processing restricted to Mumbai Central (IN-South) sovereign enclave.</p>
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
+                <p className="font-semibold text-amber-900">AI Enclave · Not Connected</p>
+                <p className="text-on-surface-variant text-[12px]">AI orchestration and enclave processing are not connected yet.</p>
               </div>
             </div>
             <div className="flex justify-end pt-1">
@@ -2899,13 +2775,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       {askAiModal && (
         <AskAiModal
           message={askAiModal}
-          currentChat={currentChat}
           onClose={() => setAskAiModal(null)}
-          onInsertReply={(aiText) => {
-            setMessageInput((prev) => (prev ? prev + '\n' + aiText : aiText));
-            setTimeout(() => messageInputRef.current?.focus(), 60);
-          }}
-          onSendAiResponse={handleSendAiResponse}
         />
       )}
 

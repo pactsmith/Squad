@@ -9,9 +9,9 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('hub');
-  const [tags, setTags] = useState(['Engineering', 'Autonomous-AI']);
+  const [tags, setTags] = useState(['Engineering']);
   const [tagInput, setTagInput] = useState('');
-  const [selectedAgentIds, setSelectedAgentIds] = useState(['backend-eng', 'qa-agent', 'product-mgr']);
+  const [selectedAgentIds, setSelectedAgentIds] = useState([]);
   const [governance, setGovernance] = useState({
     membersCanInvite: true,
     adminOnlyMessaging: false,
@@ -39,14 +39,9 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
     { id: 'memory', label: 'Compute' }
   ];
 
-  const candidateAgents = [
-    { id: 'backend-eng', name: 'Backend Engineer', role: 'API & backend systems' },
-    { id: 'qa-agent', name: 'QA Agent', role: 'Testing & verification' },
-    { id: 'product-mgr', name: 'Product Manager', role: 'Specs & roadmap' },
-    { id: 'security-agent', name: 'Security Sentinel', role: 'Zero-retention enclave' },
-    { id: 'ux-designer', name: 'UX Designer', role: 'Design systems & UI' },
-    { id: 'database-arch', name: 'Database Architect', role: 'PostgreSQL & Schema Design' }
-  ];
+  const candidateAgents = Object.values(ALL_AGENTS)
+    .filter((a) => a && a.id !== 'workspace-router')
+    .slice(0, 6);
 
   const handleAddTag = (e) => {
     e?.preventDefault();
@@ -75,20 +70,20 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      const created = store.createSquad({
-        title: title.trim(),
-        description: description.trim() || 'Collaborative engineering squad with autonomous AI background agents.',
-        icon,
-        tags,
-        permanentAgentIds: selectedAgentIds,
-        governance
-      });
+    const created = store.createSquad({
+      title: title.trim(),
+      description: description.trim() || 'Collaborative engineering squad.',
+      icon,
+      tags,
+      permanentAgentIds: selectedAgentIds,
+      governance
+    });
 
-      setIsSubmitting(false);
+    setIsSubmitting(false);
+    if (created?.id) {
       onSquadCreated?.(created.id);
-      onClose();
-    }, 250);
+    }
+    onClose();
   };
 
   return (
@@ -223,7 +218,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
           {/* Permanent Squad Agents Selection */}
           <div>
             <label className="block text-xs font-semibold text-on-surface mb-1.5">
-              Permanent AI Workforce ({selectedAgentIds.length} Selected)
+              Optional Agent Templates ({selectedAgentIds.length} Selected · Not connected yet)
             </label>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
               {candidateAgents.map((ag) => {

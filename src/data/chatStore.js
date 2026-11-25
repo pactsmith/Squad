@@ -161,10 +161,12 @@ export const chatStore = {
             router: existingSquad.router || {
               id: 'workspace-router',
               name: 'Workspace Router',
-              role: 'Background orchestration',
-              status: 'Active'
+              role: 'Not connected',
+              status: 'Not connected'
             },
-            permanentAgentIds: s.permanentAgentIds || existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids)
+              ? s.permanent_agent_ids
+              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || [])),
             temporaryAgents: existingSquad.temporaryAgents || [],
             connectedTools: Array.isArray(s.connectedTools)
               ? s.connectedTools
@@ -676,21 +678,6 @@ export const chatStore = {
     emitChange();
   },
 
-  // Record an orchestration activity for the observability drawer (Zero fake chat message fabrication)
-  triggerBackgroundOrchestration(chatId, userText) {
-    const chat = storeChats[chatId];
-    if (!chat || chat.type === 'direct') return;
-
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    this.addActivity(chatId, {
-      time: timeStr,
-      agentId: 'workspace-router',
-      agentName: 'Workspace Router',
-      type: 'router_analyze',
-      summary: `Analyzed requirement: "${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}"`
-    });
-  },
-
   setActiveUserId(userId) {
     activeUserId = userId;
     emitChange();
@@ -732,10 +719,10 @@ export const chatStore = {
       type: 'group',
       icon: icon || 'hub',
       isWarning: false,
-      description: description || 'Collaborative engineering squad with autonomous AI agents.',
+      description: description || 'Collaborative engineering squad.',
       tags: tags.length > 0 ? tags : ['General', 'Engineering'],
       createdBy: user.name,
-      createdAt: 'Just now',
+      createdAt: new Date().toISOString(),
       ownerId: user.dbId || user.id,
       governance: {
         membersCanInvite: true,
@@ -761,10 +748,10 @@ export const chatStore = {
       router: {
         id: 'workspace-router',
         name: 'Workspace Router',
-        role: 'Background orchestration',
-        status: 'Active'
+        role: 'Not connected',
+        status: 'Not connected'
       },
-      permanentAgentIds: permanentAgentIds.length > 0 ? permanentAgentIds : ['backend-eng', 'qa-agent'],
+      permanentAgentIds: Array.isArray(permanentAgentIds) ? permanentAgentIds : [],
       temporaryAgents: [],
       connectedTools: [],
       activities: [],
@@ -825,7 +812,7 @@ export const chatStore = {
       description: `Direct conversation with ${contactName}`,
       tags: ['Direct'],
       createdBy: user.name,
-      createdAt: 'Just now',
+      createdAt: new Date().toISOString(),
       ownerId: currentUid,
       governance: null,
       humans: [
@@ -1066,8 +1053,8 @@ export const chatStore = {
                 router: {
                   id: 'workspace-router',
                   name: 'Workspace Router',
-                  role: 'Background orchestration',
-                  status: 'Active'
+                  role: 'Not connected',
+                  status: 'Not connected'
                 },
                 temporaryAgents: [],
                 activities: [],

@@ -251,197 +251,178 @@ export const AGENT_PALETTES = {
   }
 };
 
-// Global Master Agent Definitions
+// Global Master Agent Display Templates (Read-only UI metadata; execution backend not connected)
 export const ALL_AGENTS = {
   'workspace-router': {
     id: 'workspace-router',
     name: 'Workspace Router',
-    role: 'Background orchestration',
+    role: 'Background orchestration template',
     type: 'router',
-    status: 'Active',
+    status: 'Template',
     icon: 'hub',
-    description: 'Autonomous orchestration layer that evaluates user intent, delegates work to permanent agents or temporary specialists, and coordinates responses.',
-    supportedTools: ['Routing Engine', 'Context Analyzer']
+    description: 'Display template for an orchestration router that coordinates agent responses once connected.'
   },
   'backend-eng': {
     id: 'backend-eng',
     name: 'Backend Engineer',
     role: 'API & backend systems architecture',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'terminal',
-    description: 'Designs scalable REST/gRPC endpoints, microservice communication, concurrency models, and business logic pipelines.',
-    supportedTools: ['GitHub MCP', 'PostgreSQL MCP']
+    description: 'Display template for designing REST/gRPC endpoints, microservice communication, and business logic pipelines.'
   },
   'qa-agent': {
     id: 'qa-agent',
     name: 'QA Agent',
     role: 'Testing, verification & edge cases',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'flaky',
-    description: 'Validates code logic, simulates stress scenarios, inspects error boundaries, and runs regression test suites.',
-    supportedTools: ['Test Runner MCP', 'GitHub MCP']
+    description: 'Display template for validating code logic, inspecting error boundaries, and running regression checks.'
   },
   'product-mgr': {
     id: 'product-mgr',
     name: 'Product Manager',
     role: 'Product scope, user stories & metrics',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'inventory_2',
-    description: 'Synthesizes customer requirements, crafts acceptance criteria, and balances delivery milestones.',
-    supportedTools: ['Notion MCP', 'Jira MCP']
+    description: 'Display template for synthesizing requirements, acceptance criteria, and delivery milestones.'
   },
   'security-agent': {
     id: 'security-agent',
     name: 'Security Agent',
-    role: 'Zero-trust policies & credential governance',
+    role: 'Access policies & credential governance',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'security',
-    description: 'Enforces cryptographically signed communication, KMS key access boundaries, and vulnerability mitigations.',
-    supportedTools: ['Vault KMS MCP', 'GitHub MCP']
+    description: 'Display template for reviewing communication security, access boundaries, and vulnerability mitigations.'
   },
   'database-arch': {
     id: 'database-arch',
     name: 'Database Architect',
     role: 'Database design & query optimization',
     type: 'temporary',
-    status: 'Working',
+    status: 'Template',
     icon: 'schema',
-    description: 'Temporary specialist invoked for schema migrations, indexing strategies, timescale partitioning, and query plans.',
-    supportedTools: ['PostgreSQL MCP']
+    description: 'Display template for schema migrations, indexing strategies, partitioning, and query plans.'
   },
   'performance-analyst': {
     id: 'performance-analyst',
     name: 'Performance Analyst',
     role: 'System performance & latency analysis',
     type: 'temporary',
-    status: 'Working',
+    status: 'Template',
     icon: 'speed',
-    description: 'Temporary specialist invoked for profiling latency bottlenecks, memory flamegraphs, and GC pauses.',
-    supportedTools: ['Prometheus MCP', 'Datadog MCP']
+    description: 'Display template for profiling latency bottlenecks and memory usage.'
   },
   'research-agent': {
     id: 'research-agent',
     name: 'Research Agent',
-    role: 'Market synthesis & technical research',
+    role: 'Technical synthesis & documentation research',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'travel_explore',
-    description: 'Gathers competitive intelligence, benchmarks public industry implementations, and compiles research briefs.',
-    supportedTools: ['Web Search MCP', 'Arxiv MCP']
+    description: 'Display template for benchmarking public implementations and compiling research briefs.'
   },
   'content-strat': {
     id: 'content-strat',
     name: 'Content Strategist',
     role: 'Messaging, developer docs & narrative',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'article',
-    description: 'Structures release communications, technical copywriting, API developer guides, and announcement posts.',
-    supportedTools: ['Notion MCP', 'GitHub MCP']
+    description: 'Display template for structuring release communications, technical writing, and API guides.'
   },
   'market-analyst': {
     id: 'market-analyst',
     name: 'Market Analyst',
-    role: 'Competitive intelligence & pricing models',
+    role: 'Competitive positioning & pricing models',
     type: 'temporary',
-    status: 'Working',
+    status: 'Template',
     icon: 'monitoring',
-    description: 'Temporary specialist analyzing competitor positioning, TAM sizing, and monetization tiers.',
-    supportedTools: ['Notion MCP', 'Market Data MCP']
+    description: 'Display template for analyzing positioning and monetization tiers.'
   },
   'frontend-eng': {
     id: 'frontend-eng',
     name: 'Frontend Engineer',
     role: 'UI rendering, state & client performance',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'devices',
-    description: 'Builds responsive components, manages client state flows, and optimizes Web Vitals.',
-    supportedTools: ['GitHub MCP', 'Figma MCP']
+    description: 'Display template for building responsive components, client state flows, and Web Vitals.'
   },
   'ux-designer': {
     id: 'ux-designer',
     name: 'UX Designer',
-    role: 'User flows, ergonomics & interaction architecture',
+    role: 'User flows, ergonomics & interaction design',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'design_services',
-    description: 'Defines user mental models, information architecture, wireframes, and progressive disclosure flows.',
-    supportedTools: ['Figma MCP']
+    description: 'Display template for information architecture, wireframes, and progressive disclosure flows.'
   },
   'design-systems': {
     id: 'design-systems',
     name: 'Design Systems Agent',
     role: 'Tokens, component parity & design tokens',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'palette',
-    description: 'Maintains cohesive color tokens, typography scales, spacing units, and component libraries.',
-    supportedTools: ['Figma MCP', 'GitHub MCP']
+    description: 'Display template for maintaining color tokens, typography scales, spacing units, and components.'
   },
   'a11y-spec': {
     id: 'a11y-spec',
     name: 'Accessibility Specialist',
     role: 'WCAG compliance, screen readers & focus states',
     type: 'temporary',
-    status: 'Working',
+    status: 'Template',
     icon: 'accessibility_new',
-    description: 'Temporary specialist auditing contrast ratios, ARIA landmarks, keyboard traps, and assistive technology compatibility.',
-    supportedTools: ['Axe MCP', 'Puppeteer MCP']
+    description: 'Display template for auditing contrast ratios, ARIA landmarks, and keyboard navigation.'
   },
   'compliance-agent': {
     id: 'compliance-agent',
     name: 'Compliance Agent',
-    role: 'SOC2, audit logs & data residency',
+    role: 'Compliance, audit logs & data residency',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'policy',
-    description: 'Reviews compliance checklists, PII masking rules, tenant isolation barriers, and SOC2 evidence logs.',
-    supportedTools: ['Audit Vault MCP']
+    description: 'Display template for reviewing compliance checklists, PII masking rules, and tenant isolation.'
   },
   'vuln-researcher': {
     id: 'vuln-researcher',
     name: 'Vulnerability Researcher',
-    role: 'CVE exploit surface & dependency review',
+    role: 'CVE surface & dependency review',
     type: 'temporary',
-    status: 'Working',
+    status: 'Template',
     icon: 'bug_report',
-    description: 'Temporary specialist checking dependency trees for supply chain attacks, CVSS ratings, and unpatched zero-days.',
-    supportedTools: ['Snyk MCP', 'GitHub Advisory MCP']
+    description: 'Display template for checking dependency trees and security advisories.'
   },
   'data-analyst': {
     id: 'data-analyst',
     name: 'Data Analyst',
-    role: 'Metrics, BI dashboards & cohort retention',
+    role: 'Metrics, BI dashboards & retention',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'analytics',
-    description: 'Constructs telemetry dashboards, extracts user conversion funnels, and validates analytical models.',
-    supportedTools: ['PostgreSQL MCP', 'BigQuery MCP']
+    description: 'Display template for constructing telemetry metrics and validating analytical models.'
   },
   'devops-agent': {
     id: 'devops-agent',
     name: 'DevOps Agent',
-    role: 'CI/CD pipelines, container images & clusters',
+    role: 'CI/CD pipelines, containers & clusters',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'cloud_sync',
-    description: 'Manages Kubernetes manifests, Docker build cache optimizations, and blue-green deployments.',
-    supportedTools: ['Kubernetes MCP', 'GitHub Actions MCP']
+    description: 'Display template for managing manifests, build optimizations, and deployments.'
   },
   'ux-researcher': {
     id: 'ux-researcher',
     name: 'UX Researcher',
-    role: 'Usability interviews, card sorting & heatmaps',
+    role: 'Usability feedback & qualitative analysis',
     type: 'permanent',
-    status: 'Available',
+    status: 'Template',
     icon: 'psychology',
-    description: 'Conducts qualitative user interviews, usability audits, and card sorting experiments.',
-    supportedTools: ['Figma MCP', 'Notion MCP']
+    description: 'Display template for synthesizing qualitative user feedback and usability audits.'
   }
 };
 

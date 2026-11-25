@@ -283,7 +283,7 @@ export const apiService = {
               allowMemberAgentInvoking: true
             },
             humans,
-            permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: row.cleared_at || null,
@@ -348,7 +348,7 @@ export const apiService = {
             ownerId: s.owner_id,
             governance: s.governance,
             humans,
-            permanentAgentIds: s.permanent_agent_ids || ['backend-eng', 'qa-agent'],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: currentMember?.cleared_at || null,
@@ -402,7 +402,7 @@ export const apiService = {
               aiRecordingConsentRequired: true,
               allowMemberAgentInvoking: true
             },
-            permanent_agent_ids: permanentAgentIds || ['backend-eng', 'qa-agent'],
+            permanent_agent_ids: permanentAgentIds || [],
             connected_tools: [],
             is_warning: false
           })
