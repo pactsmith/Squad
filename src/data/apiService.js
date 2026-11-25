@@ -21,6 +21,33 @@ async function requireAuthenticatedSession() {
   }
 }
 
+function normalizeSearchToken(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@/, '')
+    .replace(/[\u0000-\u001F\u007F]/g, '');
+}
+
+function escapeLikePattern(value) {
+  return normalizeSearchToken(value).replace(/[\\%_]/g, '\\$&');
+}
+
+async function findProfileByExactIdentifier(identifier) {
+  const clean = normalizeSearchToken(identifier);
+  if (!clean) return { data: null, error: 'Identifier required' };
+  const exactPattern = escapeLikePattern(clean);
+
+  const [byEmail, byUsername] = await Promise.all([
+    supabase.from('profiles').select('*').ilike('email', exactPattern).maybeSingle(),
+    supabase.from('profiles').select('*').ilike('username', exactPattern).maybeSingle()
+  ]);
+
+  if (byEmail.data) return { data: byEmail.data, error: null };
+  if (byUsername.data) return { data: byUsername.data, error: null };
+  return { data: null, error: byEmail.error || byUsername.error || null };
+}
+
 function parseJsonArray(value) {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {
@@ -87,11 +114,11 @@ export const apiService = {
       const { error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
       if (!email) return { data: null, error: 'Email required' };
-      const normalized = email.trim().toLowerCase();
+      const exactEmail = escapeLikePattern(email);
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .ilike('email', normalized)
+        .ilike('email', exactEmail)
         .maybeSingle();
       return { data, error };
     },
@@ -99,14 +126,7 @@ export const apiService = {
     // Pre-login username lookup (only for @username resolution during sign-in/sign-up; relies on config presence)
     async getProfileByUsernameOrEmail(identifier) {
       if (!isSupabaseConfigured || !supabase) return { data: null, error: MISSING_CONFIG_ERR };
-      if (!identifier) return { data: null, error: 'Identifier required' };
-      const clean = identifier.trim().toLowerCase().replace(/^@/, '');
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .or(`email.ilike.${clean},username.ilike.${clean}`)
-        .maybeSingle();
-      return { data, error };
+      return findProfileByExactIdentifier(identifier);
     },
 
     async searchProfiles(query = '', excludeUserId = null) {
@@ -114,23 +134,54 @@ export const apiService = {
       if (authErr) return { data: [], error: authErr };
       try {
         const effectiveExcludeId = excludeUserId || authUser.id;
-        let req = supabase
-          .from('profiles')
-          .select('id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at')
-          .order('full_name', { ascending: true })
-          .limit(25);
+        const profileCols = 'id, full_name, username, email, role_title, avatar_initials, avatar_url, bio, is_online, last_seen_at';
+        const clean = normalizeSearchToken(query);
 
-        if (effectiveExcludeId) {
-          req = req.neq('id', effectiveExcludeId);
+        if (!clean) {
+          let req = supabase
+            .from('profiles')
+            .select(profileCols)
+            .order('full_name', { ascending: true })
+            .limit(25);
+          if (effectiveExcludeId) {
+            req = req.neq('id', effectiveExcludeId);
+          }
+          const { data, error } = await req;
+          return { data: data || [], error };
         }
 
-        const clean = (query || '').trim().toLowerCase().replace(/^@/, '');
-        if (clean) {
-          req = req.or(`username.ilike.%${clean}%,full_name.ilike.%${clean}%,email.ilike.%${clean}%`);
-        }
+        // Separate parameterized .ilike() queries prevent PostgREST .or() filter injection (commas/parens)
+        const pattern = `%${escapeLikePattern(clean)}%`;
+        const searchableColumns = ['username', 'full_name', 'email'];
+        const results = await Promise.all(
+          searchableColumns.map((column) => {
+            let req = supabase
+              .from('profiles')
+              .select(profileCols)
+              .ilike(column, pattern)
+              .order('full_name', { ascending: true })
+              .limit(25);
+            if (effectiveExcludeId) {
+              req = req.neq('id', effectiveExcludeId);
+            }
+            return req;
+          })
+        );
 
-        const { data, error } = await req;
-        return { data: data || [], error };
+        const firstErr = results.find((r) => r.error)?.error || null;
+        const mergedMap = new Map();
+        for (const res of results) {
+          for (const row of res.data || []) {
+            if (row?.id && !mergedMap.has(row.id)) {
+              mergedMap.set(row.id, row);
+            }
+          }
+        }
+        const merged = Array.from(mergedMap.values())
+          .sort((a, b) => (a.full_name || '').localeCompare(b.full_name || ''))
+          .slice(0, 25);
+
+        return { data: merged, error: merged.length > 0 ? null : firstErr };
       } catch (err) {
         return { data: [], error: err.message };
       }
@@ -632,14 +683,10 @@ export const apiService = {
       const { error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
       if (!squadId || !usernameOrEmail) return { data: null, error: 'Squad ID and username required' };
-      const clean = usernameOrEmail.trim().toLowerCase().replace(/^@/, '');
+      const clean = normalizeSearchToken(usernameOrEmail);
 
-      // 1. Look up profile by username or email
-      const { data: profile, error: pErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .or(`username.ilike.${clean},email.ilike.${clean}`)
-        .maybeSingle();
+      // 1. Look up profile via parameterized separate .ilike() queries
+      const { data: profile, error: pErr } = await findProfileByExactIdentifier(clean);
 
       if (pErr || !profile) {
         return { data: null, error: `User "@${clean}" not found. Verify their username.` };
