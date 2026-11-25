@@ -540,17 +540,18 @@ export const apiService = {
       });
     },
 
-    async togglePinMessage(messageId, currentPinnedState) {
-      return this.updateMessage(messageId, { is_pinned: !currentPinnedState });
+    async togglePinMessage(messageId, isPinned) {
+      return this.updateMessage(messageId, { is_pinned: Boolean(isPinned) });
     },
 
-    async toggleStarMessage(messageId, currentStarredState) {
-      return this.updateMessage(messageId, { is_starred: !currentStarredState });
+    async toggleStarMessage(messageId, isStarred) {
+      return this.updateMessage(messageId, { is_starred: Boolean(isStarred) });
     },
 
-    async deleteMessage(messageId) {
+    async deleteMessage(messageId, userId = null) {
       if (!messageId) return { data: null, error: 'Message ID required' };
-      return backendRequest(`/messages/${encodeURIComponent(messageId)}?mode=everyone`, {
+      const q = userId ? `?mode=everyone&user_id=${encodeURIComponent(userId)}` : '?mode=everyone';
+      return backendRequest(`/messages/${encodeURIComponent(messageId)}${q}`, {
         method: 'DELETE'
       });
     },

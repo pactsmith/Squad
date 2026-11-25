@@ -72,6 +72,7 @@ class SyncManager {
     this.emitChange();
 
     if (this.isOnline) {
+      chatStore.loadSquadsFromSupabase(userId);
       this.startRealtimeSubscription();
       this.flushQueue();
 

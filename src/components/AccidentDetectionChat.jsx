@@ -434,7 +434,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
 
       case 'pin': {
-        const isPinnedNow = store.togglePinMessage(selectedChat, msg.id);
+        const chatId = selectedChat || currentChat?.id;
+        if (!chatId) break;
+        const isPinnedNow = store.togglePinMessage(chatId, msg.id);
         showToastFeedback(isPinnedNow ? 'Message pinned to chat' : 'Message unpinned');
         break;
       }
@@ -444,7 +446,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         break;
 
       case 'star': {
-        const isStarredNow = store.toggleStarMessage(selectedChat, msg.id);
+        const chatId = selectedChat || currentChat?.id;
+        if (!chatId) break;
+        const isStarredNow = store.toggleStarMessage(chatId, msg.id);
         showToastFeedback(isStarredNow ? 'Message starred' : 'Message unstarred');
         break;
       }
@@ -466,8 +470,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   // WhatsApp-style Delete Message Handlers:
   // 1. Delete for Me: Message disappears ONLY for current user; stays for other users!
   const handleDeleteForMe = async (msg) => {
-    if (!msg || !selectedChat) return;
-    store.deleteMessage(selectedChat, msg.id);
+    const chatId = selectedChat || currentChat?.id;
+    if (!msg || !chatId) return;
+    store.deleteMessage(chatId, msg.id);
     const uid = currentUser?.id || currentUser?.dbId || 'user';
     await apiService.messages.deleteMessageForUser(msg.id, uid);
     showToastFeedback('Message deleted for you');
@@ -475,9 +480,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // 2. Delete for Everyone: Message removed globally from Supabase
   const handleDeleteForEveryone = async (msg) => {
-    if (!msg || !selectedChat) return;
-    store.deleteMessage(selectedChat, msg.id);
-    await apiService.messages.deleteMessage(msg.id);
+    const chatId = selectedChat || currentChat?.id;
+    if (!msg || !chatId) return;
+    store.deleteMessage(chatId, msg.id);
+    const uid = currentUser?.id || currentUser?.dbId || 'user';
+    await apiService.messages.deleteMessage(msg.id, uid);
     showToastFeedback('Message deleted for everyone');
   };
 

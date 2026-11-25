@@ -497,18 +497,23 @@ export const chatStore = {
   togglePinMessage(chatId, messageId) {
     if (!storeChats[chatId]) return false;
     let nextPinned = false;
+    let targetMsg = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
         if (m.id === messageId) {
           nextPinned = !m.isPinned;
-          return { ...m, isPinned: nextPinned };
+          targetMsg = { ...m, isPinned: nextPinned };
+          return targetMsg;
         }
         return m;
       })
     };
+    if (targetMsg) {
+      idbStorage.putMessage(targetMsg).catch(() => {});
+    }
     emitChange();
-    apiService.messages.togglePinMessage(messageId, !nextPinned).catch(console.warn);
+    apiService.messages.togglePinMessage(messageId, nextPinned).catch(console.warn);
     return nextPinned;
   },
 
@@ -516,18 +521,23 @@ export const chatStore = {
   toggleStarMessage(chatId, messageId) {
     if (!storeChats[chatId]) return false;
     let nextStarred = false;
+    let targetMsg = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
         if (m.id === messageId) {
           nextStarred = !m.isStarred;
-          return { ...m, isStarred: nextStarred };
+          targetMsg = { ...m, isStarred: nextStarred };
+          return targetMsg;
         }
         return m;
       })
     };
+    if (targetMsg) {
+      idbStorage.putMessage(targetMsg).catch(() => {});
+    }
     emitChange();
-    apiService.messages.toggleStarMessage(messageId, !nextStarred).catch(console.warn);
+    apiService.messages.toggleStarMessage(messageId, nextStarred).catch(console.warn);
     return nextStarred;
   },
 
