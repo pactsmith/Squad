@@ -12,6 +12,7 @@ const SettingsWorkspace = lazy(() => import('./components/SettingsWorkspace'));
 const TasksWorkspace = lazy(() => import('./components/TasksWorkspace'));
 const StatusObservabilityWorkspace = lazy(() => import('./components/StatusObservabilityWorkspace'));
 const FilesWorkspace = lazy(() => import('./components/FilesWorkspace'));
+const IntegrationsWorkspace = lazy(() => import('./components/IntegrationsWorkspace'));
 
 function WorkspaceLoadingFallback() {
   return (
@@ -34,6 +35,15 @@ export default function App() {
   const isAuthenticated = auth.isAuthenticated();
   const currentUser = auth.getCurrentUser();
   const [syncState, setSyncState] = useState(syncManager.getSnapshot());
+
+  // Listen for programmatic workspace navigation events
+  useEffect(() => {
+    const handleNav = (e) => {
+      if (e.detail?.view) setActiveView(e.detail.view);
+    };
+    window.addEventListener('synapse:navigate', handleNav);
+    return () => window.removeEventListener('synapse:navigate', handleNav);
+  }, []);
 
   // Initialize unified cross-device sync manager on login and fetch fresh profile from Supabase
   useEffect(() => {
@@ -117,18 +127,22 @@ export default function App() {
             <FilesWorkspace />
           )}
 
+          {activeView === 'integrations' && (
+            <IntegrationsWorkspace />
+          )}
+
           {/* Additional Fallback Views */}
-          {['workspaces', 'integrations'].includes(activeView) && (
+          {activeView === 'workspaces' && (
             <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
               <div className="p-space-lg max-w-md w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-sm space-y-space-md">
                 <div className="w-14 h-14 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
                   <span className="material-symbols-outlined text-[32px]">
-                    {activeView === 'workspaces' ? 'folder_supervised' : 'extension'}
+                    folder_supervised
                   </span>
                 </div>
                 <div>
                   <h2 className="font-headline-md text-headline-md font-semibold text-on-surface capitalize">
-                    {activeView} Workspace
+                    Workspaces
                   </h2>
                   <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
                     Connected to Synapse Multi-Agent Orchestration Engine.

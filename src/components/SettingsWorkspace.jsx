@@ -1215,13 +1215,22 @@ export default function SettingsWorkspace() {
                   <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Connected MCP Server Gateways</h2>
                   <p className="font-body-sm text-body-sm text-on-surface-variant">Manage Model Context Protocol tool endpoints available to autonomous squad agents.</p>
                 </div>
-                <button 
-                  onClick={() => setShowAddMcpModal(true)} 
-                  className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md flex items-center gap-1.5 shadow-xs self-start sm:self-auto"
-                >
-                  <span className="material-symbols-outlined text-[18px]">add</span>
-                  <span>Add MCP Server</span>
-                </button>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    onClick={() => window.dispatchEvent(new CustomEvent('synapse:navigate', { detail: { view: 'integrations' } }))}
+                    className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">storefront</span>
+                    <span>Open MCP Marketplace</span>
+                  </button>
+                  <button 
+                    onClick={() => setShowAddMcpModal(true)} 
+                    className="px-3.5 py-1.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">add</span>
+                    <span>Add MCP Server</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">

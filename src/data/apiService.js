@@ -955,5 +955,54 @@ export const apiService = {
         return null;
       }
     }
+  },
+
+  // ==========================================
+  // 7. UNIVERSAL MCP INTEGRATIONS & TOOLS
+  // ==========================================
+  integrations: {
+    async getMarketplace(userId) {
+      return backendRequest(`/integrations/marketplace?user_id=${encodeURIComponent(userId)}`);
+    },
+    async getConnections(userId) {
+      return backendRequest(`/integrations/connections?user_id=${encodeURIComponent(userId)}`);
+    },
+    async connect(payload) {
+      return backendRequest('/integrations/connect', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async disconnect(connectionId, userId) {
+      return backendRequest(`/integrations/${encodeURIComponent(connectionId)}/disconnect?user_id=${encodeURIComponent(userId)}`, {
+        method: 'POST'
+      });
+    },
+    async syncTools(connectionId, userId) {
+      return backendRequest(`/integrations/${encodeURIComponent(connectionId)}/sync-tools?user_id=${encodeURIComponent(userId)}`, {
+        method: 'POST'
+      });
+    },
+    async getLogs(userId, limit = 30) {
+      return backendRequest(`/integrations/logs?user_id=${encodeURIComponent(userId)}&limit=${limit}`);
+    },
+    async pingEndpoint(endpointUrl, token = null) {
+      return backendRequest('/integrations/ping', {
+        method: 'POST',
+        body: JSON.stringify({ endpoint_url: endpointUrl, token })
+      });
+    },
+    async executeTool(payload) {
+      return backendRequest('/mcp/execute', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async confirmAction(payload) {
+      return backendRequest('/mcp/confirm-action', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
   }
 };

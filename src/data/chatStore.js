@@ -902,7 +902,7 @@ export const chatStore = {
         agentId: 'workspace-router',
         context: { squadName: chat.title, tools: chat.connectedTools || [] }
       }).then((res) => {
-        if (res.data?.reply) {
+          if (res.data?.reply) {
           const resTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           this.addActivity(chatId, {
             time: resTime,
@@ -911,6 +911,44 @@ export const chatStore = {
             type: 'agent_deliberation',
             summary: res.data.reply.slice(0, 80) + (res.data.reply.length > 80 ? '...' : '')
           });
+
+          // If an MCP tool was executed or a sensitive action confirmation is needed, post agent response to squad chat
+          const isToolOrAiPrompt = res.data.tool_used || res.data.action_required === 'confirmation' ||
+            /\b(@ai|ai|github|gmail|email|mail|drive|slack|notion|postgres|database|query|search)\b/i.test(userText);
+
+          if (isToolOrAiPrompt) {
+            const agentMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+            const agentMsg = {
+              id: agentMsgId,
+              time: resTime,
+              type: 'message',
+              sender: res.data.agent_name || 'Workspace Router',
+              role: 'Autonomous Specialist',
+              text: res.data.reply,
+              isAgent: true,
+              agentId: res.data.agent_id || 'workspace-router',
+              toolUsed: res.data.tool_used,
+              toolResult: res.data.tool_result,
+              actionRequired: res.data.action_required,
+              pendingAction: res.data.pending_action,
+              createdAt: new Date().toISOString(),
+              readBy: [],
+              deliveredTo: []
+            };
+            this.addMessage(chatId, agentMsg);
+            apiService.messages.sendMessage({
+              id: agentMsgId,
+              squadId: chatId,
+              senderId: res.data.agent_id || 'workspace-router',
+              senderName: res.data.agent_name || 'Workspace Router',
+              roleTitle: 'Autonomous Specialist',
+              text: res.data.reply,
+              type: 'message',
+              is_agent: true,
+              agent_id: res.data.agent_id || 'workspace-router',
+              tool_used: res.data.tool_used
+            }).catch(() => {});
+          }
         }
       }).catch(() => {});
     }
