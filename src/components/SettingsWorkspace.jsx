@@ -4,7 +4,7 @@ import { apiService } from '../data/apiService';
 
 export default function SettingsWorkspace() {
   const auth = useAuthStore();
-  const currentUser = auth.getCurrentUser() || { name: 'Team Member', role: 'Software Engineer', avatar: 'TM' };
+  const currentUser = auth.getCurrentUser() || {};
   const fileInputRef = useRef(null);
 
   // Profile Form State
@@ -62,7 +62,7 @@ export default function SettingsWorkspace() {
 
   // AI & Guardrails State
   const [activeMode, setActiveMode] = useState(prefs.activeMode || 'multi-agent');
-  const [specialistExpiresIn, setSpecialistExpiresIn] = useState(prefs.specialistExpiresIn || '1h 48m');
+  const [specialistExpiresIn, setSpecialistExpiresIn] = useState(prefs.specialistExpiresIn || '');
   const [dataResidency, setDataResidency] = useState(prefs.dataResidency || 'in-mumbai');
 
   // Toggle Switches State
@@ -110,11 +110,20 @@ export default function SettingsWorkspace() {
     return unsub;
   }, []);
 
-  // Modals & Active Data State
-  const [showAddMcpModal, setShowAddMcpModal] = useState(false);
-  const [newMcpName, setNewMcpName] = useState('');
-  const [newMcpUrl, setNewMcpUrl] = useState('');
-  const [showQrModal, setShowQrModal] = useState(false);
+  // Backend-dependent features not connected yet
+  const [mcpServers] = useState([]);
+
+  const getOfflineQueueCount = () => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const raw = localStorage.getItem('synapse_offline_sync_queue_v1');
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  };
 
   const getDeviceInfo = () => {
     if (typeof window === 'undefined') return 'Desktop Browser';
@@ -124,17 +133,9 @@ export default function SettingsWorkspace() {
     return `${os} · ${browser}`;
   };
 
-  // Active Linked Device Session
-  const [activeSessions, setActiveSessions] = useState([
-    { id: 1, name: getDeviceInfo(), location: 'Primary Web Session', ip: 'Current Device', active: 'Active now (This Device)', icon: 'desktop_windows' }
-  ]);
-
-  // Mock Connected MCP Tool Servers
-  const [mcpServers, setMcpServers] = useState([
-    { id: 'github', name: 'GitHub Integration', status: 'Connected', badge: 'Write', desc: 'Pull requests, issue tracking & code search', icon: 'code', active: true },
-    { id: 'postgres', name: 'PostgreSQL Telemetry DB', status: 'Connected', badge: 'Read', desc: 'Read-only analytics query engine', icon: 'database', active: true },
-    { id: 'files', name: 'Local Project Workspace', status: 'Syncing', badge: 'Full Access', desc: 'File tree inspection & diff generation', icon: 'folder', active: true }
-  ]);
+  const activeSessions = [
+    { id: 1, name: getDeviceInfo(), label: 'Current Browser Session', active: 'Current browser tab', icon: 'desktop_windows' }
+  ];
 
   const toggleSwitch = (key) => {
     setToggles((prev) => {
@@ -290,22 +291,22 @@ export default function SettingsWorkspace() {
 
   // Menu items list for search filtering
   const allNavSections = [
-    { id: 'ai-agents', group: 'AI & Collaboration', icon: 'smart_toy', label: 'AI & Agents', subtext: 'Participation modes & permissions', badge: 'Core' },
-    { id: 'mcp-tools', group: 'AI & Collaboration', icon: 'extension', label: 'MCP & Tools', subtext: 'GitHub, PostgreSQL, Files', badge: `${mcpServers.filter(s=>s.active).length} active` },
-    { id: 'ai-privacy', group: 'AI & Collaboration', icon: 'security', label: 'AI Privacy & Consent', subtext: 'Zero-retention & prompt guardrails' },
-    { id: 'activity-logs', group: 'AI & Collaboration', icon: 'history_edu', label: 'Activity & Audit Logs', subtext: 'Agent decision & tool call traces' },
+    { id: 'ai-agents', group: 'AI & Collaboration', icon: 'smart_toy', label: 'AI & Agents', subtext: 'Participation modes (not connected)', badge: 'Preferences' },
+    { id: 'mcp-tools', group: 'AI & Collaboration', icon: 'extension', label: 'MCP & Tools', subtext: 'External tool gateways', badge: 'Not connected' },
+    { id: 'ai-privacy', group: 'AI & Collaboration', icon: 'security', label: 'AI Privacy & Consent', subtext: 'Preferences & residency settings' },
+    { id: 'activity-logs', group: 'AI & Collaboration', icon: 'history_edu', label: 'Activity & Audit Logs', subtext: 'Decision & tool call traces' },
 
-    { id: 'account-security', group: 'Account & Communication', icon: 'manage_accounts', label: 'Account & Security', subtext: 'Profile, password & keys' },
-    { id: 'privacy-messages', group: 'Account & Communication', icon: 'lock', label: 'Privacy & Disappearing Messages', subtext: 'E2EE fingerprints & auto-delete' },
+    { id: 'account-security', group: 'Account & Communication', icon: 'manage_accounts', label: 'Account & Security', subtext: 'Profile & workspace credentials' },
+    { id: 'privacy-messages', group: 'Account & Communication', icon: 'lock', label: 'Privacy & Disappearing Messages', subtext: 'Transport security & retention' },
     { id: 'chats-settings', group: 'Account & Communication', icon: 'chat', label: 'Chats & Wallpapers', subtext: 'Vector pattern, text scale, enter key' },
-    { id: 'notifications', group: 'Account & Communication', icon: 'notifications', label: 'Notifications', subtext: 'Sound alerts & quiet hours' },
-    { id: 'calls-settings', group: 'Account & Communication', icon: 'call', label: 'Calls & Hardware', subtext: 'Mic/camera, AI noise cancellation' },
-    { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Client cache & local database', badge: 'Ready' },
-    { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: `${activeSessions.length} active session`, badge: `${activeSessions.length} active` },
+    { id: 'notifications', group: 'Account & Communication', icon: 'notifications', label: 'Notifications', subtext: 'Notification preferences' },
+    { id: 'calls-settings', group: 'Account & Communication', icon: 'call', label: 'Calls & Hardware', subtext: 'WebRTC & audio preferences' },
+    { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Offline queue & browser state' },
+    { id: 'linked-devices', group: 'Account & Communication', icon: 'devices', label: 'Linked Devices', subtext: 'Current browser session' },
 
     { id: 'appearance', group: 'Preferences & Support', icon: 'palette', label: 'Appearance', subtext: 'Ivory & Slate Navy theme' },
-    { id: 'language', group: 'Preferences & Support', icon: 'language', label: 'Language & Accessibility', subtext: 'Language, contrast & motion' },
-    { id: 'help-health', group: 'Preferences & Support', icon: 'help', label: 'Help & System Health', subtext: 'v1.0.0 · Latency & diagnostics' }
+    { id: 'language', group: 'Preferences & Support', icon: 'language', label: 'Language & Accessibility', subtext: 'Language & motion preferences' },
+    { id: 'help-health', group: 'Preferences & Support', icon: 'help', label: 'Help & System Health', subtext: 'App version & connection status' }
   ];
 
   const filteredSections = allNavSections.filter(s => 
@@ -363,30 +364,32 @@ export default function SettingsWorkspace() {
               {currentUser.avatarUrl ? (
                 <img
                   src={currentUser.avatarUrl}
-                  alt={currentUser.name}
+                  alt={currentUser.name || 'User avatar'}
                   className="w-11 h-11 rounded-full object-cover shadow-xs border border-surface-container-high"
                 />
               ) : (
                 <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
-                  {currentUser.avatar || 'ME'}
+                  {currentUser.avatar || (currentUser.name ? currentUser.name.slice(0, 2).toUpperCase() : '?')}
                 </div>
               )}
               <span
-                className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-tertiary-fixed border-2 border-surface-container-lowest"
-                title="Online & Synchronized"
+                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface-container-lowest ${currentUser?.id ? 'bg-tertiary-fixed' : 'bg-outline-variant'}`}
+                title={currentUser?.id ? 'Signed in' : 'Not signed in'}
               />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline-sm text-label-md text-on-surface truncate font-semibold">
-                  {currentUser.name}
+                  {currentUser.name || 'Signed-in User'}
                 </h3>
-                <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
-                  {currentUser.role?.split(' ')?.[0] || 'Member'}
-                </span>
+                {currentUser.role && (
+                  <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
+                    {currentUser.role.split(' ')[0]}
+                  </span>
+                )}
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant truncate">
-                {currentUser.role || 'Software Engineer'}
+                {currentUser.role || 'No role set'}
               </p>
               <button 
                 onClick={() => setActiveSection('account-security')}
@@ -400,19 +403,34 @@ export default function SettingsWorkspace() {
 
         {/* Dynamic Nav Menu */}
         <div className="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md">
-          {['AI & Collaboration', 'Account & Communication', 'Preferences & Support'].map((groupName) => {
-            const groupItems = filteredSections.filter(s => s.group === groupName);
-            if (groupItems.length === 0) return null;
+          {filteredSections.length === 0 ? (
+            <div className="p-4 text-center space-y-2">
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                No matching settings found for "{searchQuery}".
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-xs text-primary font-semibold hover:underline"
+              >
+                Clear search
+              </button>
+            </div>
+          ) : (
+            ['AI & Collaboration', 'Account & Communication', 'Preferences & Support'].map((groupName) => {
+              const groupItems = filteredSections.filter(s => s.group === groupName);
+              if (groupItems.length === 0) return null;
 
-            return (
-              <div key={groupName} className="space-y-0.5">
-                <div className="px-3 py-1 font-code-sm text-[10px] text-secondary uppercase tracking-wider font-semibold">
-                  {groupName}
+              return (
+                <div key={groupName} className="space-y-0.5">
+                  <div className="px-3 py-1 font-code-sm text-[10px] text-secondary uppercase tracking-wider font-semibold">
+                    {groupName}
+                  </div>
+                  {groupItems.map(item => renderMenuItem(item.id, item.icon, item.label, item.subtext, item.badge))}
                 </div>
-                {groupItems.map(item => renderMenuItem(item.id, item.icon, item.label, item.subtext, item.badge))}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </aside>
 
@@ -428,7 +446,7 @@ export default function SettingsWorkspace() {
                   Workspace Scope
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[11px]">
-                  Client-side Synapse Core
+                  Supabase Profile Sync
                 </span>
                 {saveSuccess && (
                   <span className="px-3 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[11px] font-bold flex items-center gap-1 animate-pulse">
@@ -481,17 +499,22 @@ export default function SettingsWorkspace() {
           {/* VIEW 1: AI & AGENTS */}
           {activeSection === 'ai-agents' && (
             <div className="space-y-space-lg">
+              <div className="p-space-sm rounded-xl bg-surface-container-low border border-dashed border-surface-container-high text-body-sm text-on-surface-variant flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] text-primary">info</span>
+                <span>AI agents are not connected yet. Preferences saved here are stored in your Supabase profile.</span>
+              </div>
+
               {/* Participation Modes */}
               <section className="space-y-space-sm">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Participation Modes</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Select how autonomously AI agents participate in team discussions.</p>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Participation Modes (Preference Only)</h2>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">Select how AI agents will participate once agent orchestration is connected.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-space-sm pt-1">
                   {[
                     { id: 'silent', icon: 'hearing', title: 'Silent', desc: 'AI observes context but does not respond', badge: 'Passive' },
                     { id: 'hint', icon: 'lightbulb', title: 'Hint', desc: 'Lightweight suggestions when prompted', badge: 'Opt-in' },
                     { id: 'correction', icon: 'fact_check', title: 'Correction', desc: 'Flags schema & architectural conflicts', badge: 'Guardrail' },
                     { id: 'full-response', icon: 'chat', title: 'Full Response', desc: 'Agents answer directly in squad conversation', badge: 'Standard' },
-                    { id: 'multi-agent', icon: 'hub', title: 'Multi-Agent', desc: 'Tech Lead + Specialists deliberate autonomously', badge: 'Active', isHighlight: true }
+                    { id: 'multi-agent', icon: 'hub', title: 'Multi-Agent', desc: 'Tech Lead + Specialists deliberate', badge: 'Preset' }
                   ].map((mode) => {
                     const isSelected = activeMode === mode.id;
                     return (
@@ -534,7 +557,7 @@ export default function SettingsWorkspace() {
                   <div className="p-space-md flex items-center justify-between gap-4">
                     <div>
                       <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Allow AI agents to process messages</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Permits squad agents to parse stream context for real-time telemetry analysis.</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (AI agent runtime is not connected yet).</p>
                     </div>
                     <div onClick={() => toggleSwitch('processMessages')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors ${toggles.processMessages ? 'bg-primary' : 'bg-surface-container-highest'}`}>
                       <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.processMessages ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -544,7 +567,7 @@ export default function SettingsWorkspace() {
                   <div className="p-space-md flex items-center justify-between gap-4">
                     <div>
                       <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Require human approval before external MCP actions</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Mandatory sign-off before writing GitHub issues or executing DB operations.</p>
+                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (MCP gateway is not connected yet).</p>
                     </div>
                     <div onClick={() => toggleSwitch('requireApproval')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors ${toggles.requireApproval ? 'bg-primary' : 'bg-surface-container-highest'}`}>
                       <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.requireApproval ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -555,14 +578,14 @@ export default function SettingsWorkspace() {
 
               {/* Specialist Agents Lifecycle */}
               <section className="space-y-space-sm">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Agents & Specialist Lifecycle</h2>
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Agents &amp; Specialist Lifecycle</h2>
                 <div className="p-space-md rounded-xl bg-surface-container-lowest border border-dashed border-surface-container-high text-center space-y-2">
                   <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center mx-auto">
                     <span className="material-symbols-outlined text-[20px]">smart_toy</span>
                   </div>
-                  <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Temporary Specialist Agents Active</h3>
+                  <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">AI agents are not connected yet</h3>
                   <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
-                    Specialist agents temporarily invoked during squad deliberations will appear here with TTL session management.
+                    Live specialist invocation and session tracking will appear here once an AI orchestration backend is connected.
                   </p>
                 </div>
               </section>
@@ -572,57 +595,45 @@ export default function SettingsWorkspace() {
           {/* VIEW 2: MCP & TOOLS */}
           {activeSection === 'mcp-tools' && (
             <div className="space-y-space-md">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Connected MCP Server Gateways</h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant">Manage model context protocol tool endpoints available to squad agents.</p>
+                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">MCP Server Gateways</h2>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">Model Context Protocol server connections are not connected yet.</p>
                 </div>
-                <button onClick={() => setShowAddMcpModal(true)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md flex items-center gap-1.5 shadow-xs">
+                <button
+                  type="button"
+                  disabled
+                  title="MCP integration is not connected yet"
+                  className="px-3.5 py-1.5 rounded-xl bg-surface-container text-on-surface-variant/60 font-label-md text-label-md flex items-center gap-1.5 cursor-not-allowed"
+                >
                   <span className="material-symbols-outlined text-[18px]">add</span>
-                  <span>Add MCP Server</span>
+                  <span>Add MCP Server (Not connected yet)</span>
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
-                {mcpServers.filter(Boolean).map((server) => (
-                  <div key={server.id} className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-xs shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl glass-icon-badge text-primary flex items-center justify-center">
-                          <span className="material-symbols-outlined text-[20px]">{server.icon}</span>
-                        </div>
-                        <div>
-                          <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">{server.name}</h3>
-                          <span className="font-code-sm text-[11px] text-tertiary font-medium">● {server.status}</span>
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded bg-surface-container font-code-sm text-[10px] text-on-surface-variant uppercase font-bold">{server.badge}</span>
-                    </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">{server.desc}</p>
-                    <div className="flex items-center justify-between pt-2 border-t border-surface-container-low">
-                      <span className="font-code-sm text-[11px] text-on-surface-variant">JSON-RPC / stdio</span>
-                      <button onClick={() => {
-                        setMcpServers(prev => prev.map(s => s.id === server.id ? { ...s, active: !s.active } : s));
-                        triggerToast(`${server.name} status updated`);
-                      }} className={`px-2.5 py-1 rounded-lg text-label-sm font-label-sm ${server.active ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20' : 'bg-surface-container text-on-surface-variant'}`}>
-                        {server.active ? 'Active' : 'Disabled'}
-                      </button>
-                    </div>
+              {mcpServers.length === 0 && (
+                <div className="bg-surface-container-lowest rounded-xl border border-dashed border-surface-container-high p-8 text-center space-y-2 shadow-xs">
+                  <div className="w-12 h-12 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-xs">
+                    <span className="material-symbols-outlined text-[24px]">extension_off</span>
                   </div>
-                ))}
-              </div>
+                  <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No MCP Servers Connected Yet</h3>
+                  <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
+                    MCP tool integration (GitHub, PostgreSQL, Filesystem) is not connected yet. Real server statuses will appear here once a gateway service is wired.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
           {/* VIEW 3: AI PRIVACY & CONSENT */}
           {activeSection === 'ai-privacy' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Enclave & Data Residency</h2>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Enclave &amp; Data Residency</h2>
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Zero-Data-Retention Enclave Processing</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Stream context is decrypted solely in volatile RAM during execution and purged immediately after response generation.</p>
+                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Confidential Processing Preference</h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (AI enclave runtime is not connected yet).</p>
                   </div>
                   <div onClick={() => toggleSwitch('e2eeEnclave')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors ${toggles.e2eeEnclave ? 'bg-primary' : 'bg-surface-container-highest'}`}>
                     <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.e2eeEnclave ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -630,17 +641,22 @@ export default function SettingsWorkspace() {
                 </div>
 
                 <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
-                  <label className="font-label-md text-label-md text-on-surface font-semibold block">Primary Storage & Data Residency Region</label>
+                  <label className="font-label-md text-label-md text-on-surface font-semibold block">Preferred Region (Preference Only — Regional Routing Not Connected)</label>
                   <select value={dataResidency} onChange={(e) => setDataResidency(e.target.value)} className="w-full sm:w-80 p-2 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                    <option value="in-mumbai">🇮🇳 India (Mumbai Central) - Active</option>
-                    <option value="eu-frankfurt">🇪🇺 EU (Frankfurt)</option>
-                    <option value="us-east">🇺🇸 US (N. Virginia)</option>
+                    <option value="in-mumbai">India (Mumbai) — Default</option>
+                    <option value="eu-frankfurt">EU (Frankfurt)</option>
+                    <option value="us-east">US (N. Virginia)</option>
                   </select>
                 </div>
               </div>
 
-              <button onClick={() => triggerToast('Compliance Audit PDF downloaded!')} className="px-4 py-2 rounded-xl bg-secondary text-on-secondary font-label-md text-label-md flex items-center gap-1.5 shadow-xs">
-                <span className="material-symbols-outlined text-[18px]">download</span> Download ISO/IEC 27001 Cryptographic Audit Report
+              <button
+                type="button"
+                disabled
+                title="Compliance report export is not connected yet"
+                className="px-4 py-2 rounded-xl bg-surface-container text-on-surface-variant/60 font-label-md text-label-md flex items-center gap-1.5 cursor-not-allowed"
+              >
+                <span className="material-symbols-outlined text-[18px]">download</span> Export Audit Report (Not connected yet)
               </button>
             </div>
           )}
@@ -649,9 +665,14 @@ export default function SettingsWorkspace() {
           {activeSection === 'activity-logs' && (
             <div className="space-y-space-md">
               <div className="flex items-center justify-between">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Agent Activity & Decision Audit Trace</h2>
-                <button onClick={() => triggerToast('Audit log is clean')} className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1">
-                  <span className="material-symbols-outlined text-[16px]">file_download</span> Export CSV
+                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Agent Activity &amp; Decision Audit Trace</h2>
+                <button
+                  type="button"
+                  disabled
+                  title="Audit log export is not connected yet"
+                  className="px-3 py-1.5 rounded-xl bg-surface-container text-on-surface-variant/60 font-label-sm text-label-sm flex items-center gap-1 cursor-not-allowed"
+                >
+                  <span className="material-symbols-outlined text-[16px]">file_download</span> Export CSV (Not connected)
                 </button>
               </div>
 
@@ -661,7 +682,7 @@ export default function SettingsWorkspace() {
                 </div>
                 <h3 className="font-headline-sm text-body-sm font-semibold text-on-surface">No Audit Logs Recorded Yet</h3>
                 <p className="font-body-sm text-xs text-on-surface-variant max-w-sm mx-auto">
-                  Autonomous agent tool executions, GitHub PR proposals, and policy approvals will be recorded here in real-time.
+                  Activity &amp; audit logging backend is not connected yet.
                 </p>
               </div>
             </div>
@@ -691,7 +712,7 @@ export default function SettingsWorkspace() {
                         />
                       ) : (
                         <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xl shadow-sm">
-                          {currentUser.avatar || 'SV'}
+                          {currentUser.avatar || (profileName || currentUser.name || '?').slice(0, 2).toUpperCase()}
                         </div>
                       )}
                       {isUploadingAvatar && (
@@ -749,7 +770,7 @@ export default function SettingsWorkspace() {
                       <input
                         value={profileName}
                         onChange={(e) => setProfileName(e.target.value)}
-                        placeholder="e.g. Jane Doe"
+                        placeholder="Enter your full name"
                         className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
                         required
                       />
@@ -788,10 +809,7 @@ export default function SettingsWorkspace() {
                         Email Address
                       </label>
                       <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-body-sm">
-                        <span className="truncate text-on-surface-variant">{currentUser.email || 'user@synapse.ai'}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[10px] font-semibold flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[13px]">verified</span> Verified
-                        </span>
+                        <span className="truncate text-on-surface-variant">{currentUser.email || 'No email linked'}</span>
                       </div>
                     </div>
                   </div>
@@ -840,9 +858,9 @@ export default function SettingsWorkspace() {
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
                   <div>
                     <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Hardware Passkey Authentication</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">FIDO2 / WebAuthn touch sensor enabled for workspace access.</p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">WebAuthn / passkey authentication is not configured yet.</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[11px] font-semibold">Active</span>
+                  <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-semibold">Not configured</span>
                 </div>
               </div>
             </div>
@@ -851,16 +869,19 @@ export default function SettingsWorkspace() {
           {/* VIEW 6: PRIVACY & DISAPPEARING MESSAGES */}
           {activeSection === 'privacy-messages' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Disappearing Messages & Key Fingerprints</h2>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Disappearing Messages &amp; Privacy</h2>
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
                 <div>
                   <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Default Disappearing Messages Timer</label>
-                  <select value={disappearingTimer} onChange={(e) => { setDisappearingTimer(e.target.value); triggerToast('Disappearing timer updated'); }} className="w-full sm:w-80 p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
+                  <select value={disappearingTimer} onChange={(e) => { setDisappearingTimer(e.target.value); triggerToast('Disappearing timer preference updated'); }} className="w-full sm:w-80 p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
                     <option value="off">Off (Keep messages indefinitely)</option>
-                    <option value="24h">24 Hours</option>
-                    <option value="7d">7 Days</option>
-                    <option value="90d">90 Days</option>
+                    <option value="24h">24 Hours (Scheduled cleanup not connected)</option>
+                    <option value="7d">7 Days (Scheduled cleanup not connected)</option>
+                    <option value="90d">90 Days (Scheduled cleanup not connected)</option>
                   </select>
+                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
+                    Note: Automatic message expiration job and end-to-end key verification are not connected yet.
+                  </p>
                 </div>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
@@ -915,7 +936,7 @@ export default function SettingsWorkspace() {
                     className="w-full accent-secondary cursor-pointer"
                   />
                   <p style={{ fontSize: `${fontScale}px` }} className="p-2 rounded bg-surface-container-low text-on-surface transition-all">
-                    Preview: "The autonomous agent team is ready to collaborate on your engineering tasks."
+                    Preview: Typography and message text size across your workspace.
                   </p>
                 </div>
 
@@ -949,9 +970,16 @@ export default function SettingsWorkspace() {
                 </div>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
-                  <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Test In-App Chime Sound</h3>
-                  <button onClick={() => triggerToast('🔊 Playing notification sound chime')} className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-sm text-label-sm flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[16px]">volume_up</span> Preview Sound
+                  <div>
+                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">In-App Chime &amp; Push Alerts</h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">Web push and audio notification playback are not connected yet.</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    className="px-3 py-1.5 rounded-xl bg-surface-container text-on-surface-variant/60 font-label-sm text-label-sm flex items-center gap-1 cursor-not-allowed"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">volume_off</span> Not connected
                   </button>
                 </div>
               </div>
@@ -961,29 +989,16 @@ export default function SettingsWorkspace() {
           {/* VIEW 9: CALLS & HARDWARE */}
           {activeSection === 'calls-settings' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Calls & Media Hardware Devices</h2>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Calls &amp; Media Hardware Devices</h2>
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Microphone Input</label>
-                    <select className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                      <option>System Default Microphone</option>
-                      <option>External Headset / Input</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Speakers / Headphones</label>
-                    <select className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none">
-                      <option>System Default Audio Output</option>
-                      <option>External Speakers / Headset</option>
-                    </select>
-                  </div>
-                </div>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  Voice &amp; video calling (WebRTC) and live media device selection are not connected yet.
+                </p>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">AI Noise Suppression</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">Filters ambient background noise during voice and video calls.</p>
+                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Noise Suppression Preference</h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">Preference saved to profile for future calling support.</p>
                   </div>
                   <div onClick={() => toggleSwitch('noiseSuppression')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors ${toggles.noiseSuppression ? 'bg-primary' : 'bg-surface-container-highest'}`}>
                     <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.noiseSuppression ? 'translate-x-5' : 'translate-x-0'}`} />
@@ -996,31 +1011,28 @@ export default function SettingsWorkspace() {
           {/* VIEW 10: STORAGE & DATA */}
           {activeSection === 'storage-data' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Storage Usage & Data Consumption</h2>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Storage Usage &amp; Browser Queue</h2>
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="font-headline-sm text-label-md text-on-surface font-semibold">Local Storage & Cache State</span>
-                    <span className="font-code-sm text-[12px] text-primary font-bold">Ready</span>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-headline-sm text-label-md text-on-surface font-semibold block">Offline Pending Message Queue</span>
+                    <span className="font-body-sm text-body-sm text-on-surface-variant">
+                      Unsent messages queued locally while offline before syncing to Supabase.
+                    </span>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden flex">
-                    <div className="h-full bg-primary" style={{ width: '10%' }} title="IndexedDB & Local State" />
-                    <div className="h-full bg-secondary" style={{ width: '5%' }} title="Realtime Cache" />
-                  </div>
-                  <div className="flex items-center gap-4 mt-2 font-code-sm text-[11px] text-on-surface-variant">
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Persistent Local State</span>
-                    <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-secondary" /> Ephemeral Sync Cache</span>
-                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-surface-container font-code-sm text-[11px] font-semibold text-on-surface">
+                    {getOfflineQueueCount()} queued
+                  </span>
                 </div>
 
                 <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Clear Local Temporary Cache</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">Frees temporary cached files without affecting conversation history.</p>
+                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Media &amp; Attachment Cache Telemetry</h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">Storage quota breakdown and attachment cache management are not connected yet.</p>
                   </div>
-                  <button onClick={() => triggerToast('Local temporary cache cleared successfully.')} className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md">
-                    Clear Cache
-                  </button>
+                  <span className="px-2.5 py-1 rounded-full bg-surface-container font-code-sm text-[11px] text-on-surface-variant">
+                    Not connected
+                  </span>
                 </div>
               </div>
             </div>
@@ -1029,11 +1041,19 @@ export default function SettingsWorkspace() {
           {/* VIEW 11: LINKED DEVICES */}
           {activeSection === 'linked-devices' && (
             <div className="space-y-space-md">
-              <div className="flex items-center justify-between">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Active Sessions & Linked Devices</h2>
-                <button onClick={() => setShowQrModal(true)} className="px-3.5 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md flex items-center gap-1.5 shadow-xs">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Current Session &amp; Linked Devices</h2>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">Multi-device QR linking and remote session revocation are not connected yet.</p>
+                </div>
+                <button
+                  type="button"
+                  disabled
+                  title="QR device linking is not connected yet"
+                  className="px-3.5 py-1.5 rounded-xl bg-surface-container text-on-surface-variant/60 font-label-md text-label-md flex items-center gap-1.5 cursor-not-allowed"
+                >
                   <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
-                  <span>Link New Device</span>
+                  <span>Link Device (Not connected)</span>
                 </button>
               </div>
 
@@ -1046,18 +1066,10 @@ export default function SettingsWorkspace() {
                       </div>
                       <div>
                         <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">{session.name}</h3>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant">{session.location} · IP: {session.ip}</p>
-                        <span className="font-code-sm text-[11px] text-tertiary font-medium">{session.active}</span>
+                        <p className="font-body-sm text-body-sm text-on-surface-variant">{session.label}</p>
+                        <span className="font-code-sm text-[11px] text-on-surface-variant font-medium">{session.active}</span>
                       </div>
                     </div>
-                    {session.id !== 1 && (
-                      <button onClick={() => {
-                        setActiveSessions(prev => prev.filter(s => s.id !== session.id));
-                        triggerToast(`Session revoked: ${session.name}`);
-                      }} className="px-3 py-1.5 rounded-xl bg-secondary/10 hover:bg-secondary/20 text-secondary font-label-sm text-label-sm">
-                        Revoke Session
-                      </button>
-                    )}
                   </div>
                 ))}
               </div>
@@ -1147,28 +1159,28 @@ export default function SettingsWorkspace() {
           {/* VIEW 14: HELP & SYSTEM HEALTH */}
           {activeSection === 'help-health' && (
             <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Help, Version & System Health Matrix</h2>
+              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Help, Version &amp; Connection Status</h2>
               <div className="p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
                 <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Synapse Engine Version</h3>
-                    <p className="font-code-sm text-[12px] text-on-surface-variant">v1.0.0-release · React 18 / Vite 6 / Tailwind CSS</p>
+                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Synapse Frontend</h3>
+                    <p className="font-code-sm text-[12px] text-on-surface-variant">v1.0.0 · React 18 / Vite 6 / Tailwind CSS</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[11px] font-bold">● All Systems Operational</span>
+                  <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-bold">Core Chat Connected</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-sm pt-1">
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">MCP Gateway Latency</span>
-                    <p className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">14 ms</p>
+                    <span className="font-code-sm text-[11px] text-on-surface-variant">Auth &amp; Realtime Chat</span>
+                    <p className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">Supabase</p>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">Enclave Memory Handshake</span>
-                    <p className="font-headline-sm text-headline-sm text-secondary font-bold mt-0.5">Zero Retention</p>
+                    <span className="font-code-sm text-[11px] text-on-surface-variant">MCP Tool Gateway</span>
+                    <p className="font-headline-sm text-headline-sm text-on-surface-variant font-bold mt-0.5">Not connected</p>
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">Active Model Enclaves</span>
-                    <p className="font-headline-sm text-headline-sm text-tertiary font-bold mt-0.5">Gemini 1.5 Pro</p>
+                    <span className="font-code-sm text-[11px] text-on-surface-variant">AI Agent Runtime</span>
+                    <p className="font-headline-sm text-headline-sm text-on-surface-variant font-bold mt-0.5">Not connected</p>
                   </div>
                 </div>
               </div>
@@ -1176,62 +1188,6 @@ export default function SettingsWorkspace() {
           )}
         </div>
       </main>
-
-      {/* MODAL 1: ADD MCP SERVER */}
-      {showAddMcpModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-md space-y-space-md shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Add Custom MCP Server</h3>
-              <button onClick={() => setShowAddMcpModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            <div className="space-y-space-xs">
-              <label className="font-label-md text-label-md text-on-surface font-semibold block">Server Name</label>
-              <input value={newMcpName} onChange={(e) => setNewMcpName(e.target.value)} placeholder="e.g. Redis Cache Gateway" className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
-            </div>
-            <div className="space-y-space-xs">
-              <label className="font-label-md text-label-md text-on-surface font-semibold block">Endpoint URL / Stdio Command</label>
-              <input value={newMcpUrl} onChange={(e) => setNewMcpUrl(e.target.value)} placeholder="https://mcp.internal.net/v1 or stdio:npx server" className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button onClick={() => setShowAddMcpModal(false)} className="px-3 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">Cancel</button>
-              <button onClick={() => {
-                if (newMcpName) {
-                  setMcpServers(prev => [...prev, { id: Date.now().toString(), name: newMcpName, status: 'Connected', badge: 'Custom', desc: newMcpUrl || 'Custom stdio endpoint', icon: 'hub', active: true }]);
-                  setNewMcpName('');
-                  setNewMcpUrl('');
-                  setShowAddMcpModal(false);
-                  triggerToast('New MCP Server added successfully!');
-                }
-              }} className="px-4 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs">Add Endpoint</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: PAIR DEVICE QR MODAL */}
-      {showQrModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-sm text-center space-y-space-md shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Link New Device</h3>
-              <button onClick={() => setShowQrModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            <div className="p-4 bg-white rounded-xl inline-block shadow-inner mx-auto border border-surface-container-high">
-              <svg width="140" height="140" viewBox="0 0 100 100" className="mx-auto">
-                <rect width="100" height="100" fill="white" />
-                <path d="M10 10h30v30h-30zM15 15v20h20v-20zM60 10h30v30h-30zM65 15v20h20v-20zM10 60h30v30h-30zM15 65v20h20v-20zM45 10h10v10h-10zM45 30h10v10h-10zM45 50h20v10h-20zM70 50h20v20h-20zM50 70h20v20h-20z" fill="#152434" />
-              </svg>
-            </div>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">Open Synapse mobile or desktop client and scan this QR code to authenticate instantly.</p>
-            <button onClick={() => setShowQrModal(false)} className="w-full py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs">Done</button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

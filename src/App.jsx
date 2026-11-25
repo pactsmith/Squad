@@ -161,16 +161,17 @@ export default function App() {
                     {activeView} Workspace
                   </h2>
                   <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                    Connected to Synapse Multi-Agent Orchestration Engine.
+                    {activeView === 'workspaces'
+                      ? 'Shared agent workspaces are not connected yet.'
+                      : 'External MCP & third-party integrations are not connected yet.'}
                   </p>
                 </div>
                 <div className="p-space-sm bg-surface-container-low rounded-lg text-left text-body-sm font-code-sm text-on-surface-variant space-y-1">
-                  <div className="flex items-center gap-1.5 text-primary font-semibold">
-                    <span className="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
-                    <span>Active Agent Nodes: 3</span>
+                  <div className="flex items-center gap-1.5 font-semibold text-on-surface-variant">
+                    <span className="w-2 h-2 rounded-full bg-outline-variant"></span>
+                    <span>Status: Not connected yet</span>
                   </div>
-                  <p>MCP Ingress: Live (GitHub, PostgreSQL)</p>
-                  <p>Data Residency: India (Mumbai Central) IN-South</p>
+                  <p>No live agent nodes or MCP ingress configured.</p>
                 </div>
                 <div className="flex justify-center gap-2">
                   <button
