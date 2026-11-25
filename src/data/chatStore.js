@@ -79,6 +79,25 @@ let customActiveUser = null;
 let storeChats = {};
 let listeners = new Set();
 
+function isUserMemberOfChat(chat, userId) {
+  if (!chat || !userId) return false;
+  const isHumanMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId));
+  return isHumanMember || (chat.type !== 'direct' && chat.ownerId === userId);
+}
+
+function parseDeletedForList(rawDeletedFor) {
+  if (Array.isArray(rawDeletedFor)) return rawDeletedFor;
+  if (typeof rawDeletedFor === 'string') {
+    try {
+      const parsed = JSON.parse(rawDeletedFor);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 function emitChange() {
   for (const listener of listeners) {
     listener();
@@ -86,6 +105,11 @@ function emitChange() {
 }
 
 export const chatStore = {
+  isMember(chatId, userId = activeUserId) {
+    if (!chatId || !userId || !storeChats[chatId]) return false;
+    return isUserMemberOfChat(storeChats[chatId], userId);
+  },
+
   // Return user-scoped squads and direct messages
   getChats(userId = activeUserId) {
     if (!userId) return {};
@@ -1099,48 +1123,53 @@ export const chatStore = {
 
   // Handle Realtime Delta: squads table updates (title, icon, governance, agents, mcp tools)
   handleSquadDelta(payload) {
+    if (!activeUserId) return;
     const { eventType, new: newRecord, old: oldRecord } = payload;
     const squadId = newRecord?.id || oldRecord?.id;
-    if (!squadId) return;
+    if (!squadId || !storeChats[squadId]) return;
+    if (!isUserMemberOfChat(storeChats[squadId], activeUserId)) return;
 
     if (eventType === 'DELETE') {
-      if (storeChats[squadId]) {
-        const copy = { ...storeChats };
-        delete copy[squadId];
-        storeChats = copy;
-        emitChange();
-      }
+      const copy = { ...storeChats };
+      delete copy[squadId];
+      storeChats = copy;
+      emitChange();
       return;
     }
 
     if (eventType === 'UPDATE' && newRecord) {
-      if (storeChats[squadId]) {
-        const existing = storeChats[squadId];
-        storeChats[squadId] = {
-          ...existing,
-          title: newRecord.title || existing.title,
-          description: newRecord.description !== undefined ? newRecord.description : existing.description,
-          icon: newRecord.icon || existing.icon,
-          tags: newRecord.tags || existing.tags,
-          governance: newRecord.governance || existing.governance,
-          permanentAgentIds: newRecord.permanent_agent_ids || existing.permanentAgentIds,
-          connectedTools: Array.isArray(newRecord.connected_tools) ? newRecord.connected_tools : existing.connectedTools
-        };
-        emitChange();
-      }
+      const existing = storeChats[squadId];
+      storeChats[squadId] = {
+        ...existing,
+        title: newRecord.title || existing.title,
+        description: newRecord.description !== undefined ? newRecord.description : existing.description,
+        icon: newRecord.icon || existing.icon,
+        tags: newRecord.tags || existing.tags,
+        governance: newRecord.governance || existing.governance,
+        permanentAgentIds: newRecord.permanent_agent_ids || existing.permanentAgentIds,
+        connectedTools: Array.isArray(newRecord.connected_tools) ? newRecord.connected_tools : existing.connectedTools
+      };
+      emitChange();
     }
   },
 
-  // Handle Realtime Delta: live messages across any conversation
-  handleGlobalMessageDelta(payload, activeChatId = null) {
+  // Handle Realtime Delta: live messages strictly scoped to squads the active user belongs to
+  handleScopedMessageDelta(payload, activeChatId = null) {
+    if (!activeUserId) return;
     const { eventType, new: raw, old: oldRecord } = payload;
     if (!raw && !oldRecord) return;
     const squadId = raw?.squad_id || oldRecord?.squad_id;
     if (!squadId || !storeChats[squadId]) return;
 
     const existingChat = storeChats[squadId];
+    // Second-layer client defense: verify current user is a participant of the target squad
+    if (!isUserMemberOfChat(existingChat, activeUserId)) return;
 
     if (eventType === 'INSERT') {
+      if (parseDeletedForList(raw.deleted_for).includes(activeUserId)) {
+        return;
+      }
+
       // Check if message should be ignored due to cleared_at
       if (existingChat.clearedAt && raw.created_at) {
         if (new Date(raw.created_at).getTime() <= new Date(existingChat.clearedAt).getTime()) {
@@ -1159,16 +1188,23 @@ export const chatStore = {
         sender: raw.sender_name,
         role: raw.role_title,
         text: raw.text || '',
-        isSelf: activeUserId ? (raw.sender_id === activeUserId) : false,
+        isSelf: raw.sender_id === activeUserId,
+        senderId: raw.sender_id,
         isAgent: Boolean(raw.is_agent),
         agentId: raw.agent_id,
         toolUsed: raw.tool_used,
         reactions: raw.reactions || {},
+        replyTo: raw.reply_to || null,
+        isPinned: Boolean(raw.is_pinned),
+        isStarred: Boolean(raw.is_starred),
+        forwarded: Boolean(raw.forwarded),
+        readBy: Array.isArray(raw.read_by) ? raw.read_by : [],
+        deliveredTo: Array.isArray(raw.delivered_to) ? raw.delivered_to : [],
         createdAt: raw.created_at
       };
 
       const isCurrentActive = activeChatId === squadId;
-      const isSelfMsg = activeUserId ? (raw.sender_id === activeUserId) : false;
+      const isSelfMsg = raw.sender_id === activeUserId;
       const prevUnreadCount = existingChat.unreadCount || 0;
       const nextUnreadCount = isCurrentActive ? 0 : (isSelfMsg ? prevUnreadCount : prevUnreadCount + 1);
       const isUnread = isCurrentActive ? false : (nextUnreadCount > 0 || (isSelfMsg ? existingChat.isUnread : true));
@@ -1185,13 +1221,23 @@ export const chatStore = {
     }
 
     if (eventType === 'UPDATE' && raw) {
+      if (parseDeletedForList(raw.deleted_for).includes(activeUserId)) {
+        this.deleteMessage(squadId, raw.id);
+        return;
+      }
+
       let reactions = raw.reactions || {};
       if (typeof reactions === 'string') {
         try { reactions = JSON.parse(reactions); } catch (e) { reactions = {}; }
       }
       this.updateMessage(squadId, raw.id, {
         text: raw.text,
-        reactions
+        reactions,
+        replyTo: raw.reply_to || null,
+        isPinned: Boolean(raw.is_pinned),
+        isStarred: Boolean(raw.is_starred),
+        readBy: Array.isArray(raw.read_by) ? raw.read_by : [],
+        deliveredTo: Array.isArray(raw.delivered_to) ? raw.delivered_to : []
       });
       return;
     }
@@ -1199,6 +1245,10 @@ export const chatStore = {
     if (eventType === 'DELETE' && oldRecord?.id) {
       this.deleteMessage(squadId, oldRecord.id);
     }
+  },
+
+  handleGlobalMessageDelta(payload, activeChatId = null) {
+    return this.handleScopedMessageDelta(payload, activeChatId);
   },
 
   // Handle Realtime Delta: profiles table updates (online/offline status, last_seen_at, name, avatar)

@@ -4,6 +4,63 @@ import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from 
 
 const MISSING_CONFIG_ERR = 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
 
+function parseJsonArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function parseJsonObject(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function isMessageDeletedForUser(rawMsg, userId) {
+  if (!rawMsg || !userId) return false;
+  return parseJsonArray(rawMsg.deleted_for).includes(userId);
+}
+
+function mapMessageRow(raw, currentUserId = null) {
+  return {
+    id: raw.id,
+    squadId: raw.squad_id,
+    time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    type: raw.type || 'message',
+    sender: raw.sender_name,
+    role: raw.role_title,
+    text: raw.text || '',
+    isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
+    senderId: raw.sender_id,
+    isAgent: Boolean(raw.is_agent),
+    agentId: raw.agent_id,
+    toolUsed: raw.tool_used,
+    reactions: parseJsonObject(raw.reactions),
+    replyTo: raw.reply_to || null,
+    isPinned: Boolean(raw.is_pinned),
+    isStarred: Boolean(raw.is_starred),
+    forwarded: Boolean(raw.forwarded),
+    readBy: parseJsonArray(raw.read_by),
+    deliveredTo: parseJsonArray(raw.delivered_to),
+    deletedFor: parseJsonArray(raw.deleted_for),
+    createdAt: raw.created_at
+  };
+}
+
 export const apiService = {
   // ==========================================
   // 1. AUTHENTICATION & PROFILES
@@ -907,9 +964,9 @@ export const apiService = {
       }
     },
 
-    // Realtime PostgreSQL Channel Subscription for Squad Messages
+    // Realtime PostgreSQL Channel Subscription for Squad Messages (strictly filtered by squad_id)
     subscribeToSquadMessages(squadId, { onInsert, onUpdate, onDelete }, currentUserId = null) {
-      if (!squadId || !supabase) return () => {};
+      if (!squadId || !currentUserId || !supabase) return () => {};
 
       const channelName = `squad-messages-${squadId}-${Date.now()}`;
       const channel = supabase
@@ -924,37 +981,9 @@ export const apiService = {
           },
           (payload) => {
             const raw = payload.new;
-            let readBy = raw.read_by || [];
-            if (typeof readBy === 'string') {
-              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
-            }
-            let deliveredTo = raw.delivered_to || [];
-            if (typeof deliveredTo === 'string') {
-              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
-            }
-
-            const mapped = {
-              id: raw.id,
-              time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              type: raw.type || 'message',
-              sender: raw.sender_name,
-              role: raw.role_title,
-              text: raw.text || '',
-              isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
-              senderId: raw.sender_id,
-              isAgent: Boolean(raw.is_agent),
-              agentId: raw.agent_id,
-              toolUsed: raw.tool_used,
-              reactions: raw.reactions || {},
-              replyTo: raw.reply_to || null,
-              isPinned: Boolean(raw.is_pinned),
-              isStarred: Boolean(raw.is_starred),
-              forwarded: Boolean(raw.forwarded),
-              readBy: Array.isArray(readBy) ? readBy : [],
-              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
-              createdAt: raw.created_at
-            };
-            onInsert?.(mapped);
+            if (!raw || (raw.squad_id && raw.squad_id !== squadId)) return;
+            if (isMessageDeletedForUser(raw, currentUserId)) return;
+            onInsert?.(mapMessageRow(raw, currentUserId));
           }
         )
         .on(
@@ -967,53 +996,15 @@ export const apiService = {
           },
           (payload) => {
             const raw = payload.new;
-            if (!raw) return;
+            if (!raw || (raw.squad_id && raw.squad_id !== squadId)) return;
 
-            // If message was marked deleted for this user, remove it locally
-            if (currentUserId && raw.deleted_for) {
-              let delList = raw.deleted_for;
-              if (typeof delList === 'string') {
-                try { delList = JSON.parse(delList); } catch (e) { delList = []; }
-              }
-              if (Array.isArray(delList) && delList.includes(currentUserId)) {
-                onDelete?.(raw.id);
-                return;
-              }
+            // Second-layer check: if message was marked deleted for this user, remove it locally
+            if (isMessageDeletedForUser(raw, currentUserId)) {
+              onDelete?.(raw.id);
+              return;
             }
 
-            let reactions = raw.reactions || {};
-            if (typeof reactions === 'string') {
-              try {
-                reactions = JSON.parse(reactions);
-              } catch (e) {
-                reactions = {};
-              }
-            }
-            let readBy = raw.read_by || [];
-            if (typeof readBy === 'string') {
-              try { readBy = JSON.parse(readBy); } catch (e) { readBy = []; }
-            }
-            let deliveredTo = raw.delivered_to || [];
-            if (typeof deliveredTo === 'string') {
-              try { deliveredTo = JSON.parse(deliveredTo); } catch (e) { deliveredTo = []; }
-            }
-
-            onUpdate?.({
-              ...raw,
-              time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
-              sender: raw.sender_name,
-              role: raw.role_title,
-              senderId: raw.sender_id,
-              reactions,
-              replyTo: raw.reply_to || null,
-              isPinned: Boolean(raw.is_pinned),
-              isStarred: Boolean(raw.is_starred),
-              forwarded: Boolean(raw.forwarded),
-              readBy: Array.isArray(readBy) ? readBy : [],
-              deliveredTo: Array.isArray(deliveredTo) ? deliveredTo : [],
-              createdAt: raw.created_at
-            });
+            onUpdate?.(mapMessageRow(raw, currentUserId));
           }
         )
         .on(
@@ -1025,27 +1016,31 @@ export const apiService = {
             filter: `squad_id=eq.${squadId}`
           },
           (payload) => {
-            onDelete?.(payload.old?.id);
+            const oldRow = payload.old;
+            if (oldRow?.squad_id && oldRow.squad_id !== squadId) return;
+            onDelete?.(oldRow?.id);
           }
         )
         .subscribe();
 
       return () => {
-        supabase.removeChannel(channel);
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing squad message channel:', e);
+        }
       };
     }
   },
 
   // ==========================================
-  // 4. CROSS-DEVICE SYNCHRONIZATION (REALTIME & RECOVERY)
+  // 4. CROSS-DEVICE SYNCHRONIZATION (SCOPED REALTIME & RECOVERY)
   // ==========================================
   sync: {
-    // Single consolidated channel for cross-device state synchronization:
-    // Listens to squad memberships, squads, messages, and profile preferences
+    // Account-level channel scoped strictly to user's own squad_members rows and profile updates.
+    // Global unfiltered messages / squads subscriptions were intentionally removed.
     subscribeToAccountSync(userId, {
       onMemberChange,
-      onSquadChange,
-      onGlobalMessage,
       onProfileChange,
       onMemberProfileChange,
       onStatusChange
@@ -1055,7 +1050,7 @@ export const apiService = {
       const channelName = `account-sync-${userId}-${Date.now()}`;
       const channel = supabase
         .channel(channelName)
-        // 1. Listen for changes to current user's memberships (pinned, archived, muted, unread, cleared_at, joined/left)
+        // 1. Listen for changes strictly to the authenticated user's own memberships
         .on(
           'postgres_changes',
           {
@@ -1065,34 +1060,12 @@ export const apiService = {
             filter: `user_id=eq.${userId}`
           },
           (payload) => {
+            const targetUid = payload?.new?.user_id || payload?.old?.user_id;
+            if (targetUid && targetUid !== userId) return;
             onMemberChange?.(payload);
           }
         )
-        // 2. Listen for changes to squad identity, governance, permanent agents, or connected tools
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'squads'
-          },
-          (payload) => {
-            onSquadChange?.(payload);
-          }
-        )
-        // 3. Listen for live messages across all conversations
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'messages'
-          },
-          (payload) => {
-            onGlobalMessage?.(payload);
-          }
-        )
-        // 4. Listen for user profile & presence updates across devices and other members
+        // 2. Listen for user profile & presence updates (filtered locally in chatStore/authStore)
         .on(
           'postgres_changes',
           {
@@ -1116,6 +1089,52 @@ export const apiService = {
           supabase.removeChannel(channel);
         } catch (e) {
           console.warn('Error removing sync channel:', e);
+        }
+      };
+    },
+
+    // Per-squad scoped Realtime channel for squads user belongs to (server filter: id=eq.<id> and squad_id=eq.<id>)
+    subscribeToSquadScope(squadId, { onSquadChange, onMessageDelta }, currentUserId = null) {
+      if (!squadId || !currentUserId || !supabase) return () => {};
+
+      const channelName = `squad-scope-${squadId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'squads',
+            filter: `id=eq.${squadId}`
+          },
+          (payload) => {
+            const targetId = payload?.new?.id || payload?.old?.id;
+            if (targetId && targetId !== squadId) return;
+            onSquadChange?.(payload);
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'messages',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => {
+            const targetSquadId = payload?.new?.squad_id || payload?.old?.squad_id;
+            if (targetSquadId && targetSquadId !== squadId) return;
+            onMessageDelta?.(payload);
+          }
+        )
+        .subscribe();
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn(`Error removing scoped channel for squad ${squadId}:`, e);
         }
       };
     }

@@ -142,7 +142,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // Load conversation messages from Supabase backend & subscribe to Realtime updates
   useEffect(() => {
-    if (!selectedChat) {
+    const activeUid = currentUser?.id || currentUser?.dbId;
+    if (!selectedChat || !activeUid) {
       syncManager.setActiveChat(null);
       return;
     }
@@ -155,7 +156,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
     setChatError(null);
 
     // 1. Fetch conversation history from Supabase
-    apiService.messages.getMessages(selectedChat, currentUser?.id)
+    apiService.messages.getMessages(selectedChat, activeUid)
       .then(({ data, error }) => {
         if (!isMounted) return;
         setIsLoadingMessages(false);
@@ -167,11 +168,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         } else if (data) {
           store.setSquadMessages(selectedChat, data);
           // Mark incoming unread messages as read & delivered for this active user
-          const uid = currentUser?.id || currentUser?.dbId;
-          if (uid) {
-            store.markChatAsRead(selectedChat);
-            store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
-          }
+          store.markChatAsRead(selectedChat);
+          store.markMessagesRead(selectedChat, activeUid, currentUser?.name || 'Member');
         }
       })
       .catch((err) => {
@@ -180,19 +178,20 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
         console.error('Error fetching messages:', err);
       });
 
-    // 2. Realtime Postgres subscription for squad messages
+    // 2. Scoped Realtime Postgres subscription for active squad messages (filtered by squad_id=eq.<id>)
     const unsubscribe = apiService.messages.subscribeToSquadMessages(
       selectedChat,
       {
         onInsert: (newMsg) => {
+          if (!store.isMember(selectedChat, activeUid)) return;
           store.addMessage(selectedChat, newMsg);
-          const uid = currentUser?.id || currentUser?.dbId;
-          if (uid && newMsg.senderId !== uid) {
+          if (newMsg.senderId !== activeUid) {
             store.markChatAsRead(selectedChat);
-            store.markMessagesRead(selectedChat, uid, currentUser?.name || 'Member');
+            store.markMessagesRead(selectedChat, activeUid, currentUser?.name || 'Member');
           }
         },
         onUpdate: (updated) => {
+          if (!store.isMember(selectedChat, activeUid)) return;
           if (updated && updated.id) {
             store.updateMessage(selectedChat, updated.id, {
               text: updated.text,
@@ -206,12 +205,13 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
           }
         },
         onDelete: (deletedId) => {
+          if (!store.isMember(selectedChat, activeUid)) return;
           if (deletedId) {
             store.deleteMessage(selectedChat, deletedId);
           }
         }
       },
-      currentUser?.id
+      activeUid
     );
 
     return () => {
