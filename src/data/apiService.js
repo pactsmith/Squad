@@ -75,6 +75,18 @@ async function findProfileByExactIdentifier(identifier) {
   return { data: null, error: byEmail.error || byUsername.error || null };
 }
 
+function isMissingTableError(error) {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the table')
+  );
+}
+
 function parseJsonArray(value) {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {
@@ -118,7 +130,8 @@ function mapMessageRow(raw, currentUserId = null) {
     isSelf: currentUserId ? (raw.sender_id === currentUserId) : false,
     senderId: raw.sender_id,
     isAgent: Boolean(raw.is_agent),
-    agentId: raw.agent_id,
+    agentId: raw.agent_id || null,
+    agentType: raw.agent_type || null,
     toolUsed: raw.tool_used,
     reactions: parseJsonObject(raw.reactions),
     replyTo: raw.reply_to || null,
@@ -1017,7 +1030,8 @@ export const apiService = {
         isSelf: true,
         senderId: data.sender_id,
         isAgent: Boolean(data.is_agent),
-        agentId: data.agent_id,
+        agentId: data.agent_id || null,
+        agentType: data.agent_type || null,
         toolUsed: data.tool_used,
         reactions: data.reactions || {},
         replyTo: data.reply_to || null,
@@ -1491,9 +1505,190 @@ export const apiService = {
   },
 
   // ==========================================
-  // AI AGENTS & LANGGRAPH ORCHESTRATION
+  // 5. SYNAPSE AGENT LAYER (RUNS, FEEDBACK, SETTINGS)
   // ==========================================
   agents: {
+    async getActiveRuns(squadId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_runs')
+          .select('id, squad_id, agent_id, status, mode, created_at')
+          .eq('squad_id', squadId)
+          .in('status', ['queued', 'thinking'])
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load agent runs', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    subscribeToAgentRuns(squadId, { onRunChange, onStatusChange } = {}) {
+      if (!squadId || !supabase) return () => {};
+
+      const channelName = `agent-runs-${squadId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'agent_runs',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => {
+            const row = payload?.new || payload?.old;
+            if (row?.squad_id && row.squad_id !== squadId) return;
+            onRunChange?.(payload);
+          }
+        )
+        .subscribe((status) => {
+          onStatusChange?.(status);
+        });
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing agent_runs channel:', e);
+        }
+      };
+    },
+
+    async getSquadFeedback(squadId) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_feedback')
+          .select('message_id, rating, reason')
+          .eq('squad_id', squadId)
+          .eq('user_id', authUser.id);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load agent feedback', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    async submitFeedback({ messageId, squadId, agentId, rating, reason = null }) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr, tableMissing: false };
+      if (!messageId || !squadId || !agentId) {
+        return { data: null, error: 'Message ID, squad ID, and agent ID required', tableMissing: false };
+      }
+      if (!['up', 'down', 'dismiss'].includes(rating)) {
+        return { data: null, error: 'Invalid feedback rating', tableMissing: false };
+      }
+
+      try {
+        const payload = {
+          message_id: messageId,
+          squad_id: squadId,
+          user_id: authUser.id,
+          agent_id: agentId,
+          rating,
+          reason,
+          updated_at: new Date().toISOString()
+        };
+        const { data, error } = await supabase
+          .from('agent_feedback')
+          .upsert(payload, { onConflict: 'message_id,user_id' })
+          .select()
+          .single();
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: null, error: 'Feedback table (agent_feedback) is not deployed yet.', tableMissing: true };
+          }
+          return { data: null, error: error.message || 'Could not save feedback', tableMissing: false };
+        }
+        return { data: data || payload, error: null, tableMissing: false };
+      } catch (err) {
+        return { data: null, error: err.message, tableMissing: false };
+      }
+    },
+
+    async getSquadAgentSettings(squadId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('squad_agent_settings')
+          .select('squad_id, agent_id, enabled, chattiness, wait_before_speaking_sec, max_msgs_per_10min, cooldown_sec, updated_at')
+          .eq('squad_id', squadId);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load squad agent settings', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    async upsertSquadAgentSettings(squadId, settingsList = []) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr, tableMissing: false };
+      if (!squadId) return { data: null, error: 'Squad ID required', tableMissing: false };
+
+      const allowedChattiness = new Set(['silent', 'balanced', 'proactive']);
+      const nowIso = new Date().toISOString();
+      const rows = (settingsList || [])
+        .filter((item) => item?.agent_id)
+        .map((item) => ({
+          squad_id: squadId,
+          agent_id: String(item.agent_id),
+          enabled: Boolean(item.enabled),
+          chattiness: allowedChattiness.has(item.chattiness) ? item.chattiness : 'balanced',
+          updated_by: authUser.id,
+          updated_at: nowIso
+        }));
+
+      if (rows.length === 0) return { data: [], error: null, tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('squad_agent_settings')
+          .upsert(rows, { onConflict: 'squad_id,agent_id' })
+          .select();
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: null, error: 'Agent settings table (squad_agent_settings) is not deployed yet.', tableMissing: true };
+          }
+          return { data: null, error: error.message || 'Could not save squad agent settings', tableMissing: false };
+        }
+        return { data: data || rows, error: null, tableMissing: false };
+      } catch (err) {
+        return { data: null, error: err.message, tableMissing: false };
+      }
+    },
+
     async deliberate(squadId, { userId, prompt, agentId = null, context = {} }) {
       if (!squadId || !prompt) return { data: null, error: 'Squad ID and prompt required' };
       return backendRequest(`/squads/${encodeURIComponent(squadId)}/agents/deliberate`, {

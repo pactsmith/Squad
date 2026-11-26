@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useChatStore } from '../data/chatStore';
 import { getAgentVisualIdentity } from '../data/agentRegistry';
+import AgentMessageBubble from './AgentMessageBubble';
+import AgentThinkingIndicator from './AgentThinkingIndicator';
 import GroupVideoCallStage from './GroupVideoCallStage';
 import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
@@ -90,6 +92,12 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState(null);
+  const [activeAgentRuns, setActiveAgentRuns] = useState([]);
+  const [agentRunsError, setAgentRunsError] = useState(null);
+  const [feedbackByMessage, setFeedbackByMessage] = useState({});
+  const [feedbackTableMissing, setFeedbackTableMissing] = useState(false);
+  const [feedbackSubmittingIds, setFeedbackSubmittingIds] = useState(new Set());
+  const [feedbackErrorByMessage, setFeedbackErrorByMessage] = useState({});
 
   // WhatsApp-style Message Context Menu, Modals & Actions State
   const [messageContextMenuState, setMessageContextMenuState] = useState(null); // { message, position: { x, y } } | null
@@ -262,6 +270,134 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       unsubscribe();
     };
   }, [selectedChat, currentUser?.id]);
+
+  // Squad-scoped Realtime subscription for active agent_runs ("<agent> is thinking...")
+  useEffect(() => {
+    const activeUid = currentUser?.id || currentUser?.dbId;
+    if (!selectedChat || !activeUid) {
+      setActiveAgentRuns([]);
+      setAgentRunsError(null);
+      return;
+    }
+
+    let isMounted = true;
+    setActiveAgentRuns([]);
+    setAgentRunsError(null);
+
+    apiService.agents
+      ?.getActiveRuns?.(selectedChat)
+      ?.then(({ data, error }) => {
+        if (!isMounted) return;
+        if (error) {
+          setAgentRunsError(error);
+          return;
+        }
+        setActiveAgentRuns(Array.isArray(data) ? data : []);
+      })
+      ?.catch((err) => {
+        if (!isMounted) return;
+        setAgentRunsError(err?.message || 'Unable to check agent status');
+      });
+
+    const unsubscribeRuns = apiService.agents?.subscribeToAgentRuns?.(selectedChat, {
+      onRunChange: (payload) => {
+        if (!isMounted || !store.isMember(selectedChat, activeUid)) return;
+        const eventType = payload?.eventType;
+        const row = payload?.new || {};
+        const oldRow = payload?.old || {};
+        const runId = row.id || oldRow.id;
+        if (!runId) return;
+
+        setActiveAgentRuns((prev) => {
+          const filtered = prev.filter((r) => r.id !== runId);
+          if (eventType === 'DELETE') return filtered;
+          if (row.status === 'queued' || row.status === 'thinking') {
+            return [...filtered, row];
+          }
+          return filtered;
+        });
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribeRuns?.();
+      setActiveAgentRuns([]);
+    };
+  }, [selectedChat, currentUser?.id, currentUser?.dbId]);
+
+  // Load current user's agent_feedback for active squad
+  useEffect(() => {
+    const activeUid = currentUser?.id || currentUser?.dbId;
+    if (!selectedChat || !activeUid) {
+      setFeedbackByMessage({});
+      setFeedbackTableMissing(false);
+      setFeedbackErrorByMessage({});
+      return;
+    }
+
+    let isMounted = true;
+    setFeedbackByMessage({});
+    setFeedbackTableMissing(false);
+    setFeedbackErrorByMessage({});
+
+    apiService.agents
+      ?.getSquadFeedback?.(selectedChat)
+      ?.then(({ data, tableMissing }) => {
+        if (!isMounted) return;
+        if (tableMissing) {
+          setFeedbackTableMissing(true);
+          return;
+        }
+        const mapped = {};
+        for (const row of data || []) {
+          if (row?.message_id && row?.rating) {
+            mapped[row.message_id] = row.rating;
+          }
+        }
+        setFeedbackByMessage(mapped);
+      })
+      ?.catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedChat, currentUser?.id, currentUser?.dbId]);
+
+  const handleAgentFeedback = async (msg, agentId, rating) => {
+    if (!selectedChat || !msg?.id) return;
+    setFeedbackSubmittingIds((prev) => new Set(prev).add(msg.id));
+    setFeedbackErrorByMessage((prev) => {
+      const next = { ...prev };
+      delete next[msg.id];
+      return next;
+    });
+
+    const { error, tableMissing } = await apiService.agents.submitFeedback({
+      messageId: msg.id,
+      squadId: selectedChat,
+      agentId,
+      rating
+    });
+
+    setFeedbackSubmittingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(msg.id);
+      return next;
+    });
+
+    if (tableMissing) {
+      setFeedbackTableMissing(true);
+      showErrorToastWithRetry('Feedback table (agent_feedback) is not deployed yet.');
+      return;
+    }
+    if (error) {
+      setFeedbackErrorByMessage((prev) => ({ ...prev, [msg.id]: error }));
+      showErrorToastWithRetry(`Could not save feedback: ${error}`);
+      return;
+    }
+    setFeedbackByMessage((prev) => ({ ...prev, [msg.id]: rating }));
+  };
 
   const formatTimer = (totalSec) => {
     const mins = Math.floor(totalSec / 60);
@@ -1895,225 +2031,33 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
             // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
             if (msg.isAgent) {
-              const agentId = msg.agentId || (msg.sender === 'Backend Engineer' ? 'backend-eng' : msg.sender === 'QA Agent' ? 'qa-agent' : msg.sender === 'Product Manager' ? 'product-mgr' : msg.sender === 'Security Agent' ? 'security-agent' : msg.sender === 'Database Architect' ? 'database-arch' : msg.sender === 'Workspace Router' ? 'workspace-router' : 'backend-eng');
-              const identity = getAgentVisualIdentity(
-                agentId,
-                msg.agentType || (msg.isSpecialist ? 'temporary' : 'permanent')
-              );
               const isSelected = selectedMessageIds.has(msg.id);
-
               return (
-                <article 
-                  key={msg.id} 
-                  id={`msg-${msg.id}`}
-                  className="flex items-start justify-start my-2 group/msg-row"
-                >
-                  {selectionMode && (
-                    <div 
-                      onClick={() => toggleMessageSelection(msg.id)}
-                      className="pt-3 pr-2.5 cursor-pointer flex-shrink-0"
-                    >
-                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
-                        isSelected 
-                          ? 'bg-primary border-primary text-white shadow-2xs' 
-                          : 'border-surface-container-highest bg-surface-container-low text-transparent'
-                      }`}>
-                        <span className="material-symbols-outlined text-[15px]">check</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div 
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setMessageContextMenuState({
-                        message: msg,
-                        position: { x: e.clientX, y: e.clientY }
-                      });
-                    }}
-                    className="max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl rounded-tl-xs p-space-md shadow-xs border border-surface-container-high/70 relative group transition-all"
-                    style={{
-                      borderLeftWidth: '3px',
-                      borderLeftColor: identity.accentColor
-                    }}
-                  >
-                    {/* Hover Dropdown Chevron Button (WhatsApp style) */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setMessageContextMenuState({
-                          message: msg,
-                          position: { x: rect.right - 180, y: rect.bottom + 4 }
-                        });
-                      }}
-                      className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-surface-container/90 hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10"
-                      title="Message options"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
-                    </button>
-
-                    <div className="flex items-center justify-between gap-3 mb-1.5 pr-6">
-                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                        <div 
-                          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
-                          style={{
-                            backgroundColor: identity.avatarBg,
-                            color: identity.avatarText
-                          }}
-                        >
-                          <span className="material-symbols-outlined text-[17px]">
-                            {identity.icon}
-                          </span>
-                        </div>
-                        <span 
-                          className="font-headline-sm text-label-md font-semibold truncate"
-                          style={{ color: identity.nameColor }}
-                        >
-                          {msg.sender || identity.name}
-                        </span>
-                        {msg.role && (
-                          <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline truncate">
-                            ({msg.role})
-                          </span>
-                        )}
-                        <span 
-                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 flex-shrink-0"
-                          style={{
-                            backgroundColor: identity.badgeBg,
-                            color: identity.badgeText,
-                            border: `1px solid ${identity.badgeBorder}`
-                          }}
-                        >
-                          <span 
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: identity.dotColor }}
-                          />
-                          {identity.label}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {msg.isPinned && (
-                          <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned message">
-                            push_pin
-                          </span>
-                        )}
-                        {msg.isStarred && (
-                          <span className="material-symbols-outlined text-[14px] text-amber-400" title="Starred message">
-                            star
-                          </span>
-                        )}
-                        <span className="font-code-sm text-code-sm text-on-surface-variant">
-                          {msg.time}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Forwarded banner if message was forwarded */}
-                    {msg.forwarded && (
-                      <div className="flex items-center gap-1 text-[11px] italic text-on-surface-variant/80 mb-1.5 font-body-sm">
-                        <span className="material-symbols-outlined text-[13px]">forward</span>
-                        <span>Forwarded</span>
-                      </div>
-                    )}
-
-                    {/* Quoted Reply Snippet */}
-                    {msg.replyTo && (
-                      <div 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const el = document.getElementById(`msg-${msg.replyTo.id}`);
-                          if (el) {
-                            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                            el.classList.add('ring-2', 'ring-primary', 'transition-all');
-                            setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
-                          }
-                        }}
-                        className="mb-2 p-2 rounded-xl bg-surface-container-low/80 border-l-3 border-l-primary/80 border border-surface-container/60 cursor-pointer hover:bg-surface-container transition-colors text-xs"
-                      >
-                        <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mb-0.5">
-                          <span className="material-symbols-outlined text-[13px]">reply</span>
-                          <span>{msg.replyTo.sender}</span>
-                        </div>
-                        <p className="text-on-surface-variant truncate italic text-[11.5px]">
-                          {msg.replyTo.text}
-                        </p>
-                      </div>
-                    )}
-
-                    <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">
-                      {msg.text}
-                    </p>
-
-                    {/* SENSITIVE MCP ACTION CONFIRMATION CARD */}
-                    {msg.pendingAction && (
-                      <div className="mt-3 p-3.5 rounded-2xl bg-surface-container border border-amber-500/30 space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-amber-500 font-semibold text-xs">
-                            <span className="material-symbols-outlined text-[18px]">gavel</span>
-                            <span>Permission Required · {msg.pendingAction.provider?.toUpperCase()}</span>
-                          </div>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-code-sm uppercase font-bold bg-amber-500/20 text-amber-500">
-                            {msg.pendingAction.risk_level || 'Medium'} Risk
-                          </span>
-                        </div>
-
-                        <div className="font-body-sm text-xs text-on-surface space-y-1">
-                          <div className="font-semibold text-primary">
-                            Target Tool: <code>{msg.pendingAction.tool_name}</code>
-                          </div>
-                          {msg.pendingAction.arguments && (
-                            <div className="p-2 rounded-xl bg-surface-container-low font-code-sm text-[11px] text-on-surface-variant max-h-24 overflow-y-auto">
-                              {Object.entries(msg.pendingAction.arguments).map(([k, v]) => (
-                                <div key={k}><strong className="text-on-surface">{k}:</strong> {String(v)}</div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {msg.pendingAction.status === 'executed' ? (
-                          <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-semibold pt-1">
-                            <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                            <span>Action Approved & Executed</span>
-                          </div>
-                        ) : msg.pendingAction.status === 'rejected' ? (
-                          <div className="flex items-center gap-1.5 text-xs text-error font-semibold pt-1">
-                            <span className="material-symbols-outlined text-[16px]">cancel</span>
-                            <span>Action Cancelled by User</span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-surface-container-high/60">
-                            <button
-                              onClick={() => handleRejectAction(msg)}
-                              className="px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-xs cursor-pointer"
-                            >
-                              Reject
-                            </button>
-                            <button
-                              onClick={() => handleApproveAction(msg)}
-                              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-label-sm text-xs font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
-                            >
-                              <span className="material-symbols-outlined text-[15px]">check</span>
-                              <span>Approve & Execute</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Subtle tool attribution if used */}
-                    {msg.toolUsed && (
-                      <div className="pt-2 mt-2 border-t border-surface-container/60 flex items-center justify-between text-body-sm">
-                        <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container">
-                          <span className="material-symbols-outlined text-[12px] text-primary">extension</span>
-                          <span>Used MCP Tool: <strong>{msg.toolUsed}</strong></span>
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </article>
+                <AgentMessageBubble
+                  key={msg.id}
+                  msg={msg}
+                  selectionMode={selectionMode}
+                  isSelected={isSelected}
+                  onToggleSelect={toggleMessageSelection}
+                  onOpenContextMenu={(message, position) =>
+                    setMessageContextMenuState({ message, position })
+                  }
+                  onJumpToReply={(replyId) => {
+                    const el = document.getElementById(`msg-${replyId}`);
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      el.classList.add('ring-2', 'ring-primary', 'transition-all');
+                      setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
+                    }
+                  }}
+                  onApproveAction={handleApproveAction}
+                  onRejectAction={handleRejectAction}
+                  feedbackRating={feedbackByMessage[msg.id] || null}
+                  feedbackSubmitting={feedbackSubmittingIds.has(msg.id)}
+                  feedbackError={feedbackErrorByMessage[msg.id] || null}
+                  feedbackUnavailable={feedbackTableMissing}
+                  onFeedback={handleAgentFeedback}
+                />
               );
             }
 
@@ -2333,6 +2277,9 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
               </article>
             );
           })}
+
+          {/* Live agent thinking indicator (squad-scoped agent_runs) */}
+          <AgentThinkingIndicator runs={activeAgentRuns} error={agentRunsError} />
 
           {/* Auto-scroll bottom anchor */}
           <div ref={messagesEndRef} className="h-1" />
