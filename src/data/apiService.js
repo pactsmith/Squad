@@ -403,7 +403,6 @@ export const apiService = {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: [], error: authErr };
       const effectiveUserId = authUser.id;
-      if (userId && userId !== effectiveUserId) return { data: [], error: 'Unauthorized squad access' };
       try {
         // Query user's squad memberships joined with squad record
         const { data: memberRows, error: mErr } = await supabase
@@ -412,10 +411,37 @@ export const apiService = {
           .eq('user_id', effectiveUserId);
 
         if (mErr) return { data: [], error: mErr };
-        if (!memberRows || memberRows.length === 0) return { data: [], error: null };
+
+        // Also check if user owns any squad where membership row might be missing
+        const { data: ownedSquads } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('owner_id', effectiveUserId);
+
+        const knownSquadIds = new Set((memberRows || []).map(r => r.squad_id));
+        const allMemberRows = [...(memberRows || [])];
+
+        for (const os of (ownedSquads || [])) {
+          if (!knownSquadIds.has(os.id)) {
+            allMemberRows.push({
+              squad_id: os.id,
+              role: 'owner',
+              cleared_at: null,
+              is_pinned: false,
+              is_archived: false,
+              is_muted: false,
+              is_unread: false,
+              is_favourite: false,
+              squads: os
+            });
+            knownSquadIds.add(os.id);
+          }
+        }
+
+        if (allMemberRows.length === 0) return { data: [], error: null };
 
         const squads = [];
-        for (const row of memberRows) {
+        for (const row of allMemberRows) {
           const s = row.squads;
           if (!s) continue;
 
@@ -436,10 +462,29 @@ export const apiService = {
             bio: m.profiles?.bio || '',
             isOwner: m.role === 'owner',
             isAdmin: m.role === 'admin' || m.role === 'owner',
-            isSelf: m.user_id === userId,
+            isSelf: m.user_id === effectiveUserId,
             online: Boolean(m.profiles?.is_online),
             lastSeenAt: m.profiles?.last_seen_at || null
           }));
+
+          // Ensure current user is in humans list if owner
+          if (!humans.some(h => h.id === effectiveUserId)) {
+            humans.push({
+              id: effectiveUserId,
+              dbId: effectiveUserId,
+              name: authUser.user_metadata?.full_name || 'You',
+              username: authUser.user_metadata?.username || '',
+              role: 'Squad Owner',
+              avatar: (authUser.user_metadata?.full_name || 'ME').slice(0, 2).toUpperCase(),
+              avatarUrl: null,
+              bio: '',
+              isOwner: true,
+              isAdmin: true,
+              isSelf: true,
+              online: true,
+              lastSeenAt: null
+            });
+          }
 
           squads.push({
             id: s.id,
@@ -865,7 +910,7 @@ export const apiService = {
       return { data: { messageId, userId, emoji }, error: null };
     },
 
-    async getMessages(squadId, currentUserId = null) {
+    async getMessages(squadId, currentUserId = null, options = {}) {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: [], error: authErr };
       const effectiveUid = currentUserId || authUser.id;
@@ -884,16 +929,29 @@ export const apiService = {
           clearedAtTimestamp = new Date(memberData.cleared_at).getTime();
         }
 
-        const { data: dbMessages, error } = await supabase
+        let query = supabase
           .from('messages')
           .select('*')
-          .eq('squad_id', squadId)
-          .order('created_at', { ascending: true });
+          .eq('squad_id', squadId);
+
+        if (options?.beforeCursor) {
+          query = query.lt('created_at', options.beforeCursor);
+        }
+
+        if (options?.limit) {
+          query = query.order('created_at', { ascending: false }).limit(options.limit);
+        } else {
+          query = query.order('created_at', { ascending: true });
+        }
+
+        const { data: dbMessages, error } = await query;
 
         if (error) return { data: [], error };
 
+        const ordered = options?.limit ? (dbMessages || []).reverse() : (dbMessages || []);
+
         // Exclude messages created before user's cleared_at timestamp OR deleted for this user
-        const visibleMessages = (dbMessages || []).filter((msg) => {
+        const visibleMessages = ordered.filter((msg) => {
           if (!msg) return false;
           if (clearedAtTimestamp > 0) {
             const msgTime = new Date(msg.created_at).getTime();

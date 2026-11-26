@@ -1154,7 +1154,11 @@ export const chatStore = {
     emitChange();
 
     // Persist to Supabase
-    apiService.squads.getOrCreateDirectChat(user, targetUser).catch(console.warn);
+    try {
+      await apiService.squads.getOrCreateDirectChat(user, targetUser);
+    } catch (e) {
+      console.warn('Could not persist direct chat to Supabase:', e);
+    }
 
     return newDirectChat;
   },
