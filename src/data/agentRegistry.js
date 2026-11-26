@@ -28,6 +28,19 @@ export const AGENT_PALETTES = {
     dotColor: '#4338CA',
     label: 'SELECTED'
   },
+  'tech-lead': {
+    accentColor: '#3730A3', // Indigo 800
+    cardBorder: '#E7E5DC',
+    bgTint: '#ffffff',
+    avatarBg: '#EEF2FF',
+    avatarText: '#3730A3',
+    nameColor: '#312E81',
+    badgeBg: '#F4F2EC',
+    badgeText: '#3730A3',
+    badgeBorder: '#E0DED4',
+    dotColor: '#4338CA',
+    label: 'SELECTED'
+  },
   'qa-agent': {
     accentColor: '#065F46', // Emerald 800
     cardBorder: '#E7E5DC',
@@ -271,6 +284,15 @@ export const ALL_AGENTS = {
     icon: 'terminal',
     description: 'Display template for designing REST/gRPC endpoints, microservice communication, and business logic pipelines.'
   },
+  'tech-lead': {
+    id: 'tech-lead',
+    name: 'Tech Lead',
+    role: 'Architecture, PR reviews, production outages & backend reliability',
+    type: 'permanent',
+    status: 'Template',
+    icon: 'architecture',
+    description: 'Display template for architecture guidance, incident triage, and backend reliability.'
+  },
   'qa-agent': {
     id: 'qa-agent',
     name: 'QA Agent',
@@ -458,10 +480,10 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
   }
 
   return {
-    ...AGENT_PALETTES['backend-eng'],
-    label: 'SELECTED',
-    icon: 'terminal',
-    name: agentId
+    ...AGENT_PALETTES['workspace-router'],
+    label: 'AGENT',
+    icon: 'smart_toy',
+    name: agentId || 'Agent'
   };
 }
 
