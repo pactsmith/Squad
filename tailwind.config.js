@@ -54,7 +54,26 @@ export default {
         "outline": "#6B7280",
         "inverse-on-surface": "#F5F3EC",
         "on-surface": "#1e1b19",
-        "surface-dim": "#DCD9CE"
+        "surface-dim": "#DCD9CE",
+        "lp-bg": "var(--lp-bg)",
+        "lp-raised": "var(--lp-raised)",
+        "lp-raised-2": "var(--lp-raised-2)",
+        "lp-sunken": "var(--lp-sunken)",
+        "lp-side": "var(--lp-side)",
+        "lp-ink": "var(--lp-ink)",
+        "lp-ink-2": "var(--lp-ink-2)",
+        "lp-muted": "var(--lp-muted)",
+        "lp-faint": "var(--lp-faint)",
+        "lp-agent": "var(--lp-agent)",
+        "lp-agent-2": "var(--lp-agent-2)",
+        "lp-agent-soft": "var(--lp-agent-soft)",
+        "lp-on-agent": "var(--lp-on-agent)",
+        "lp-ok": "var(--lp-ok)",
+        "lp-warn": "var(--lp-warn)",
+        "lp-warn-soft": "var(--lp-warn-soft)",
+        "lp-danger": "var(--lp-danger)",
+        "lp-info": "var(--lp-info)",
+        "lp-sky-ink": "var(--lp-sky-ink)"
       },
       borderRadius: {
         "sm": "0.25rem",
@@ -80,6 +99,8 @@ export default {
         "space-xs": "0.25rem"
       },
       fontFamily: {
+        "display": ["Funnel Display", "Geist", "sans-serif"],
+        "sans": ["Inter", "Geist", "system-ui", "sans-serif"],
         "label-sm": ["Inter", "sans-serif"],
         "label-md": ["Inter", "sans-serif"],
         "code-sm": ["JetBrains Mono", "monospace"],

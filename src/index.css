@@ -2,11 +2,617 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Dark-card default tokens + day-to-night sky canvas */
+  --lp-bg: #0a0a09;
+  --lp-raised: #141413;
+  --lp-raised-2: #1f1f1d;
+  --lp-sunken: #181817;
+  --lp-side: #0f1013;
+  --lp-glass: rgba(10, 10, 9, 0.85);
+  --lp-line: rgba(255, 255, 255, 0.09);
+  --lp-line-2: rgba(255, 255, 255, 0.16);
+  --lp-line-strong: #82827d;
+  --lp-ink: #f6f6f4;
+  --lp-ink-2: #d6d6d2;
+  --lp-muted: #9e9e98;
+  --lp-faint: #8e8e88;
+  --lp-agent: #3d8bff;
+  --lp-agent-2: #60a5fa;
+  --lp-agent-soft: rgba(61, 139, 255, 0.18);
+  --lp-on-agent: #ffffff;
+  --lp-ok: #34d399;
+  --lp-ok-soft: rgba(52, 211, 153, 0.16);
+  --lp-warn: #fbbf24;
+  --lp-warn-soft: rgba(251, 191, 36, 0.16);
+  --lp-danger: #f87171;
+  --lp-info: #38bdf8;
+  --lp-dots: rgba(255, 255, 255, 0.10);
+  --lp-agent-radius: 30% 30% 30% 9%;
+  /* Sky-tint surface tokens (kept legible on dark cards) */
+  --lp-sky-bg: #071628;
+  --lp-sky-glass: rgba(7, 22, 40, 0.78);
+  --lp-sky-ink: #c4daf5;
+  --lp-sky-ink-2: rgba(196, 218, 245, 0.88);
+  --lp-sky-line: rgba(196, 218, 245, 0.16);
+  /* Vivid agentes.chat Night -> Day -> Night sky stops (initial starry night) */
+  --lp-sky-0: rgb(6, 14, 38);
+  --lp-sky-1: rgb(12, 26, 62);
+  --lp-sky-2: rgb(22, 42, 88);
+  --lp-sky-3: rgb(36, 60, 112);
+  --lp-sky-4: rgb(54, 82, 134);
+  --lp-sky-hero-ink: #ffffff;
+  --lp-sky-hero-lead: rgba(255, 255, 255, 0.90);
+  --lp-sky-nav-bg: rgba(14, 28, 64, 0.78);
+  --lp-sky-nav-line: rgba(255, 255, 255, 0.18);
+  --lp-sky-btn-bg: rgba(255, 255, 255, 0.14);
+  --lp-sky-btn-hover: rgba(255, 255, 255, 0.24);
+  --lp-sky-btn-line: rgba(255, 255, 255, 0.30);
+  --lp-sky-cta-bg: #ffffff;
+  --lp-sky-cta-hover: #eef5ff;
+  --lp-sky-cta-ink: #0a2558;
+  --lp-sky-aura-glow: rgba(255, 255, 255, 0.24);
+  --lp-sky-dots: rgba(255, 255, 255, 0.22);
+  /* Elevation shadow tokens (dark cards over sky) */
+  --lp-shadow-card: 0 10px 28px -4px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(96, 165, 250, 0.12);
+  --lp-shadow-sky-card: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 28px 56px -24px rgba(0, 0, 0, 0.75), 0 10px 22px -12px rgba(0, 0, 0, 0.5);
+  --lp-shadow-frame: 0 22px 48px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(196, 218, 245, 0.10);
+  /* Motion duration tokens */
+  --lp-dur-xs: 160ms;
+  --lp-dur-sm: 260ms;
+  --lp-dur-md: 400ms;
+  --lp-dur-lg: 600ms;
+  --lp-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --lp-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --lp-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Exact agentes.chat dark 3D bevel & glint card tokens (now default) */
+  --rv-top: #2c2c2a;
+  --rv-mid: #222221;
+  --rv-foot: #161615;
+  --rv-glint: rgba(255, 255, 255, 0.08);
+  --rv-hi: rgba(255, 255, 255, 0.16);
+  --rv-rim: rgba(255, 255, 255, 0.10);
+  --rv-shadow: 0 0 0 1px var(--rv-rim), inset 0 1px 0 var(--rv-hi), 0 32px 64px -32px rgba(0, 0, 0, 0.8), 0 12px 24px -16px rgba(0, 0, 0, 0.55);
+  --lp-font-display: "Funnel Display", "Geist", sans-serif;
+  --lp-font-sans: "Inter", "Geist", system-ui, sans-serif;
+  --lp-font-mono: "JetBrains Mono", monospace;
+}
+
+.lp-dot-grid {
+  background-image: radial-gradient(var(--lp-sky-dots) 1.35px, transparent 1.35px);
+  background-size: 24px 24px;
+}
+
+.lp-dot-grid-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: radial-gradient(
+    ellipse 86% 78% at 50% 40%,
+    var(--lp-ink) 35%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 86% 78% at 50% 40%,
+    var(--lp-ink) 35%,
+    transparent 100%
+  );
+}
+
+.lp-hero-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      ellipse 70% 52% at 50% 6%,
+      var(--lp-sky-aura-glow) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 92% 58% at 50% 24%,
+      var(--lp-agent-soft) 0%,
+      transparent 74%
+    );
+}
+
+/* Inverted upward sky glow for Closing CTA bookend */
+.lp-hero-aura-bottom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      ellipse 70% 52% at 50% 94%,
+      var(--lp-sky-aura-glow) 0%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 92% 58% at 50% 76%,
+      var(--lp-agent-soft) 0%,
+      transparent 74%
+    );
+}
+
+/* Fixed scroll-driven pixel-art atmospheric sky canvas */
+.lp-pg-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  background-color: var(--lp-sky-1);
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% 12%, var(--lp-sky-aura-glow) 0%, transparent 65%),
+    linear-gradient(
+      180deg,
+      var(--lp-sky-0) 0%,
+      var(--lp-sky-1) 30%,
+      var(--lp-sky-2) 62%,
+      var(--lp-sky-3) 87%,
+      var(--lp-sky-4) 100%
+    );
+}
+
+.lp-pixel-art {
+  image-rendering: pixelated;
+}
+
+.lp-star {
+  position: absolute;
+  border-radius: 0;
+  background-color: var(--lp-sky-hero-ink);
+  opacity: var(--lp-star-opacity, 0);
+  transition: opacity var(--lp-dur-md) var(--lp-ease-out);
+}
+
+/* Vivid agentes.chat sky canvas (Hero & Closing CTA) */
+.lp-sky-canvas {
+  background-color: var(--lp-sky-1);
+  background-image: linear-gradient(
+    180deg,
+    var(--lp-sky-0) 0%,
+    var(--lp-sky-1) 34%,
+    var(--lp-sky-2) 70%,
+    var(--lp-sky-3) 100%
+  );
+  border-color: var(--lp-sky-nav-line);
+}
+
+/* Sky horizon transition from vivid sky into paper workspace */
+.lp-sky-horizon {
+  background-color: var(--lp-sky-3);
+  background-image: linear-gradient(
+    180deg,
+    var(--lp-sky-3) 0%,
+    var(--lp-sky-4) 45%,
+    var(--lp-bg) 100%
+  );
+}
+
+/* Vivid sky band for Governance section */
+.lp-sky-band {
+  background-color: var(--lp-sky-1);
+  background-image: linear-gradient(
+    180deg,
+    var(--lp-sky-0) 0%,
+    var(--lp-sky-1) 52%,
+    var(--lp-sky-2) 100%
+  );
+  border-color: var(--lp-sky-nav-line);
+}
+
+/* Floating card shadow over sky surfaces */
+.lp-sky-card {
+  box-shadow: var(--lp-shadow-sky-card);
+}
+
+/* Smooth non-all theme color transitions */
+.lp-theme-root,
+.lp-theme-root section,
+.lp-theme-root header,
+.lp-theme-root footer {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+/* Sky-tint hero and governance surface */
+.lp-sky-surface {
+  background-color: var(--lp-sky-bg);
+  background-image: linear-gradient(180deg, var(--lp-sky-bg) 0%, var(--lp-bg) 100%);
+  border-color: var(--lp-sky-line);
+  box-shadow: inset 0 1px 0 var(--lp-sky-line);
+}
+
+/* Alternating section surface utilities */
+.lp-surface-warm {
+  background-color: var(--lp-bg);
+  background-image: linear-gradient(180deg, var(--lp-raised-2) 0%, var(--lp-bg) 100%);
+}
+
+.lp-surface-sunken {
+  background-color: var(--lp-sunken);
+  background-image: linear-gradient(180deg, var(--lp-sunken) 0%, var(--lp-bg) 100%);
+  box-shadow: inset 0 1px 0 var(--lp-line);
+}
+
+.lp-surface-sky-wash {
+  position: relative;
+  background-color: var(--lp-bg);
+  background-image:
+    radial-gradient(ellipse 75% 55% at 50% 42%, var(--lp-sky-glass) 0%, transparent 74%),
+    linear-gradient(180deg, var(--lp-bg) 0%, var(--lp-raised-2) 100%);
+}
+
+/* ============================================================
+   GPU-composited keyframes (opacity + transform only)
+   Hallmark Floor rule 2: never animate width/height/top/left
+   Hallmark Floor rule 7: prefers-reduced-motion fallback below
+   ============================================================ */
+
+@keyframes lp-word-reveal {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes lp-fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes lp-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes lp-aura-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(1);    }
+  50%       { opacity: 0.75; transform: scale(1.04); }
+}
+
+@keyframes lp-aura-drift {
+  0%, 100% {
+    opacity: 0.56;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.78;
+    transform: translate3d(0, -10px, 0) scale(1.045);
+  }
+}
+
+@keyframes lp-hx-rise {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0);    }
+}
+
+@keyframes lp-ac-halo {
+  0%, 100% { opacity: 0.35; transform: scale(1);    }
+  50%       { opacity: 0.85; transform: scale(1.14); }
+}
+
+@keyframes lp-cw-click {
+  0%, 100% { transform: scale(1);    }
+  50%       { transform: scale(0.92); }
+}
+
+@keyframes lp-cw-fill {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes lp-cw-call {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes lp-st-ping {
+  0%   { opacity: 0.75; transform: scale(0.9); }
+  100% { opacity: 0;    transform: scale(1.9); }
+}
+
+@keyframes lp-g-float {
+  0%, 100% { transform: translate3d(0, 0, 0);    }
+  50%       { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes lp-g-star {
+  0%, 100% { transform: scale(0.85); }
+  50%       { transform: scale(1.3);  }
+}
+
+@keyframes lp-g-stand {
+  from { opacity: 0; transform: translate3d(0, 18px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0);    }
+}
+
+@keyframes lp-hop-a {
+  0%   { transform: translateY(0); }
+  35%  { transform: translateY(-12%) scale(1.05, 0.96); }
+  70%  { transform: translateY(0) scale(0.97, 1.03); }
+  100% { transform: none; }
+}
+
+@keyframes lp-bot-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.1); }
+}
+
+@keyframes lp-cloud-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%       { transform: translate3d(24px, -4px, 0); }
+}
+
+/* Animation utility classes */
+.lp-animate-word {
+  animation: lp-word-reveal var(--lp-dur-md) var(--lp-ease-out) both;
+}
+
+.lp-animate-fade-up {
+  animation: lp-fade-up var(--lp-dur-md) var(--lp-ease-out) both;
+}
+
+.lp-animate-fade-in {
+  animation: lp-fade-in var(--lp-dur-sm) var(--lp-ease-in-out) both;
+}
+
+.lp-aura-pulse {
+  animation: lp-aura-pulse 5s var(--lp-ease-in-out) infinite;
+}
+
+.lp-aura-drift {
+  animation: lp-aura-drift 12s var(--lp-ease-in-out) infinite;
+  will-change: transform, opacity;
+}
+
+.lp-hx-rise {
+  animation: lp-hx-rise 680ms var(--lp-ease-out) both;
+}
+
+.lp-ac-halo {
+  animation: lp-ac-halo 2.6s var(--lp-ease-in-out) infinite;
+}
+
+.lp-cw-click {
+  animation: lp-cw-click 1.8s var(--lp-ease-in-out) infinite;
+}
+
+.lp-cw-fill {
+  transform-origin: left center;
+  animation: lp-cw-fill 600ms var(--lp-ease-out) both;
+}
+
+.lp-cw-call {
+  animation: lp-cw-call 360ms var(--lp-ease-out) both;
+}
+
+.lp-st-ping {
+  animation: lp-st-ping 2.2s var(--lp-ease-out) infinite;
+}
+
+.lp-g-float {
+  animation: lp-g-float 6s var(--lp-ease-in-out) infinite;
+}
+
+.lp-g-star {
+  animation: lp-g-star 3.6s var(--lp-ease-in-out) infinite;
+}
+
+.lp-g-stand {
+  animation: lp-g-stand 500ms var(--lp-ease-out) both;
+}
+
+/* Section reveal — applied by JS IntersectionObserver */
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity var(--lp-dur-md) var(--lp-ease-out),
+    transform var(--lp-dur-md) var(--lp-ease-out);
+}
+
+.lp-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Card hover elevation (transform only) */
+.lp-card-lift {
+  transition:
+    transform var(--lp-dur-xs) var(--lp-ease-out),
+    box-shadow var(--lp-dur-xs) var(--lp-ease-out),
+    border-color var(--lp-dur-xs) var(--lp-ease-out);
+}
+.lp-card-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--lp-shadow-card);
+  border-color: var(--lp-agent-2);
+}
+
+/* Interactive workspace preview frame */
+.lp-preview-frame {
+  box-shadow: var(--lp-shadow-frame);
+  transition:
+    box-shadow var(--lp-dur-sm) var(--lp-ease-out),
+    border-color var(--lp-dur-sm) var(--lp-ease-out);
+}
+.lp-preview-frame:hover {
+  border-color: var(--lp-sky-line);
+}
+
+/* Button micro-interaction (transform only, no transition: all) */
+.lp-btn-lift {
+  transition:
+    transform var(--lp-dur-xs) var(--lp-ease-out),
+    background-color var(--lp-dur-xs) var(--lp-ease-out),
+    border-color var(--lp-dur-xs) var(--lp-ease-out);
+}
+.lp-btn-lift:hover {
+  transform: translateY(-1px);
+}
+.lp-btn-lift:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Exact agentes.chat 3D bevel, radial glint & spring lift card */
+.lp-rv-card {
+  background-color: var(--rv-top);
+  background-image:
+    radial-gradient(120% 70% at 30% 0%, var(--rv-glint) 0%, transparent 60%),
+    linear-gradient(180deg, var(--rv-top) 0%, var(--rv-mid) 58%, var(--rv-foot) 100%);
+  box-shadow: var(--rv-shadow);
+  border-color: var(--rv-rim);
+  transition:
+    transform 360ms var(--lp-spring),
+    box-shadow var(--lp-dur-sm) var(--lp-ease-out),
+    border-color var(--lp-dur-xs) var(--lp-ease-out);
+}
+.lp-rv-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--lp-agent-2);
+}
+
+/* 3D hover tilt for Bento tiles */
+.lp-bento-tilt {
+  transform: perspective(900px) rotateX(0deg) translateY(0);
+  transition:
+    transform 420ms var(--lp-spring),
+    box-shadow var(--lp-dur-sm) var(--lp-ease-out),
+    border-color var(--lp-dur-xs) var(--lp-ease-out);
+}
+.lp-bento-tilt:hover {
+  transform: perspective(900px) rotateX(3deg) translateY(-5px);
+}
+
+/* Interactive Perch Bot hop, blink & peek micro-interactions */
+.lp-perch-hop {
+  animation: lp-hop-a 600ms var(--lp-spring);
+}
+
+.lp-bot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lp-bot-blink 4.6s ease-in-out infinite;
+}
+
+.lp-bot-pupil {
+  transition: transform 90ms linear;
+}
+
+.lp-bot-lean {
+  transition: transform 140ms var(--lp-ease-out);
+}
+
+.lp-gn-peek {
+  transition: transform 420ms var(--lp-spring);
+  transform: translate3d(0, 6px, 0) rotate(-6deg);
+}
+.group:hover .lp-gn-peek,
+.group:focus-visible .lp-gn-peek {
+  transform: translate3d(-4px, -4px, 0) rotate(6deg);
+}
+
+.lp-pt-peek {
+  transition: transform 420ms var(--lp-spring);
+  transform: translate3d(0, 0, 0) rotate(-4deg);
+}
+.lp-pt-peek:hover {
+  transform: translate3d(0, -6px, 0) rotate(6deg) scale(1.06);
+}
+
+.lp-celestial {
+  filter: drop-shadow(0 0 22px var(--lp-sky-aura-glow));
+  transition: transform 240ms var(--lp-ease-out);
+}
+
+.lp-pixel-cloud {
+  animation: lp-cloud-drift 36s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lp-nav-shell {
+  transition:
+    background-color 220ms var(--lp-ease-out),
+    border-color 220ms var(--lp-ease-out),
+    box-shadow 220ms var(--lp-ease-out),
+    border-radius 220ms var(--lp-ease-out);
+}
+
+/* ============================================================
+   Hallmark Floor rule 7: disable all LP animations when
+   the user prefers reduced motion (system-level + class)
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .lp-animate-word,
+  .lp-animate-fade-up,
+  .lp-animate-fade-in,
+  .lp-hx-rise,
+  .lp-cw-fill,
+  .lp-cw-call,
+  .lp-g-stand {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .lp-aura-pulse,
+  .lp-aura-drift,
+  .lp-ac-halo,
+  .lp-cw-click,
+  .lp-st-ping,
+  .lp-g-float,
+  .lp-g-star,
+  .lp-perch-hop,
+  .lp-bot-eyes,
+  .lp-pixel-cloud {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+  .lp-aura-pulse,
+  .lp-aura-drift {
+    opacity: 0.65;
+  }
+  .lp-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .lp-card-lift,
+  .lp-rv-card,
+  .lp-bento-tilt,
+  .lp-btn-lift,
+  .lp-preview-frame,
+  .lp-gn-peek,
+  .lp-pt-peek,
+  .lp-bot-pupil,
+  .lp-bot-lean,
+  .lp-theme-root,
+  .lp-theme-root section,
+  .lp-theme-root header,
+  .lp-theme-root footer {
+    transition: none;
+  }
+  .lp-card-lift:hover,
+  .lp-rv-card:hover,
+  .lp-bento-tilt:hover,
+  .lp-btn-lift:hover,
+  .lp-btn-lift:active,
+  .lp-pt-peek:hover {
+    transform: none;
+  }
+}
+
 @layer base {
   html, body {
     margin: 0;
     padding: 0;
     background-color: #FCF2FF;
+    overflow-x: clip;
   }
   body {
     overscroll-behavior: none;
@@ -100,6 +706,17 @@
 }
 
 /* Accessibility Modes */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .reduced-motion,
 .reduced-motion *,
 .reduced-motion *::before,
