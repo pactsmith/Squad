@@ -3,6 +3,7 @@ import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
 import ErrorBoundary from './components/ErrorBoundary';
 import AuthScreen from './components/AuthScreen';
+import LandingPage from './components/LandingPage';
 import { useAuthStore } from './data/authStore';
 import { syncManager } from './data/syncManager';
 import { isSupabaseConfigured, supabaseConfigError } from './data/supabaseClient';
@@ -34,6 +35,7 @@ function WorkspaceLoadingFallback() {
 export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
   const [requestedChatId, setRequestedChatId] = useState(null);
+  const [showAuth, setShowAuth] = useState(false);
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
   const isAuthInitializing = auth.isInitializing?.();
@@ -127,6 +129,14 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
+    if (!showAuth) {
+      return (
+        <LandingPage
+          onGetStarted={() => setShowAuth(true)}
+          onSignIn={() => setShowAuth(true)}
+        />
+      );
+    }
     return <AuthScreen onAuthenticated={() => setActiveView('chat')} />;
   }
 
