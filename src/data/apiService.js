@@ -1397,6 +1397,67 @@ export const apiService = {
       } catch (err) {
         return { data: null, error: err.message, tableMissing: false };
       }
+    },
+
+    async getSquadAgentSettings(squadId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('squad_agent_settings')
+          .select('squad_id, agent_id, enabled, chattiness, wait_before_speaking_sec, max_msgs_per_10min, cooldown_sec, updated_at')
+          .eq('squad_id', squadId);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load squad agent settings', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    async upsertSquadAgentSettings(squadId, settingsList = []) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr, tableMissing: false };
+      if (!squadId) return { data: null, error: 'Squad ID required', tableMissing: false };
+
+      const allowedChattiness = new Set(['silent', 'balanced', 'proactive']);
+      const nowIso = new Date().toISOString();
+      const rows = (settingsList || [])
+        .filter((item) => item?.agent_id)
+        .map((item) => ({
+          squad_id: squadId,
+          agent_id: String(item.agent_id),
+          enabled: Boolean(item.enabled),
+          chattiness: allowedChattiness.has(item.chattiness) ? item.chattiness : 'balanced',
+          updated_by: authUser.id,
+          updated_at: nowIso
+        }));
+
+      if (rows.length === 0) return { data: [], error: null, tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('squad_agent_settings')
+          .upsert(rows, { onConflict: 'squad_id,agent_id' })
+          .select();
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: null, error: 'Agent settings table (squad_agent_settings) is not deployed yet.', tableMissing: true };
+          }
+          return { data: null, error: error.message || 'Could not save squad agent settings', tableMissing: false };
+        }
+        return { data: data || rows, error: null, tableMissing: false };
+      } catch (err) {
+        return { data: null, error: err.message, tableMissing: false };
+      }
     }
   }
 };
