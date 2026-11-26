@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { authStore } from '../data/authStore';
+import SquadMascot from './SquadMascot';
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'register'
@@ -102,14 +103,8 @@ export default function AuthScreen({ onAuthenticated }) {
           <div className="space-y-4">
             {/* Logo Badge */}
             <div className="inline-flex items-center gap-3 px-3.5 py-1.5 rounded-2xl bg-surface-container-low border border-surface-container-high/80 shadow-xs">
-              <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shadow-xs">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="20" height="20" fill="none">
-                  <rect width="32" height="32" rx="8" fill="#152434"/>
-                  <circle cx="11" cy="11" r="3.5" fill="#FAF9F5"/>
-                  <circle cx="21" cy="11" r="3" stroke="#FAF9F5" strokeWidth="1.5" strokeDasharray="2 2"/>
-                  <circle cx="16" cy="21" r="3.5" fill="#FAF9F5" fillOpacity="0.85"/>
-                  <path d="M12.5 13.5L14.5 18.5M19.5 13.5L17.5 18.5M13.5 11H18" stroke="#FAF9F5" strokeWidth="1.2" strokeLinecap="round"/>
-                </svg>
+              <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center shadow-xs">
+                <SquadMascot size={26} />
               </div>
               <div>
                 <span className="text-xs font-bold text-primary tracking-wide uppercase font-headline-sm">
@@ -132,8 +127,8 @@ export default function AuthScreen({ onAuthenticated }) {
 
           {/* Three Feature Highlight Pills */}
           <div className="space-y-3">
-            <div className="p-3.5 rounded-2xl bg-surface-container-lowest/90 border border-surface-container-high/80 shadow-xs flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-surface-card/70 border border-white/[0.08] shadow-xs flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-status-active flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="material-symbols-outlined text-[19px]">chat_bubble</span>
               </div>
               <div>
@@ -144,8 +139,8 @@ export default function AuthScreen({ onAuthenticated }) {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-surface-container-lowest/90 border border-surface-container-high/80 shadow-xs flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-surface-card/70 border border-white/[0.08] shadow-xs flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-tertiary/15 text-tertiary flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="material-symbols-outlined text-[19px]">hub</span>
               </div>
               <div>
@@ -156,8 +151,8 @@ export default function AuthScreen({ onAuthenticated }) {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-surface-container-lowest/90 border border-surface-container-high/80 shadow-xs flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <div className="p-3.5 rounded-2xl bg-surface-card/70 border border-white/[0.08] shadow-xs flex items-start gap-3">
+              <div className="w-8 h-8 rounded-xl bg-secondary/15 text-secondary flex items-center justify-center flex-shrink-0 mt-0.5">
                 <span className="material-symbols-outlined text-[19px]">verified_user</span>
               </div>
               <div>
@@ -170,7 +165,7 @@ export default function AuthScreen({ onAuthenticated }) {
           </div>
 
           {/* Infrastructure Footer Pill */}
-          <div className="p-3 bg-surface-container-low rounded-xl border border-surface-container-high/80 flex items-center justify-between text-[11px] font-code-sm text-on-surface-variant">
+          <div className="p-3 bg-surface-container-low/80 rounded-xl border border-white/[0.08] flex items-center justify-between text-[11px] font-code-sm text-on-surface-variant">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
               <span>Supabase Auth & PostgreSQL</span>
@@ -180,12 +175,12 @@ export default function AuthScreen({ onAuthenticated }) {
         </div>
 
         {/* RIGHT COLUMN: Authentication & 1-Click Role Access Card */}
-        <div className="lg:col-span-7 w-full max-w-[500px] mx-auto bg-white/90 backdrop-blur-2xl rounded-3xl border border-white/90 shadow-[0_24px_60px_rgba(21,36,52,0.08)] p-6 sm:p-8 space-y-6">
+        <div className="lg:col-span-7 w-full max-w-[500px] mx-auto plum-pod rounded-3xl p-6 sm:p-8 space-y-6">
           
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden flex-col items-center text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-primary text-white flex items-center justify-center shadow-md">
-              <span className="material-symbols-outlined text-[24px]">hub</span>
+            <div className="w-12 h-12 rounded-2xl glass-icon-badge flex items-center justify-center shadow-md">
+              <SquadMascot size={34} />
             </div>
             <h2 className="text-xl font-bold text-on-surface font-headline-md">
               Synapse Workspace
@@ -223,13 +218,13 @@ export default function AuthScreen({ onAuthenticated }) {
 
           {/* Auth Error / Info Notice */}
           {infoMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs flex items-center gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-status-active text-xs flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]">check_circle</span>
               <span>{infoMsg}</span>
             </div>
           )}
           {errorMsg && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200/80 text-red-700 text-xs flex items-center gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-error-container/40 border border-error/30 text-error text-xs flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px]">error</span>
               <span>{errorMsg}</span>
             </div>
@@ -349,7 +344,7 @@ export default function AuthScreen({ onAuthenticated }) {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-md hover:bg-white active:scale-[0.99] transition-all flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>

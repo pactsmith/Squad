@@ -147,7 +147,7 @@ export default function ForwardMessageModal({ message, allChats = {}, currentCha
 
                   <div className={`w-6 h-6 rounded-lg flex items-center justify-center border transition-colors ${
                     isSelected 
-                      ? 'bg-primary border-primary text-white' 
+                      ? 'bg-primary border-primary text-on-primary' 
                       : 'border-surface-container-high bg-surface-container-low text-transparent'
                   }`}>
                     <span className="material-symbols-outlined text-[16px]">check</span>

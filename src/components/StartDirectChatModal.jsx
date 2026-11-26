@@ -153,7 +153,7 @@ export default function StartDirectChatModal({ currentUser, onClose, onSelectCha
                           className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/20"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                        <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
                           {initials}
                         </div>
                       )}
@@ -192,7 +192,7 @@ export default function StartDirectChatModal({ currentUser, onClose, onSelectCha
                       e.stopPropagation();
                       handleStartChatWithUser(u);
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-primary text-white hover:bg-primary/90 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all flex-shrink-0 group-hover:scale-105"
+                    className="px-3 py-1.5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all flex-shrink-0 group-hover:scale-105"
                   >
                     <span className="material-symbols-outlined text-[15px]">send</span>
                     <span>Chat</span>

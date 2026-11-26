@@ -57,7 +57,7 @@ export default function AgentMessageBubble({
           <div
             className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
               isSelected
-                ? 'bg-primary border-primary text-white shadow-2xs'
+                ? 'bg-primary border-primary text-on-primary shadow-2xs'
                 : 'border-surface-container-highest bg-surface-container-low text-transparent'
             }`}
           >
@@ -72,7 +72,7 @@ export default function AgentMessageBubble({
           e.stopPropagation();
           onOpenContextMenu?.(msg, { x: e.clientX, y: e.clientY });
         }}
-        className="max-w-xl sm:max-w-2xl bg-surface-container-lowest rounded-2xl rounded-tl-xs p-space-md shadow-xs border border-surface-container-high/70 relative group transition-all"
+        className="max-w-xl sm:max-w-2xl bg-white/[0.08] backdrop-blur-xl rounded-2xl rounded-tl-xs p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_28px_-8px_rgba(4,9,22,0.4)] border border-white/[0.18] relative group transition-all"
         style={{
           borderLeftWidth: '3px',
           borderLeftColor: identity.accentColor
@@ -183,23 +183,23 @@ export default function AgentMessageBubble({
 
         {/* SENSITIVE MCP ACTION CONFIRMATION CARD */}
         {msg.pendingAction && (
-          <div className="mt-3 p-3.5 rounded-2xl bg-surface-container border border-amber-500/30 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-amber-500 font-semibold text-xs">
-                <span className="material-symbols-outlined text-[18px]">gavel</span>
-                <span>Permission Required · {msg.pendingAction.provider?.toUpperCase()}</span>
+          <div className="mt-3 p-4 rounded-2xl border border-secondary/40 space-y-3" style={{ background: 'linear-gradient(180deg, rgba(224, 169, 109, 0.12) 0%, rgba(55, 42, 57, 0.85) 100%)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/20 border border-secondary/40 text-secondary font-semibold text-[11px]">
+                <span className="material-symbols-outlined text-[15px]">gavel</span>
+                <span>Needs your sign-off · {msg.pendingAction.provider?.toUpperCase()}</span>
               </div>
-              <span className="px-2 py-0.5 rounded text-[10px] font-code-sm uppercase font-bold bg-amber-500/20 text-amber-500">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-code-sm uppercase font-bold bg-secondary/20 text-secondary border border-secondary/30">
                 {msg.pendingAction.risk_level || 'Medium'} Risk
               </span>
             </div>
 
-            <div className="font-body-sm text-xs text-on-surface space-y-1">
+            <div className="font-body-sm text-xs text-on-surface space-y-1.5">
               <div className="font-semibold text-primary">
-                Target Tool: <code>{msg.pendingAction.tool_name}</code>
+                Target Tool: <code className="font-code-sm">{msg.pendingAction.tool_name}</code>
               </div>
               {msg.pendingAction.arguments && (
-                <div className="p-2 rounded-xl bg-surface-container-low font-code-sm text-[11px] text-on-surface-variant max-h-24 overflow-y-auto">
+                <div className="p-2.5 rounded-xl bg-black/25 border border-white/[0.06] font-code-sm text-[11px] text-on-surface-variant max-h-24 overflow-y-auto">
                   {Object.entries(msg.pendingAction.arguments).map(([k, v]) => (
                     <div key={k}><strong className="text-on-surface">{k}:</strong> {String(v)}</div>
                   ))}
@@ -208,7 +208,7 @@ export default function AgentMessageBubble({
             </div>
 
             {msg.pendingAction.status === 'executed' ? (
-              <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-semibold pt-1">
+              <div className="flex items-center gap-1.5 text-xs text-status-active font-semibold pt-1">
                 <span className="material-symbols-outlined text-[16px]">check_circle</span>
                 <span>Action Approved &amp; Executed</span>
               </div>
@@ -218,16 +218,16 @@ export default function AgentMessageBubble({
                 <span>Action Cancelled by User</span>
               </div>
             ) : (
-              <div className="flex items-center justify-end gap-2 pt-1 border-t border-surface-container-high/60">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
                 <button
                   onClick={() => onRejectAction?.(msg)}
-                  className="px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-xs cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.1] text-on-surface font-label-sm text-xs cursor-pointer transition-all"
                 >
                   Reject
                 </button>
                 <button
                   onClick={() => onApproveAction?.(msg)}
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-label-sm text-xs font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                  className="px-4 py-1.5 rounded-full bg-secondary hover:bg-secondary-fixed-dim text-on-secondary font-label-sm text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
                 >
                   <span className="material-symbols-outlined text-[15px]">check</span>
                   <span>Approve &amp; Execute</span>

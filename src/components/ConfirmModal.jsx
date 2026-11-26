@@ -75,7 +75,7 @@ export default function ConfirmModal({
             className={`px-4 py-1.5 rounded-xl font-label-md text-label-md shadow-xs transition-all focus-visible:ring-2 focus-visible:outline-none cursor-pointer ${
               isDanger
                 ? 'bg-error text-on-error hover:bg-error/90 focus-visible:ring-error/40'
-                : 'glass-icon-btn-active text-white focus-visible:ring-primary/40'
+                : 'glass-icon-btn-active text-on-primary focus-visible:ring-primary/40'
             }`}
           >
             {confirmLabel}

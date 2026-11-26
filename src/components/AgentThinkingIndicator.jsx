@@ -45,7 +45,7 @@ export default function AgentThinkingIndicator({ runs = [], error = null }) {
 
   return (
     <div
-      className="flex items-center gap-2.5 px-3.5 py-2 my-2 max-w-md rounded-2xl rounded-tl-xs bg-surface-container-lowest border border-surface-container-high/70 shadow-xs"
+      className="flex items-center gap-2.5 px-3.5 py-2 my-2 max-w-md rounded-2xl rounded-tl-xs bg-white/[0.08] backdrop-blur-lg border border-white/[0.18] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
       role="status"
       aria-live="polite"
     >

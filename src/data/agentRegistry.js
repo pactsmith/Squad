@@ -452,10 +452,25 @@ export const ALL_AGENTS = {
  * Returns the stable visual identity / color palette for an agent.
  * Ensures consistent accent color across messages, agent cards, activity events, and drawers.
  */
+const DARK_PLUM_AGENT_OVERRIDE = {
+  cardBorder: 'rgba(255, 255, 255, 0.08)',
+  bgTint: '#2b202e',
+  nameColor: '#f5ebe0',
+  badgeBg: 'rgba(255, 255, 255, 0.08)',
+  badgeText: '#bbaabf',
+  badgeBorder: 'rgba(255, 255, 255, 0.1)',
+  avatarBg: 'rgba(165, 148, 253, 0.14)',
+  avatarText: '#a594fd',
+  accentColor: '#a594fd'
+};
+
 export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
   if (AGENT_PALETTES[agentId]) {
+    const base = AGENT_PALETTES[agentId];
     return {
-      ...AGENT_PALETTES[agentId],
+      ...base,
+      ...DARK_PLUM_AGENT_OVERRIDE,
+      dotColor: base.dotColor || '#a594fd',
       icon: ALL_AGENTS[agentId]?.icon || 'smart_toy',
       name: ALL_AGENTS[agentId]?.name || agentId
     };
@@ -465,6 +480,7 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
   if (fallbackType === 'router' || agentId === 'workspace-router') {
     return {
       ...AGENT_PALETTES['workspace-router'],
+      ...DARK_PLUM_AGENT_OVERRIDE,
       icon: 'hub',
       name: 'Workspace Router'
     };
@@ -473,6 +489,7 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
   if (fallbackType === 'temporary') {
     return {
       ...AGENT_PALETTES['database-arch'],
+      ...DARK_PLUM_AGENT_OVERRIDE,
       label: 'SPECIALIST',
       icon: 'schema',
       name: agentId
@@ -481,6 +498,7 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
 
   return {
     ...AGENT_PALETTES['workspace-router'],
+    ...DARK_PLUM_AGENT_OVERRIDE,
     label: 'AGENT',
     icon: 'smart_toy',
     name: agentId || 'Agent'

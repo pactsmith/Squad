@@ -16,6 +16,7 @@ import MessageInfoModal from './MessageInfoModal';
 import ForwardMessageModal from './ForwardMessageModal';
 import AskAiModal from './AskAiModal';
 import DeleteMessageModal from './DeleteMessageModal';
+import SquadMascot from './SquadMascot';
 import { authStore, useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
@@ -1047,11 +1048,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     });
 
   return (
-    <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
+    <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden p-2 sm:p-3 gap-3">
       {/* 1. CHATS SIDEBAR (RESIZABLE) */}
       <aside
         style={{ width: `${leftSidebarWidth}px` }}
-        className="relative max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full border-r border-surface-container-high/60 flex flex-col z-30 shadow-[0_1px_6px_rgba(0,0,0,0.02)] select-none"
+        className="relative max-w-[calc(100vw-88px)] flex-shrink-0 plum-pod rounded-3xl h-full flex flex-col z-30 select-none overflow-hidden"
       >
         {/* Resize Handle (Right Border) */}
         <div
@@ -1065,9 +1066,9 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingLeft ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
         </div>
         {/* Chats Header & Search */}
-        <div className="p-space-md flex flex-col gap-space-sm bg-surface-container-lowest border-b border-surface-container-low">
+        <div className="p-4 flex flex-col gap-3 border-b border-white/[0.07]">
           <div className="flex items-center justify-between">
-            <span className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">Messages</span>
+            <span className="font-headline-sm text-base text-on-surface font-bold tracking-tight">Messages</span>
             <div className="flex items-center gap-1.5">
               <button 
                 onClick={() => setShowDirectChatModal(true)}
@@ -1087,14 +1088,23 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setShowDirectChatModal(true)}
+            className="w-full py-2 px-4 rounded-full bg-primary hover:bg-white text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[16px]">add</span>
+            <span>New chat</span>
+          </button>
+
           {/* Search Bar */}
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-surface-container-low border border-transparent focus-within:border-primary/20 focus-within:bg-surface-container-lowest transition-all">
-            <span className="material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/25 border border-white/[0.08] focus-within:border-primary/40 transition-all">
+            <span className="material-symbols-outlined text-outline text-[17px]">search</span>
             <input
               value={chatSearchQuery}
               onChange={(e) => setChatSearchQuery(e.target.value)}
-              className="w-full bg-transparent border-0 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
-              placeholder="Search conversations..."
+              className="w-full bg-transparent border-0 font-body-sm text-xs text-on-surface placeholder:text-outline focus:outline-none"
+              placeholder="Search conversations"
               type="text"
             />
             {chatSearchQuery && (
@@ -1130,7 +1140,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   <span>{displayLabel}</span>
                   {countBadge > 0 && (
                     <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      activeTab === tab ? 'bg-white/20 text-white' : 'bg-primary/15 text-primary'
+                      activeTab === tab ? 'bg-black/15 text-on-primary' : 'bg-white/[0.1] text-primary'
                     }`}>
                       {countBadge}
                     </span>
@@ -1212,7 +1222,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   <button
                     type="button"
                     onClick={() => setShowDirectChatModal(true)}
-                    className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-xs hover:bg-primary/90 transition-all flex items-center gap-1"
+                    className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-white transition-all flex items-center gap-1"
                   >
                     <span className="material-symbols-outlined text-[15px]">chat</span>
                     <span>Start Personal Chat</span>
@@ -1260,7 +1270,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                       className="w-10 h-10 rounded-full object-cover ring-1 ring-surface-container-high" 
                     />
                   ) : chat.type === 'direct' ? (
-                    <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                    <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
                       {chat.avatar || chat.title.slice(0, 2).toUpperCase()}
                     </div>
                   ) : (
@@ -1353,7 +1363,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       </aside>
 
       {/* 2. MAIN CONVERSATION / VIDEO STAGE COLUMN */}
-      <section className="flex flex-col flex-1 h-full min-w-0 bg-surface relative overflow-hidden">
+      <section className="flex flex-col flex-1 h-full min-w-0 plum-pod rounded-3xl relative overflow-hidden">
         {/* Dynamic Vector/Pattern Wallpaper Background Layer */}
         <div 
           className={`chat-doodle-bg chat-wallpaper-${wallpaper}`} 
@@ -1373,8 +1383,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         ) : !currentChat ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10">
             <div className="max-w-md w-full bg-surface-container-lowest/90 backdrop-blur-xl p-8 rounded-3xl border border-surface-container-high shadow-xl space-y-5">
-              <div className="w-16 h-16 rounded-3xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
-                <span className="material-symbols-outlined text-[36px]">hub</span>
+              <div className="w-16 h-16 rounded-3xl glass-icon-badge flex items-center justify-center mx-auto shadow-md">
+                <SquadMascot size={42} />
               </div>
               <div>
                 <h2 className="text-xl font-bold text-on-surface font-headline-md">
@@ -1388,7 +1398,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <button
                   type="button"
                   onClick={() => setShowDirectChatModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold shadow-md hover:bg-primary/95 transition-all flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-md hover:bg-white transition-all flex items-center justify-center gap-2"
                 >
                   <span className="material-symbols-outlined text-[18px]">chat</span>
                   <span>Start Personal Chat</span>
@@ -1407,7 +1417,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         ) : (
           <>
             {/* SIMPLIFIED CONVERSATION-SCOPED HEADER */}
-        <header className="flex-shrink-0 bg-surface-container-lowest px-4 sm:px-space-md py-space-sm border-b border-surface-container-high/60 shadow-[0_1px_3px_rgba(0,0,0,0.02)] z-20 flex items-center justify-between gap-3 min-w-0">
+        <header className="flex-shrink-0 bg-white/[0.06] backdrop-blur-xl px-4 sm:px-5 py-3 border-b border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] z-20 flex items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="relative flex-shrink-0">
               {currentChat.type === 'direct' && currentChat.avatarUrl ? (
@@ -1417,7 +1427,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/20 shadow-xs" 
                 />
               ) : currentChat.type === 'direct' ? (
-                <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
                   {currentChat.avatar || currentChat.title.slice(0, 2).toUpperCase()}
                 </div>
               ) : (
@@ -1640,7 +1650,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 const isArch = store.toggleArchiveChat(currentChat.id);
                 showToastFeedback(isArch ? `Archived "${currentChat.title}"` : `Unarchived "${currentChat.title}"`);
               }}
-              className="px-3 py-1 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-all flex items-center gap-1 shadow-xs"
+              className="px-3 py-1 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-white transition-all flex items-center gap-1 shadow-xs"
             >
               <span className="material-symbols-outlined text-[14px]">unarchive</span>
               <span>Unarchive Chat</span>
@@ -2076,7 +2086,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   >
                     <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
                       isSelected 
-                        ? 'bg-primary border-primary text-white shadow-2xs' 
+                        ? 'bg-primary border-primary text-on-primary shadow-2xs' 
                         : 'border-surface-container-highest bg-surface-container-low text-transparent'
                     }`}>
                       <span className="material-symbols-outlined text-[15px]">check</span>
@@ -2093,7 +2103,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                       position: { x: e.clientX, y: e.clientY }
                     });
                   }}
-                  className={`max-w-xl sm:max-w-2xl ${msg.isSelf ? 'bg-surface-container-low border-surface-container-high' : 'bg-surface-container-lowest border-surface-container-high/60'} rounded-2xl ${msg.isSelf ? 'rounded-tr-xs' : 'rounded-tl-xs'} p-space-md shadow-xs border relative group`}
+                  className={`max-w-xl sm:max-w-2xl ${
+                    msg.isSelf
+                      ? 'bg-primary text-on-primary border-white/40 rounded-[20px] rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]'
+                      : 'bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface rounded-[20px] rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                  } p-3.5 sm:p-4 border relative group`}
                 >
                   {/* Hover Dropdown Chevron Button (WhatsApp style) */}
                   <button
@@ -2105,7 +2119,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                         position: { x: rect.right - 180, y: rect.bottom + 4 }
                       });
                     }}
-                    className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-surface-container/90 hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10"
+                    className={`absolute top-2.5 right-2.5 w-6 h-6 rounded-full flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10 ${
+                      msg.isSelf
+                        ? 'bg-black/10 hover:bg-black/20 text-on-primary'
+                        : 'bg-white/10 hover:bg-white/20 text-on-surface-variant hover:text-on-surface'
+                    }`}
                     title="Message options"
                   >
                     <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
@@ -2113,18 +2131,22 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
                   <div className="flex items-center justify-between gap-3 mb-1 pr-6">
                     <div className="flex items-center gap-2">
-                      <span className="font-headline-sm text-label-md text-primary font-semibold">
+                      <span className={`font-headline-sm text-label-md font-semibold ${
+                        msg.isSelf ? 'text-on-primary' : 'text-primary'
+                      }`}>
                         {msg.sender}
                       </span>
                       {msg.role && (
-                        <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline">
+                        <span className={`font-normal text-body-sm hidden sm:inline ${
+                          msg.isSelf ? 'text-on-primary/70' : 'text-on-surface-variant'
+                        }`}>
                           ({msg.role})
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       {msg.isPinned && (
-                        <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned message">
+                        <span className={`material-symbols-outlined text-[14px] ${msg.isSelf ? 'text-on-primary' : 'text-primary'}`} title="Pinned message">
                           push_pin
                         </span>
                       )}
@@ -2133,7 +2155,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                           star
                         </span>
                       )}
-                      <span className="font-code-sm text-code-sm text-on-surface-variant/70">{msg.time}</span>
+                      <span className={`font-code-sm text-code-sm ${msg.isSelf ? 'text-on-primary/70' : 'text-on-surface-variant/80'}`}>{msg.time}</span>
                     </div>
                   </div>
 
@@ -2169,7 +2191,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     </div>
                   )}
 
-                  <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">{msg.text}</p>
+                  <p className={`font-body-md text-body-md leading-relaxed whitespace-pre-line ${msg.isSelf ? 'text-on-primary' : 'text-on-surface'}`}>{msg.text}</p>
 
                   {/* Message Reactions Pills */}
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
@@ -2267,7 +2289,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   >
                     <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
                       isSelected 
-                        ? 'bg-primary border-primary text-white shadow-2xs' 
+                        ? 'bg-primary border-primary text-on-primary shadow-2xs' 
                         : 'border-surface-container-highest bg-surface-container-low text-transparent'
                     }`}>
                       <span className="material-symbols-outlined text-[15px]">check</span>
@@ -2289,7 +2311,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         {hasUnreadBelow && (
           <button
             onClick={() => scrollToBottom('smooth')}
-            className="absolute bottom-20 right-6 sm:right-10 z-30 glass-icon-btn-active text-white px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 font-label-md text-label-sm transition-all animate-bounce"
+            className="absolute bottom-20 right-6 sm:right-10 z-30 glass-icon-btn-active text-on-primary px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 font-label-md text-label-sm transition-all animate-bounce"
             title="Jump to latest message"
           >
             <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
@@ -2298,7 +2320,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         )}
 
         {/* ULTRA-CLEAN MESSAGE COMPOSER & SELECTION BAR */}
-        <footer className="flex-shrink-0 bg-surface-container-lowest p-3 sm:p-space-sm border-t border-surface-container-high/60 z-20 min-w-0">
+        <footer className="flex-shrink-0 bg-white/[0.05] backdrop-blur-xl p-3 sm:p-3.5 border-t border-white/[0.16] z-20 min-w-0">
           {selectionMode ? (
             <div className="flex items-center justify-between gap-3 bg-surface-container-low px-4 py-2.5 rounded-2xl border border-surface-container shadow-xs animate-in slide-in-from-bottom-2 duration-150">
               <div className="flex items-center gap-3">
@@ -2416,7 +2438,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
               <form 
                 onSubmit={handleSendMessage} 
-                className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-1.5 focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary/30 border border-surface-container transition-all"
+                className="flex items-center gap-2 bg-white/[0.07] rounded-full px-4 py-1.5 focus-within:bg-white/[0.1] focus-within:ring-2 focus-within:ring-primary/30 border border-white/[0.1] transition-all"
               >
                 {/* Attachment Button */}
                 <button 
@@ -2726,7 +2748,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 {selectedProfileToAdd && (
                   <div className="mt-2 p-2.5 rounded-xl bg-primary/5 border border-primary/20 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-full bg-primary text-on-primary font-bold text-xs flex items-center justify-center">
                         {selectedProfileToAdd.avatar_initials || 'ME'}
                       </div>
                       <div>

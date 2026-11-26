@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useChatStore } from '../data/chatStore';
 import { useAuthStore, authStore } from '../data/authStore';
 import { syncManager } from '../data/syncManager';
+import SquadMascot from './SquadMascot';
 
 export default function NavigationRail({ activeView, setActiveView }) {
   const store = useChatStore();
@@ -44,10 +45,10 @@ export default function NavigationRail({ activeView, setActiveView }) {
   ];
 
   return (
-    <aside className="fixed left-0 top-0 h-full w-[68px] bg-surface-container-low/90 backdrop-blur-xl z-50 flex flex-col items-center justify-between py-space-sm shadow-[0_4px_20px_rgba(21,36,52,0.06)] border-r border-surface-container-high/80">
+    <aside className="fixed left-0 top-0 h-full w-[68px] bg-white/[0.06] backdrop-blur-2xl z-50 flex flex-col items-center justify-between py-space-sm shadow-[inset_-1px_0_0_rgba(255,255,255,0.16),4px_0_32px_rgba(4,9,22,0.45)] border-r border-white/[0.2]">
       {/* Top logo & navigation */}
       <div className="flex flex-col items-center gap-space-sm w-full">
-        {/* Synapse Logo with Glassmorphism Effect */}
+        {/* SquadChat Mascot Logo with Interactive Eye Tracking */}
         <div 
           role="button"
           tabIndex={0}
@@ -56,20 +57,14 @@ export default function NavigationRail({ activeView, setActiveView }) {
           className="w-11 h-11 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
           title="Synapse Home"
         >
-          <svg className="drop-shadow-sm group-hover:scale-105 transition-transform" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28" fill="none">
-            <rect width="32" height="32" rx="8" fill="#152434"/>
-            <circle cx="11" cy="11" r="3.5" fill="#FAF9F5"/>
-            <circle cx="21" cy="11" r="3" stroke="#FAF9F5" strokeWidth="1.5" strokeDasharray="2 2"/>
-            <circle cx="16" cy="21" r="3.5" fill="#FAF9F5" fillOpacity="0.85"/>
-            <path d="M12.5 13.5L14.5 18.5M19.5 13.5L17.5 18.5M13.5 11H18" stroke="#FAF9F5" strokeWidth="1.2" strokeLinecap="round"/>
-          </svg>
+          <SquadMascot size={30} className="drop-shadow-sm group-hover:scale-105 transition-transform" />
         </div>
 
         {/* Squad Hub Switcher with Glassmorphism */}
         <button 
           type="button"
           onClick={() => setActiveView('chat')}
-          className="w-10 h-10 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer text-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
+          className="w-10 h-10 rounded-2xl glass-icon-btn flex items-center justify-center cursor-pointer text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
           title="Squad Intelligence Hub (Chats & AI)"
         >
           <span className="material-symbols-outlined text-[20px] drop-shadow-xs">hub</span>
@@ -92,7 +87,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
               >
                 <span className="material-symbols-outlined text-[22px] drop-shadow-xs">{item.icon}</span>
                 {item.badge && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary shadow-xs ring-2 ring-white/70" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary shadow-xs ring-2 ring-surface-base" />
                 )}
               </button>
             );
@@ -131,20 +126,20 @@ export default function NavigationRail({ activeView, setActiveView }) {
             )}
           </div>
           <span 
-            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-white shadow-xs ${syncStatus.isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`}
+            className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-surface-base shadow-xs ${syncStatus.isOnline ? 'bg-status-active' : 'bg-status-pending'}`}
             title={syncStatus.isOnline ? 'Connected' : 'Offline'}
           />
         </button>
 
         {/* User Flyout Popover Menu */}
         {showUserMenu && (
-          <div className="absolute left-[72px] bottom-1 w-64 bg-surface-container-lowest rounded-2xl shadow-xl border border-surface-container-high p-3 z-50 text-left space-y-3 animate-in fade-in slide-in-from-left-2 duration-150">
+          <div className="absolute left-[72px] bottom-1 w-64 plum-pod rounded-2xl shadow-2xl p-3 z-50 text-left space-y-3 animate-in fade-in slide-in-from-left-2 duration-150">
             {/* User Details */}
-            <div className="flex items-center gap-2.5 border-b border-surface-container pb-2.5">
+            <div className="flex items-center gap-2.5 border-b border-white/[0.08] pb-2.5">
               {activeUser?.avatarUrl ? (
                 <img src={activeUser.avatarUrl} alt={userName} className="w-10 h-10 rounded-full object-cover shadow-xs flex-shrink-0" />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
+                <div className="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
                   {userAvatar}
                 </div>
               )}
@@ -164,22 +159,22 @@ export default function NavigationRail({ activeView, setActiveView }) {
             </div>
 
             {/* Connection Status Badge */}
-            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-container-low text-[11px] text-on-surface-variant font-medium">
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-surface-container-low/80 text-[11px] text-on-surface-variant font-medium border border-white/[0.06]">
               <span className="flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${syncStatus.isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                <span className={`w-2 h-2 rounded-full ${syncStatus.isOnline ? 'bg-status-active' : 'bg-status-pending'}`} />
                 <span>{syncStatus.isOnline ? 'Supabase Connected' : 'Offline Mode'}</span>
               </span>
             </div>
 
             {/* Actions */}
-            <div className="border-t border-surface-container pt-2 space-y-1">
+            <div className="border-t border-white/[0.08] pt-2 space-y-1">
               <button
                 type="button"
                 onClick={() => {
                   setActiveView('settings');
                   setShowUserMenu(false);
                 }}
-                className="w-full px-2 py-1.5 rounded-lg text-left text-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container flex items-center gap-2"
+                className="w-full px-2 py-1.5 rounded-lg text-left text-xs text-on-surface-variant hover:text-on-surface hover:bg-white/[0.06] flex items-center gap-2"
               >
                 <span className="material-symbols-outlined text-[16px]">settings</span>
                 <span>System Preferences</span>
@@ -190,7 +185,7 @@ export default function NavigationRail({ activeView, setActiveView }) {
                   authStore.logout();
                   setShowUserMenu(false);
                 }}
-                className="w-full px-2 py-1.5 rounded-lg text-left text-xs text-red-600 hover:bg-red-50 flex items-center gap-2"
+                className="w-full px-2 py-1.5 rounded-lg text-left text-xs text-error hover:bg-error-container/30 flex items-center gap-2"
               >
                 <span className="material-symbols-outlined text-[16px]">logout</span>
                 <span>Sign Out</span>

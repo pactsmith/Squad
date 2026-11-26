@@ -21,7 +21,7 @@ export default function GroupVideoCallStage({
         <button
           type="button"
           onClick={onEndCall}
-          className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs"
+          className="px-4 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-md shadow-xs"
         >
           Back to Chat
         </button>

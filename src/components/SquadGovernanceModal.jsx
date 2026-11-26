@@ -158,7 +158,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
             onClick={() => setActiveTab('permissions')}
             className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'permissions'
-                ? 'glass-icon-btn-active text-white font-semibold'
+                ? 'glass-icon-btn-active text-on-primary font-semibold'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -169,7 +169,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
             onClick={() => setActiveTab('general')}
             className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'general'
-                ? 'glass-icon-btn-active text-white font-semibold'
+                ? 'glass-icon-btn-active text-on-primary font-semibold'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -353,7 +353,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
                       onClick={() => setIcon(item.id)}
                       className={`h-10 rounded-xl flex items-center justify-center transition-all ${
                         icon === item.id
-                          ? 'glass-icon-btn-active text-white ring-2 ring-primary ring-offset-2 ring-offset-surface'
+                          ? 'glass-icon-btn-active text-on-primary ring-2 ring-primary ring-offset-2 ring-offset-surface'
                           : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
                       }`}
                       title={item.label}
@@ -535,7 +535,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold shadow-xs"
+              className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold shadow-xs"
             >
               Save Policies
             </button>

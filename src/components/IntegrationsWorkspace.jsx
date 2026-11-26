@@ -196,83 +196,91 @@ export default function IntegrationsWorkspace() {
 
   return (
     <div className="flex-1 h-full pl-[68px] flex flex-col bg-surface overflow-hidden">
-      {/* Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-on-surface text-surface font-body-sm shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <span className="material-symbols-outlined text-[18px] text-tertiary-fixed">info</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
-      {/* Top Header */}
-      <div className="p-space-lg border-b border-surface-container bg-surface-container-lowest flex-shrink-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-w-7xl mx-auto">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl glass-icon-badge text-primary flex items-center justify-center shadow-xs">
-              <span className="material-symbols-outlined text-[26px]">extension</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Universal MCP Integrations
-                </h1>
-                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[11px] font-semibold border border-primary/20">
-                  Model Context Protocol v2024-11-05
-                </span>
-              </div>
-              <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                Connect external enterprise tools and remote MCP servers. Autonomous AI agents automatically discover and invoke tools in chat.
-              </p>
-            </div>
+      <div className="flex-1 flex flex-col p-3 sm:p-4 gap-3 overflow-hidden">
+        {/* Toast Feedback */}
+        {toastMessage && (
+          <div className="fixed top-5 right-5 z-50 px-4 py-2.5 rounded-full bg-primary text-on-primary font-body-sm font-semibold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+            <span className="material-symbols-outlined text-[18px]">info</span>
+            <span>{toastMessage}</span>
           </div>
+        )}
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <button
-              onClick={() => setShowCustomModal(true)}
-              className="px-3.5 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-[18px]">add_link</span>
-              <span>Add Custom MCP Server</span>
-            </button>
-            <button
-              onClick={loadData}
-              className="px-3 py-2 rounded-xl glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
-              title="Refresh Integrations"
-            >
-              <span className={`material-symbols-outlined text-[19px] ${isLoading ? 'animate-spin' : ''}`}>sync</span>
-            </button>
+        {/* Top Header Pod */}
+        <div className="plum-pod rounded-3xl px-5 py-4 flex-shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-w-7xl mx-auto">
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-tertiary/15 border border-tertiary/30 text-tertiary flex items-center justify-center flex-shrink-0">
+                <span className="material-symbols-outlined text-[24px]">extension</span>
+              </div>
+              <div>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h1 className="font-headline-md text-headline-sm sm:text-headline-md text-on-surface font-bold tracking-tight">
+                    Universal MCP Integrations
+                  </h1>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.08] text-on-surface-variant font-code-sm text-[11px] font-semibold">
+                    Model Context Protocol v2024-11-05
+                  </span>
+                </div>
+                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                  Connect external enterprise tools and remote MCP servers. Autonomous AI agents automatically discover and invoke tools in chat.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <button
+                onClick={() => setShowCustomModal(true)}
+                className="px-4 py-2 rounded-full bg-primary hover:bg-white text-on-primary font-label-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+              >
+                <span className="material-symbols-outlined text-[17px]">add_link</span>
+                <span>Add Custom MCP Server</span>
+              </button>
+              <button
+                onClick={loadData}
+                className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
+                title="Refresh Integrations"
+              >
+                <span className={`material-symbols-outlined text-[18px] ${isLoading ? 'animate-spin' : ''}`}>sync</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-surface-container/60 max-w-7xl mx-auto">
+        <div className="flex items-center gap-2 px-1 overflow-x-auto no-scrollbar flex-shrink-0 max-w-7xl w-full mx-auto">
           <button
             onClick={() => setActiveTab('marketplace')}
-            className={`px-4 py-2 rounded-xl font-label-md text-label-md font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-4 py-1.5 rounded-full font-label-md text-xs font-semibold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'marketplace'
-                ? 'glass-icon-btn-active text-white shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+                ? 'bg-primary text-on-primary shadow-xs'
+                : 'bg-white/[0.06] text-on-surface-variant border border-white/[0.07] hover:bg-white/[0.12] hover:text-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]">storefront</span>
+            <span className="material-symbols-outlined text-[16px]">storefront</span>
             <span>Integration Marketplace</span>
-            <span className="px-2 py-0.2 rounded-full bg-surface-container-highest/60 text-[11px]">
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-code-sm ${
+              activeTab === 'marketplace' ? 'bg-black/15 text-on-primary' : 'bg-white/[0.08] text-on-surface-variant'
+            }`}>
               {catalog.length}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('connected')}
-            className={`px-4 py-2 rounded-xl font-label-md text-label-md font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-4 py-1.5 rounded-full font-label-md text-xs font-semibold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'connected'
-                ? 'glass-icon-btn-active text-white shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+                ? 'bg-primary text-on-primary shadow-xs'
+                : 'bg-white/[0.06] text-on-surface-variant border border-white/[0.07] hover:bg-white/[0.12] hover:text-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]">hub</span>
-            <span>Connected Tools & Permissions</span>
-            <span className={`px-2 py-0.2 rounded-full text-[11px] font-bold ${
-              connections.length > 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-surface-container-highest/60 text-on-surface-variant'
+            <span className="material-symbols-outlined text-[16px]">hub</span>
+            <span>Connected Tools &amp; Permissions</span>
+            <span className={`px-2 py-0.2 rounded-full text-[10px] font-bold font-code-sm ${
+              connections.length > 0
+                ? 'bg-emerald-500/20 text-status-active'
+                : activeTab === 'connected'
+                  ? 'bg-black/15 text-on-primary'
+                  : 'bg-white/[0.08] text-on-surface-variant'
             }`}>
               {connections.length} Active
             </span>
@@ -280,84 +288,85 @@ export default function IntegrationsWorkspace() {
 
           <button
             onClick={() => setActiveTab('logs')}
-            className={`px-4 py-2 rounded-xl font-label-md text-label-md font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+            className={`px-4 py-1.5 rounded-full font-label-md text-xs font-semibold flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'logs'
-                ? 'glass-icon-btn-active text-white shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low'
+                ? 'bg-primary text-on-primary shadow-xs'
+                : 'bg-white/[0.06] text-on-surface-variant border border-white/[0.07] hover:bg-white/[0.12] hover:text-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-[18px]">history_edu</span>
-            <span>Audit & Execution Logs</span>
-            <span className="px-2 py-0.2 rounded-full bg-surface-container-highest/60 text-[11px]">
+            <span className="material-symbols-outlined text-[16px]">history_edu</span>
+            <span>Audit &amp; Execution Logs</span>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-code-sm ${
+              activeTab === 'logs' ? 'bg-black/15 text-on-primary' : 'bg-white/[0.08] text-on-surface-variant'
+            }`}>
               {logs.length}
             </span>
           </button>
         </div>
-      </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto p-space-lg">
-        <div className="max-w-7xl mx-auto space-y-space-md">
+        {/* Main Content Area */}
+        <div className="flex-1 overflow-y-auto pr-1">
+          <div className="max-w-7xl mx-auto space-y-4 pb-2">
 
-          {/* TAB 1: INTEGRATION MARKETPLACE */}
-          {activeTab === 'marketplace' && (
-            <div className="space-y-space-md">
-              {/* Filter & Search Bar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-surface-container-lowest p-3 rounded-2xl border border-surface-container-high shadow-2xs">
-                <div className="relative flex-1">
-                  <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[20px]">
-                    search
-                  </span>
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search tools, platforms, or actions (e.g. GitHub, Send Email, Drive, SQL)..."
-                    className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface text-body-sm focus:outline-none focus:ring-2 focus:ring-primary/40 font-body-sm"
-                  />
+            {/* TAB 1: INTEGRATION MARKETPLACE */}
+            {activeTab === 'marketplace' && (
+              <div className="space-y-4">
+                {/* Filter & Search Bar */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 plum-pod p-3 rounded-2xl">
+                  <div className="relative flex-1">
+                    <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline text-[18px]">
+                      search
+                    </span>
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search tools, platforms, or actions (e.g. GitHub, Send Email, Drive, SQL)..."
+                      className="w-full pl-10 pr-4 py-2 rounded-full bg-black/25 border border-white/[0.08] text-on-surface placeholder:text-outline text-xs focus:outline-none focus:border-primary/40"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedCategory === cat
+                            ? 'bg-primary text-on-primary shadow-xs'
+                            : 'bg-white/[0.06] text-on-surface-variant border border-white/[0.07] hover:bg-white/[0.12] hover:text-on-surface'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`px-3 py-1.5 rounded-lg text-label-sm font-label-sm whitespace-nowrap transition-colors cursor-pointer ${
-                        selectedCategory === cat
-                          ? 'bg-primary text-on-primary font-semibold shadow-xs'
-                          : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tools Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
-                {filteredCatalog.map((item) => {
-                  const isConn = item.is_connected;
-                  return (
-                    <div
-                      key={item.id}
-                      className={`p-space-md rounded-2xl bg-surface-container-lowest border transition-all flex flex-col justify-between shadow-xs ${
-                        isConn ? 'border-emerald-500/30 ring-1 ring-emerald-500/20' : 'border-surface-container-high hover:border-surface-container-highest'
-                      }`}
-                    >
-                      <div className="space-y-3">
-                        {/* Card Top */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-surface-container-low border border-surface-container-high flex items-center justify-center text-primary shadow-xs">
-                              <span className="material-symbols-outlined text-[22px]">{item.icon || 'extension'}</span>
-                            </div>
-                            <div>
-                              <h3 className="font-headline-sm text-label-lg text-on-surface font-semibold">
-                                {item.name}
-                              </h3>
-                              <span className="font-code-sm text-[11px] text-on-surface-variant">
-                                {item.category}
+                {/* Tools Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredCatalog.map((item) => {
+                    const isConn = item.is_connected;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`p-5 rounded-3xl plum-pod transition-all flex flex-col justify-between ${
+                          isConn ? 'border-status-active/35 ring-1 ring-status-active/20' : 'hover:border-white/20'
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          {/* Card Top */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-black/25 border border-white/[0.08] flex items-center justify-center text-primary">
+                                <span className="material-symbols-outlined text-[22px]">{item.icon || 'extension'}</span>
+                              </div>
+                              <div>
+                                <h3 className="font-headline-sm text-sm text-on-surface font-bold">
+                                  {item.name}
+                                </h3>
+                                <span className="font-code-sm text-[11px] text-on-surface-variant">
+                                  {item.category}
                               </span>
                             </div>
                           </div>
@@ -436,7 +445,7 @@ export default function IntegrationsWorkspace() {
                           ) : (
                             <button
                               onClick={() => handleOpenConnect(item)}
-                              className="px-4 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer"
+                              className="px-4 py-1.5 rounded-full bg-primary hover:bg-white text-on-primary font-label-md text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer transition-all"
                             >
                               <span className="material-symbols-outlined text-[16px]">add_link</span>
                               <span>Connect</span>
@@ -480,7 +489,7 @@ export default function IntegrationsWorkspace() {
                   </p>
                   <button
                     onClick={() => setActiveTab('marketplace')}
-                    className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md shadow-xs cursor-pointer"
+                    className="px-4 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-md shadow-xs cursor-pointer"
                   >
                     Go to Marketplace
                   </button>
@@ -656,6 +665,7 @@ export default function IntegrationsWorkspace() {
             </div>
           )}
 
+          </div>
         </div>
       </div>
 
@@ -768,7 +778,7 @@ export default function IntegrationsWorkspace() {
               <button
                 type="submit"
                 disabled={isConnecting || !customName.trim() || !customUrl.trim()}
-                className="px-5 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer"
+                className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[16px]">add_link</span>
                 <span>Connect & Discover Tools</span>
@@ -831,10 +841,10 @@ export default function IntegrationsWorkspace() {
               ))}
             </div>
 
-            <div className="pt-3 border-t border-surface-container flex justify-end flex-shrink-0">
+            <div className="pt-3 border-t border-white/[0.08] flex justify-end flex-shrink-0">
               <button
                 onClick={() => setViewToolModal(null)}
-                className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm"
+                className="px-4 py-2 rounded-full bg-primary hover:bg-white text-on-primary font-label-md text-xs font-semibold"
               >
                 Close
               </button>

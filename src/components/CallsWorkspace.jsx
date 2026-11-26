@@ -63,35 +63,35 @@ export default function CallsWorkspace({ onNavigateChat }) {
 
   return (
     <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
-      <div className="flex flex-col xl:flex-row w-full h-full p-space-sm sm:p-space-md gap-gutter-md bg-surface overflow-y-auto xl:overflow-hidden">
+      <div className="flex flex-col xl:flex-row w-full h-full p-3 sm:p-4 gap-3 bg-surface overflow-y-auto xl:overflow-hidden">
         {/* LEFT PANEL: Calls & Contacts Hub */}
-        <div className="w-full xl:w-[340px] 2xl:w-[380px] flex-shrink-0 flex flex-col gap-space-md h-auto xl:h-full overflow-hidden">
+        <div className="w-full xl:w-[330px] 2xl:w-[360px] flex-shrink-0 flex flex-col gap-3 h-auto xl:h-full overflow-hidden">
           {/* Top Switcher & Action Header */}
-          <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="inline-flex p-1 bg-surface-container rounded-xl gap-1">
+          <div className="plum-pod p-4 rounded-3xl flex flex-col gap-3 flex-shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex p-1 bg-black/25 border border-white/[0.06] rounded-full gap-1">
                 <button
                   type="button"
                   onClick={() => setLeftTab('calls')}
-                  className={`px-3 py-1.5 rounded-lg text-label-md font-label-md transition-all flex items-center gap-1.5 ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
                     leftTab === 'calls'
-                      ? 'glass-icon-btn-active font-semibold shadow-xs'
-                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-primary text-on-primary shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[17px]">call</span>
+                  <span className="material-symbols-outlined text-[16px]">call</span>
                   <span>Calls</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLeftTab('contacts')}
-                  className={`px-3 py-1.5 rounded-lg text-label-md font-label-md transition-all flex items-center gap-1.5 ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${
                     leftTab === 'contacts'
-                      ? 'glass-icon-btn-active font-semibold shadow-xs'
-                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                      ? 'bg-primary text-on-primary shadow-xs'
+                      : 'text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[17px]">contacts</span>
+                  <span className="material-symbols-outlined text-[16px]">contacts</span>
                   <span>Contacts</span>
                 </button>
               </div>
@@ -100,52 +100,52 @@ export default function CallsWorkspace({ onNavigateChat }) {
                 <button
                   type="button"
                   onClick={notifyCallsNotConnected}
-                  className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-on-surface-variant/60"
+                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant"
                   title="Group calling is not connected yet"
                 >
-                  <span className="material-symbols-outlined text-[19px]">group_add</span>
+                  <span className="material-symbols-outlined text-[17px]">group_add</span>
                 </button>
                 <button
                   type="button"
                   onClick={notifyCallsNotConnected}
-                  className="w-8 h-8 rounded-xl glass-icon-btn flex items-center justify-center text-on-surface-variant/60"
+                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant"
                   title="Calling is not connected yet"
                 >
-                  <span className="material-symbols-outlined text-[19px]">add_call</span>
+                  <span className="material-symbols-outlined text-[17px]">add_call</span>
                 </button>
               </div>
             </div>
 
             {/* Action Bar */}
-            <div className="grid grid-cols-2 gap-space-xs pt-space-xs">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={notifyCallsNotConnected}
-                className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded-xl bg-surface-container text-on-surface-variant/60 text-label-sm font-label-sm cursor-not-allowed"
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-full bg-white/[0.06] border border-white/[0.08] text-on-surface-variant/70 text-xs font-medium cursor-not-allowed"
                 title="Call links are not connected yet"
               >
-                <span className="material-symbols-outlined text-[16px]">link</span>
+                <span className="material-symbols-outlined text-[15px]">link</span>
                 <span>Create Link</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLeftTab('contacts')}
-                className="flex items-center justify-center gap-1.5 py-1.5 px-space-sm rounded-xl glass-icon-btn text-on-surface-variant hover:text-primary text-label-sm font-label-sm"
+                className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-full glass-icon-btn text-on-surface text-xs font-medium"
               >
-                <span className="material-symbols-outlined text-[16px] text-primary">group</span>
+                <span className="material-symbols-outlined text-[15px] text-primary">group</span>
                 <span>Team Directory</span>
               </button>
             </div>
 
             {/* Search Bar */}
-            <div className="relative mt-space-xs">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]">
+            <div className="relative">
+              <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-outline text-[16px]">
                 search
               </span>
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 bg-surface-container-low rounded-lg text-body-sm font-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary transition-all"
+                className="w-full pl-9 pr-8 py-2 bg-black/25 border border-white/[0.08] rounded-full text-xs text-on-surface placeholder:text-outline focus:outline-none focus:border-primary/40 transition-all"
                 placeholder={leftTab === 'contacts' ? 'Search team directory...' : 'Search call logs...'}
                 type="text"
               />
@@ -153,7 +153,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface"
                   title="Clear search"
                 >
                   <span className="material-symbols-outlined text-[15px]">close</span>
@@ -163,16 +163,16 @@ export default function CallsWorkspace({ onNavigateChat }) {
 
             {/* Quick Filters */}
             {leftTab === 'calls' && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pt-1 no-scrollbar text-label-sm font-label-sm">
+              <div className="flex items-center gap-1.5 flex-wrap pt-0.5 text-xs">
                 {['all', 'missed', 'incoming', 'outgoing'].map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setCallFilter(f)}
-                    className={`px-3 py-1 rounded-full whitespace-nowrap capitalize transition-all flex items-center gap-1.5 ${
+                    className={`px-3 py-1 rounded-full whitespace-nowrap capitalize transition-all text-[11px] font-semibold ${
                       callFilter === f
-                        ? 'glass-icon-btn-active font-medium shadow-xs'
-                        : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                        ? 'bg-primary text-on-primary shadow-xs'
+                        : 'bg-white/[0.06] text-on-surface-variant border border-white/[0.06] hover:bg-white/[0.12] hover:text-on-surface'
                     }`}
                   >
                     <span>{f}</span>
@@ -183,11 +183,11 @@ export default function CallsWorkspace({ onNavigateChat }) {
           </div>
 
           {/* Left Panel Scrollable Content */}
-          <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-md flex-1 overflow-y-auto">
+          <div className="plum-pod p-4 rounded-3xl flex flex-col gap-3 flex-1 overflow-y-auto">
             {leftTab === 'calls' ? (
-              <div className="flex flex-col gap-space-md">
-                <div className="flex flex-col gap-space-xs">
-                  <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline px-1 font-semibold">
+              <div className="flex flex-col gap-3 flex-1">
+                <div className="flex flex-col gap-2 flex-1">
+                  <span className="text-[11px] uppercase tracking-wider text-outline px-1 font-bold">
                     Recent Calls Log
                   </span>
 
@@ -195,55 +195,55 @@ export default function CallsWorkspace({ onNavigateChat }) {
                     filteredCalls.map((call) => {
                       const isMissed = call.status === 'missed';
                       return (
-                        <div key={call.id} className="p-space-sm rounded-xl hover:bg-surface-container-low transition-colors flex items-center justify-between">
+                        <div key={call.id} className="p-2.5 rounded-2xl hover:bg-white/[0.05] transition-colors flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
-                            <div className={`w-10 h-10 rounded-full glass-icon-avatar flex items-center justify-center font-headline-sm text-headline-sm font-bold ${
-                              isMissed ? 'bg-error-container text-on-error-container' : 'glass-icon-btn-active text-white'
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-headline-sm text-xs font-bold ${
+                              isMissed ? 'bg-error-container text-on-error-container' : 'bg-primary text-on-primary'
                             }`}>
                               {call.contactAvatar || 'U'}
                             </div>
                             <div className="flex flex-col">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-body-md font-body-md text-on-surface font-medium truncate max-w-[150px]">
+                                <span className="text-xs text-on-surface font-semibold truncate max-w-[150px]">
                                   {call.contactName}
                                 </span>
                                 {isMissed && (
-                                  <span className="px-1.5 py-0.5 rounded bg-error-container text-error text-[10px] font-label-sm font-semibold">
+                                  <span className="px-1.5 py-0.5 rounded-full bg-error-container text-error text-[10px] font-semibold">
                                     Missed
                                   </span>
                                 )}
                               </div>
-                              <div className={`flex items-center gap-1 text-label-sm font-label-sm ${
+                              <div className={`flex items-center gap-1 text-[11px] ${
                                 isMissed ? 'text-error' : 'text-on-surface-variant'
                               }`}>
-                                <span className="material-symbols-outlined text-[15px]">
+                                <span className="material-symbols-outlined text-[14px]">
                                   {isMissed ? 'call_missed' : (call.type === 'video' ? 'videocam' : 'call_made')}
                                 </span>
                                 <span className="capitalize">{call.direction} · {call.duration || 'Call'}</span>
                               </div>
                             </div>
                           </div>
-                          <div className="flex flex-col items-end text-label-sm font-label-sm">
+                          <div className="flex flex-col items-end text-[11px]">
                             <span className="text-outline">{call.time}</span>
                             <button
                               type="button"
                               onClick={notifyCallsNotConnected}
-                              className="mt-1 w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/60"
+                              className="mt-1 w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant"
                               title="Calling not connected yet"
                             >
-                              <span className="material-symbols-outlined text-[16px]">call</span>
+                              <span className="material-symbols-outlined text-[15px]">call</span>
                             </button>
                           </div>
                         </div>
                       );
                     })
                   ) : (
-                    <div className="p-space-md rounded-lg bg-surface-container-low text-center border border-dashed border-surface-container-high space-y-1.5">
+                    <div className="p-6 rounded-2xl bg-black/15 text-center border border-dashed border-white/15 space-y-2 flex-1 flex flex-col items-center justify-center">
                       <span className="material-symbols-outlined text-[24px] text-outline">phone_disabled</span>
-                      <p className="text-body-sm font-body-sm text-on-surface-variant font-medium">
+                      <p className="text-xs text-on-surface font-semibold">
                         {q ? 'No matching call logs' : 'No call history yet'}
                       </p>
-                      <p className="text-label-sm font-label-sm text-outline">
+                      <p className="text-[11px] text-on-surface-variant">
                         {q
                           ? `No call entries matched "${searchQuery}".`
                           : 'Voice & video calling are not connected yet.'}
@@ -252,7 +252,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
                         <button
                           type="button"
                           onClick={() => setLeftTab('contacts')}
-                          className="mt-1 text-xs text-primary font-semibold hover:underline"
+                          className="mt-1 text-xs text-secondary font-semibold hover:underline"
                         >
                           Open Team Directory
                         </button>
@@ -263,10 +263,10 @@ export default function CallsWorkspace({ onNavigateChat }) {
               </div>
             ) : (
               /* CONTACTS TAB VIEW (LIVE SUPABASE PEOPLE DIRECTORY) */
-              <div className="flex flex-col gap-space-md">
-                <div className="flex flex-col gap-space-xs">
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
+                    <span className="text-[11px] uppercase tracking-wider text-outline font-bold">
                       People Directory
                     </span>
                     <span className="font-code-sm text-[10px] text-on-surface-variant font-medium">
@@ -280,7 +280,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
                       <span>Loading team directory...</span>
                     </div>
                   ) : filteredContacts.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-surface-container-low text-center border border-dashed border-surface-container-high space-y-1.5">
+                    <div className="p-4 rounded-2xl bg-black/15 text-center border border-dashed border-white/15 space-y-1.5">
                       <span className="material-symbols-outlined text-[22px] text-outline">group_off</span>
                       <p className="text-xs font-semibold text-on-surface">
                         {q ? 'No matching team members found' : 'No other team members yet'}
@@ -300,13 +300,13 @@ export default function CallsWorkspace({ onNavigateChat }) {
                     </div>
                   ) : (
                     filteredContacts.filter(Boolean).map((p) => (
-                      <div key={p.id} className="p-space-sm rounded-xl hover:bg-surface-container-low flex items-center justify-between transition-colors">
+                      <div key={p.id} className="p-2.5 rounded-2xl hover:bg-white/[0.05] flex items-center justify-between transition-colors">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full glass-icon-avatar bg-primary text-white flex items-center justify-center font-label-md font-semibold flex-shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold flex-shrink-0">
                             {p.avatar_initials || (p.full_name || 'U').slice(0, 2).toUpperCase()}
                           </div>
                           <div className="flex flex-col min-w-0">
-                            <span className="text-body-md font-body-md text-on-surface font-medium truncate">{p.full_name}</span>
+                            <span className="text-xs text-on-surface font-semibold truncate">{p.full_name}</span>
                             <span className="text-[10px] font-code-sm text-on-surface-variant truncate">
                               @{p.username || 'user'}{p.role_title ? ` · ${p.role_title}` : ''}
                             </span>
@@ -324,7 +324,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
                             className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-primary transition-all"
                             title={`Chat with ${p.full_name}`}
                           >
-                            <span className="material-symbols-outlined text-[16px]">chat</span>
+                            <span className="material-symbols-outlined text-[15px]">chat</span>
                           </button>
                           <button
                             type="button"
@@ -332,7 +332,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
                             className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/50 cursor-not-allowed"
                             title="Voice calling not connected yet"
                           >
-                            <span className="material-symbols-outlined text-[16px]">call</span>
+                            <span className="material-symbols-outlined text-[15px]">call</span>
                           </button>
                           <button
                             type="button"
@@ -340,7 +340,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
                             className="w-7 h-7 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/50 cursor-not-allowed"
                             title="Video calling not connected yet"
                           >
-                            <span className="material-symbols-outlined text-[16px]">videocam</span>
+                            <span className="material-symbols-outlined text-[15px]">videocam</span>
                           </button>
                         </div>
                       </div>
@@ -353,27 +353,27 @@ export default function CallsWorkspace({ onNavigateChat }) {
         </div>
 
         {/* CENTER PANEL: Honest Not-Connected Stage */}
-        <div className="flex-1 flex flex-col gap-space-md min-w-0 h-full overflow-hidden">
-          <div className="flex-1 bg-surface-container-lowest rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col items-center justify-center p-space-xl text-center min-h-[460px]">
-            <div className="w-16 h-16 rounded-2xl glass-icon-badge text-primary flex items-center justify-center shadow-md mb-space-md">
-              <span className="material-symbols-outlined text-[36px]">call</span>
+        <div className="flex-1 flex flex-col gap-3 min-w-0 h-full overflow-hidden">
+          <div className="flex-1 plum-pod rounded-3xl flex flex-col items-center justify-center p-8 text-center min-h-[460px]">
+            <div className="w-16 h-16 rounded-2xl bg-white/[0.08] border border-white/[0.12] text-on-surface flex items-center justify-center shadow-md mb-4">
+              <span className="material-symbols-outlined text-[32px]">call</span>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-semibold mb-2">
+            <span className="px-3 py-1 rounded-full bg-white/[0.07] border border-white/[0.08] text-on-surface-variant font-code-sm text-[11px] font-semibold mb-3">
               Not Connected Yet
             </span>
-            <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">
+            <h2 className="font-headline-md text-2xl font-bold text-on-surface tracking-tight">
               Voice &amp; Video Calling Not Connected Yet
             </h2>
-            <p className="font-body-sm text-body-sm text-on-surface-variant max-w-md mt-1">
+            <p className="font-body-sm text-xs text-on-surface-variant max-w-md mt-2 leading-relaxed">
               WebRTC signaling and media streaming are not implemented yet. You can still browse registered teammates in Contacts and start a real-time text chat.
             </p>
-            <div className="flex items-center gap-3 mt-space-lg">
+            <div className="flex items-center gap-3 mt-6">
               <button
                 type="button"
                 onClick={() => setLeftTab('contacts')}
-                className="px-5 py-2.5 rounded-xl glass-icon-btn-active text-white font-label-md font-semibold flex items-center gap-2 shadow-sm transition-all"
+                className="px-5 py-2.5 rounded-full bg-primary hover:bg-white text-on-primary text-xs font-semibold flex items-center gap-2 shadow-md transition-all cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[18px]">contacts</span>
+                <span className="material-symbols-outlined text-[17px]">contacts</span>
                 <span>Browse Team Contacts</span>
               </button>
             </div>
@@ -381,31 +381,31 @@ export default function CallsWorkspace({ onNavigateChat }) {
         </div>
 
         {/* RIGHT PANEL: Call Intelligence (Honest Not Connected State) */}
-        <div className="w-full xl:w-[320px] 2xl:w-[360px] flex-shrink-0 flex flex-col gap-space-md h-auto xl:h-full overflow-hidden">
-          <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-sm flex-shrink-0">
-            <div className="flex items-center justify-between">
+        <div className="w-full xl:w-[320px] 2xl:w-[350px] flex-shrink-0 flex flex-col gap-3 h-auto xl:h-full overflow-hidden">
+          <div className="plum-pod p-4 rounded-3xl flex flex-col gap-2.5 flex-shrink-0">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary text-[22px]">summarize</span>
-                <h3 className="text-headline-sm font-headline-sm text-on-surface font-semibold">
+                <span className="material-symbols-outlined text-tertiary text-[20px]">summarize</span>
+                <h3 className="text-sm font-headline-sm text-on-surface font-bold">
                   Call Intelligence
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-medium">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/[0.08] text-on-surface-variant font-code-sm text-[10px] font-medium">
                 Not Connected
               </span>
             </div>
-            <p className="text-body-sm font-body-sm text-on-surface-variant">
+            <p className="text-xs text-on-surface-variant leading-relaxed">
               Call transcription, decision extraction, and automated follow-up tasks are not connected yet.
             </p>
           </div>
 
-          <div className="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-surface-container-high/60 flex flex-col gap-space-md flex-1 overflow-y-auto justify-center text-center">
-            <div className="p-space-md rounded-lg bg-surface-container-low border border-dashed border-surface-container-high space-y-2">
+          <div className="plum-pod p-4 rounded-3xl flex flex-col gap-3 flex-1 overflow-y-auto justify-center text-center">
+            <div className="p-6 rounded-2xl bg-black/15 border border-dashed border-white/15 space-y-2">
               <span className="material-symbols-outlined text-[24px] text-outline">cloud_off</span>
-              <p className="text-body-sm font-body-sm text-on-surface-variant font-medium">
+              <p className="text-xs text-on-surface font-semibold">
                 No call summaries available
               </p>
-              <p className="text-label-sm font-label-sm text-outline">
+              <p className="text-[11px] text-on-surface-variant">
                 Requires WebRTC calling and AI summarization backend services.
               </p>
             </div>
@@ -414,7 +414,7 @@ export default function CallsWorkspace({ onNavigateChat }) {
       </div>
 
       {toastMsg && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-on-surface text-surface px-4 py-2 rounded-full shadow-lg text-label-md font-label-md flex items-center gap-2">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-primary text-on-primary px-4 py-2 rounded-full shadow-lg text-xs font-semibold flex items-center gap-2">
           <span className="material-symbols-outlined text-[16px]">info</span>
           <span>{toastMsg}</span>
         </div>

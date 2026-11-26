@@ -45,7 +45,7 @@ export default class ErrorBoundary extends React.Component {
             <div className="flex justify-center gap-3 pt-1">
               <button
                 onClick={this.handleReset}
-                className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-body-sm shadow-xs transition-all"
+                className="px-4 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-body-sm shadow-xs transition-all"
               >
                 Reload Workspace
               </button>
