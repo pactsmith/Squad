@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useChatStore } from '../data/chatStore';
 import { getAgentVisualIdentity } from '../data/agentRegistry';
 import AgentMessageBubble from './AgentMessageBubble';
+import AgentThinkingIndicator from './AgentThinkingIndicator';
 import GroupVideoCallStage from './GroupVideoCallStage';
 import RightContextualPanel from './RightContextualPanel';
 import ManageAgentPoolModal from './ManageAgentPoolModal';
@@ -85,6 +86,8 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState(null);
+  const [activeAgentRuns, setActiveAgentRuns] = useState([]);
+  const [agentRunsError, setAgentRunsError] = useState(null);
 
   // WhatsApp-style Message Context Menu, Modals & Actions State
   const [messageContextMenuState, setMessageContextMenuState] = useState(null); // { message, position: { x, y } } | null
@@ -251,6 +254,61 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       unsubscribe();
     };
   }, [selectedChat, currentUser?.id]);
+
+  // Squad-scoped Realtime subscription for active agent_runs ("<agent> is thinking...")
+  useEffect(() => {
+    const activeUid = currentUser?.id || currentUser?.dbId;
+    if (!selectedChat || !activeUid) {
+      setActiveAgentRuns([]);
+      setAgentRunsError(null);
+      return;
+    }
+
+    let isMounted = true;
+    setActiveAgentRuns([]);
+    setAgentRunsError(null);
+
+    apiService.agents
+      ?.getActiveRuns?.(selectedChat)
+      ?.then(({ data, error }) => {
+        if (!isMounted) return;
+        if (error) {
+          setAgentRunsError(error);
+          return;
+        }
+        setActiveAgentRuns(Array.isArray(data) ? data : []);
+      })
+      ?.catch((err) => {
+        if (!isMounted) return;
+        setAgentRunsError(err?.message || 'Unable to check agent status');
+      });
+
+    const unsubscribeRuns = apiService.agents?.subscribeToAgentRuns?.(selectedChat, {
+      onRunChange: (payload) => {
+        if (!isMounted || !store.isMember(selectedChat, activeUid)) return;
+        const eventType = payload?.eventType;
+        const row = payload?.new || {};
+        const oldRow = payload?.old || {};
+        const runId = row.id || oldRow.id;
+        if (!runId) return;
+
+        setActiveAgentRuns((prev) => {
+          const filtered = prev.filter((r) => r.id !== runId);
+          if (eventType === 'DELETE') return filtered;
+          if (row.status === 'queued' || row.status === 'thinking') {
+            return [...filtered, row];
+          }
+          return filtered;
+        });
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribeRuns?.();
+      setActiveAgentRuns([]);
+    };
+  }, [selectedChat, currentUser?.id, currentUser?.dbId]);
 
   const formatTimer = (totalSec) => {
     const mins = Math.floor(totalSec / 60);
@@ -1993,6 +2051,9 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
               </article>
             );
           })}
+
+          {/* Live agent thinking indicator (squad-scoped agent_runs) */}
+          <AgentThinkingIndicator runs={activeAgentRuns} error={agentRunsError} />
 
           {/* Auto-scroll bottom anchor */}
           <div ref={messagesEndRef} className="h-1" />

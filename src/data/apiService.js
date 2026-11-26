@@ -48,6 +48,18 @@ async function findProfileByExactIdentifier(identifier) {
   return { data: null, error: byEmail.error || byUsername.error || null };
 }
 
+function isMissingTableError(error) {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the table')
+  );
+}
+
 function parseJsonArray(value) {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {
@@ -1260,6 +1272,69 @@ export const apiService = {
       } catch (err) {
         return { data: null, error: err.message };
       }
+    }
+  },
+
+  // ==========================================
+  // 5. SYNAPSE AGENT LAYER (RUNS, FEEDBACK, SETTINGS)
+  // ==========================================
+  agents: {
+    async getActiveRuns(squadId) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_runs')
+          .select('id, squad_id, agent_id, status, mode, created_at')
+          .eq('squad_id', squadId)
+          .in('status', ['queued', 'thinking'])
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load agent runs', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    subscribeToAgentRuns(squadId, { onRunChange, onStatusChange } = {}) {
+      if (!squadId || !supabase) return () => {};
+
+      const channelName = `agent-runs-${squadId}-${Date.now()}`;
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'agent_runs',
+            filter: `squad_id=eq.${squadId}`
+          },
+          (payload) => {
+            const row = payload?.new || payload?.old;
+            if (row?.squad_id && row.squad_id !== squadId) return;
+            onRunChange?.(payload);
+          }
+        )
+        .subscribe((status) => {
+          onStatusChange?.(status);
+        });
+
+      return () => {
+        try {
+          supabase.removeChannel(channel);
+        } catch (e) {
+          console.warn('Error removing agent_runs channel:', e);
+        }
+      };
     }
   }
 };
