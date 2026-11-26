@@ -83,7 +83,7 @@ export default function RightContextualPanel({
 
       <aside
         style={{ width: `${rightDrawerWidth}px` }}
-        className="relative max-w-[calc(100vw-68px)] flex-shrink-0 bg-surface-container-lowest h-full overflow-y-auto flex flex-col border-l border-surface-container-high/60 shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 select-none"
+        className="relative max-w-[calc(100vw-88px)] flex-shrink-0 plum-pod rounded-3xl h-full overflow-y-auto flex flex-col shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 select-none"
       >
         {/* Resize Handle (Left Border) */}
         <div
@@ -97,7 +97,7 @@ export default function RightContextualPanel({
           <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingRight ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
         </div>
         {/* Drawer Header with Core Tabs (Contact Info for direct, Squad tabs for groups) */}
-        <div className="p-3 border-b border-surface-container-low flex items-center justify-between bg-surface-container-lowest sticky top-0 z-10">
+        <div className="p-3 border-b border-white/[0.1] flex items-center justify-between bg-white/[0.04] backdrop-blur-xl sticky top-0 z-10">
           <div className="flex items-center gap-1.5 p-0.5 overflow-x-auto no-scrollbar">
             <button
               onClick={() => setActiveTab('info')}
@@ -451,7 +451,7 @@ export default function RightContextualPanel({
                     </div>
                     <button
                       onClick={() => setShowConnectMcpModal(true)}
-                      className="px-3 py-1.5 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-1.5 mx-auto shadow-xs"
+                      className="px-3 py-1.5 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold flex items-center gap-1.5 mx-auto shadow-xs"
                     >
                       <span className="material-symbols-outlined text-[15px]">add_link</span>
                       <span>Connect MCP</span>
@@ -619,7 +619,7 @@ export default function RightContextualPanel({
                   </p>
                   <button
                     onClick={() => setShowConnectMcpModal(true)}
-                    className="px-2.5 py-1 rounded-lg glass-icon-btn-active text-white text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs"
+                    className="px-2.5 py-1 rounded-lg glass-icon-btn-active text-on-primary text-[11px] font-semibold inline-flex items-center gap-1 shadow-xs"
                   >
                     <span className="material-symbols-outlined text-[13px]">add_link</span>
                     <span>Connect MCP</span>

@@ -549,7 +549,7 @@ export default function McpAuthorizeModal({
               type="button"
               onClick={handleStartTokenAuth}
               disabled={authStep === 'authorizing' || authStep === 'success' || !tokenInput.trim()}
-              className="px-5 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
             >
               {authStep === 'authorizing' ? (
                 <>
@@ -570,7 +570,7 @@ export default function McpAuthorizeModal({
               type="button"
               onClick={handleStartOAuth}
               disabled={authStep === 'authorizing' || authStep === 'success'}
-              className="px-5 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
             >
               {authStep === 'authorizing' ? (
                 <>

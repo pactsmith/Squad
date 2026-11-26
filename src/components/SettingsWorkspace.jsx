@@ -760,7 +760,7 @@ export default function SettingsWorkspace() {
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'glass-icon-btn-active text-white' : 'glass-icon-btn text-on-surface-variant'}`}>
+          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'glass-icon-btn-active text-on-primary' : 'glass-icon-btn text-on-surface-variant'}`}>
             <span className="material-symbols-outlined text-[18px]">{icon}</span>
           </div>
           <div className="min-w-0 text-left">
@@ -1002,7 +1002,7 @@ export default function SettingsWorkspace() {
                               {preset.id}
                             </span>
                             {isSelected ? (
-                              <span className="w-4 h-4 rounded-full bg-primary text-white flex items-center justify-center">
+                              <span className="w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center">
                                 <span className="material-symbols-outlined text-[11px]">check</span>
                               </span>
                             ) : (
@@ -1185,7 +1185,7 @@ export default function SettingsWorkspace() {
                     </div>
                     <button 
                       onClick={handleExportDataBackup}
-                      className="px-3.5 py-1.5 rounded-xl bg-primary text-white font-label-md text-label-sm flex items-center gap-1.5 self-start sm:self-auto shadow-xs hover:bg-primary/90 transition-colors"
+                      className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-sm flex items-center gap-1.5 self-start sm:self-auto shadow-xs hover:bg-primary/90 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[16px]">download</span>
                       <span>Export Backup</span>
@@ -1235,7 +1235,7 @@ export default function SettingsWorkspace() {
                     {notifPermission !== 'granted' ? (
                       <button 
                         onClick={handleRequestNotifPermission}
-                        className="px-3.5 py-1.5 rounded-xl bg-primary text-white font-label-md text-label-sm flex items-center gap-1.5 shadow-xs hover:bg-primary/95 transition-colors"
+                        className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-sm flex items-center gap-1.5 shadow-xs hover:bg-primary/95 transition-colors"
                       >
                         <span className="material-symbols-outlined text-[16px]">notifications_active</span>
                         <span>Enable Notifications</span>
@@ -1530,7 +1530,7 @@ export default function SettingsWorkspace() {
                       >
                         <div className="space-y-1.5">
                           <div className="flex items-center justify-between">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isSelected ? 'glass-icon-btn-active text-white' : 'glass-icon-badge text-on-surface-variant'}`}>
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isSelected ? 'glass-icon-btn-active text-on-primary' : 'glass-icon-badge text-on-surface-variant'}`}>
                               <span className="material-symbols-outlined text-[18px]">{mode.icon}</span>
                             </div>
                             {isSelected ? (
@@ -1662,7 +1662,7 @@ export default function SettingsWorkspace() {
                           className="w-16 h-16 rounded-full object-cover border-2 border-primary shadow-sm"
                         />
                       ) : (
-                        <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                        <div className="w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xl shadow-sm">
                           {currentUser.avatar || (profileName || currentUser.name || '?').slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -1788,7 +1788,7 @@ export default function SettingsWorkspace() {
                     <button
                       type="submit"
                       disabled={isSavingProfile}
-                      className="px-5 py-2 rounded-xl bg-primary text-white text-xs font-semibold shadow-xs hover:bg-primary/95 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary/95 transition-all flex items-center gap-1.5 disabled:opacity-50"
                     >
                       {isSavingProfile ? (
                         <>

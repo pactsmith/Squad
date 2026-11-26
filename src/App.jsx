@@ -3,6 +3,7 @@ import NavigationRail from './components/NavigationRail';
 import AccidentDetectionChat from './components/AccidentDetectionChat';
 import ErrorBoundary from './components/ErrorBoundary';
 import AuthScreen from './components/AuthScreen';
+import SquadMascot from './components/SquadMascot';
 import LandingPage from './components/LandingPage';
 import { useAuthStore } from './data/authStore';
 import { syncManager } from './data/syncManager';
@@ -20,9 +21,9 @@ const WorkspacesWorkspace = lazy(() => import('./components/WorkspacesWorkspace'
 function WorkspaceLoadingFallback() {
   return (
     <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
-      <div className="p-space-lg max-w-sm w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs flex flex-col items-center gap-3">
-        <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center animate-spin">
-          <span className="material-symbols-outlined text-[24px]">progress_activity</span>
+      <div className="p-space-lg max-w-sm w-full plum-pod rounded-3xl flex flex-col items-center gap-3">
+        <div className="w-12 h-12 rounded-2xl glass-icon-badge flex items-center justify-center">
+          <SquadMascot size={32} />
         </div>
         <p className="font-label-md text-body-sm text-on-surface-variant font-medium">
           Loading workspace...
@@ -116,9 +117,9 @@ export default function App() {
   if (isAuthInitializing) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center p-6 bg-surface text-on-surface">
-        <div className="p-space-lg max-w-sm w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-xs flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center animate-spin">
-            <span className="material-symbols-outlined text-[24px]">progress_activity</span>
+        <div className="p-space-lg max-w-sm w-full plum-pod rounded-3xl flex flex-col items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl glass-icon-badge flex items-center justify-center">
+            <SquadMascot size={32} />
           </div>
           <p className="font-label-md text-body-sm text-on-surface-variant font-medium">
             Checking session...

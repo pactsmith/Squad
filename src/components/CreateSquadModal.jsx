@@ -167,7 +167,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
                     title={item.label}
                     className={`h-11 rounded-xl flex flex-col items-center justify-center transition-all ${
                       isSelected
-                        ? 'bg-primary text-white shadow-xs ring-2 ring-primary/40'
+                        ? 'bg-primary text-on-primary shadow-xs ring-2 ring-primary/40'
                         : 'bg-surface-container-low text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
                     }`}
                   >
@@ -298,7 +298,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
               type="submit"
               data-create-squad-submit="true"
               disabled={isSubmitting}
-              className="px-5 py-2 text-xs font-semibold rounded-xl bg-primary text-white shadow-md hover:bg-primary/95 transition-all flex items-center gap-1.5"
+              className="px-5 py-2 text-xs font-semibold rounded-xl bg-primary text-on-primary shadow-md hover:bg-primary/95 transition-all flex items-center gap-1.5"
             >
               {isSubmitting ? (
                 <>

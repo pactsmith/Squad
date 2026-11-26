@@ -191,7 +191,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
             onClick={() => setActiveTab('platforms')}
             className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'platforms'
-                ? 'glass-icon-btn-active text-white font-semibold shadow-xs'
+                ? 'glass-icon-btn-active text-on-primary font-semibold shadow-xs'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -202,7 +202,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
             onClick={() => setActiveTab('custom')}
             className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
               activeTab === 'custom'
-                ? 'glass-icon-btn-active text-white font-semibold shadow-xs'
+                ? 'glass-icon-btn-active text-on-primary font-semibold shadow-xs'
                 : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
@@ -259,7 +259,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
                         className={`px-3 py-1.5 rounded-xl font-label-md text-label-sm font-semibold flex items-center gap-1.5 transition-all shadow-xs ${
                           connected
                             ? 'bg-primary/10 border border-primary/20 text-primary hover:bg-error-container/40 hover:text-error hover:border-error/30'
-                            : 'glass-icon-btn-active text-white'
+                            : 'glass-icon-btn-active text-on-primary'
                         }`}
                       >
                         <span className="material-symbols-outlined text-[15px]">
@@ -334,7 +334,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
 
               <button
                 type="submit"
-                className="w-full py-2.5 px-4 rounded-xl glass-icon-btn-active text-white font-label-md text-label-md font-semibold flex items-center justify-center gap-2 shadow-xs transition-all"
+                className="w-full py-2.5 px-4 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-2 shadow-xs transition-all"
               >
                 <span className="material-symbols-outlined text-[18px]">add_link</span>
                 <span>Connect Gateway to Squad</span>
@@ -348,7 +348,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold shadow-xs cursor-pointer"
+            className="px-4 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold shadow-xs cursor-pointer"
           >
             Done
           </button>
