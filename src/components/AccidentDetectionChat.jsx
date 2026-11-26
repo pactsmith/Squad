@@ -19,7 +19,7 @@ import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
 import { formatLastSeen } from '../data/timeUtils';
 
-export default function AccidentDetectionChat({ onNavigateCalls }) {
+export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId }) {
   const store = useChatStore();
   const auth = useAuthStore();
   const currentUser = auth.getCurrentUser() || authStore.getCurrentUser() || store.getActiveUser() || {
@@ -172,10 +172,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
 
   // Auto-select valid chat if selectedChat is not found in user's visible chats
   useEffect(() => {
+    if (requestedChatId && chatsMap[requestedChatId]) {
+      setSelectedChat(requestedChatId);
+      return;
+    }
     if (availableChatIds.length > 0 && (!selectedChat || !chatsMap[selectedChat])) {
       setSelectedChat(availableChatIds[0]);
     }
-  }, [chatsMap, selectedChat]);
+  }, [chatsMap, selectedChat, requestedChatId]);
 
   // Load conversation messages from Supabase backend & subscribe to Realtime updates
   useEffect(() => {
@@ -850,6 +854,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const archivedChats = chatsList.filter((c) => c && c.isArchived);
   const archivedCount = archivedChats.length;
   const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || (c.unreadCount > 0) || c.isWarning)).length;
+  const projectsCount = chatsList.filter((c) => c && !c.isArchived && (c.type === 'group' || c.type === 'project' || (c.tags && c.tags.includes('Project')))).length;
 
   // Helper to extract the most recent activity timestamp for reliable WhatsApp-style sorting
   const getChatTimestamp = (c) => {
@@ -893,7 +898,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       if (c.isArchived && activeTab !== 'archived') return false;
       if (activeTab === 'unread') return c.isUnread || (c.unreadCount > 0) || c.isWarning;
       if (activeTab === 'favourites') return c.isFavourite;
-      if (activeTab === 'groups') return c.type === 'group';
+      if (activeTab === 'groups' || activeTab === 'projects') return c.type === 'group' || c.type === 'project' || (c.tags && c.tags.includes('Project'));
       if (activeTab === 'direct') return c.type === 'direct';
       return true;
     })
@@ -968,11 +973,14 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
             )}
           </div>
 
-          {/* Category Tabs (All, Unread, Favourites, Groups, Direct, Archived) */}
+          {/* Category Tabs (All, Projects, Direct, Unread, Favourites, Archived) */}
           <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar">
-            {['all', 'unread', 'favourites', 'groups', 'direct', 'archived'].map((tab) => {
+            {['all', 'projects', 'direct', 'unread', 'favourites', 'archived'].map((tab) => {
               const isArchived = tab === 'archived';
-              const countBadge = isArchived ? archivedCount : (tab === 'unread' ? unreadCount : null);
+              const isProjects = tab === 'projects';
+              const isUnread = tab === 'unread';
+              const countBadge = isArchived ? archivedCount : (isUnread ? unreadCount : (isProjects ? projectsCount : null));
+              const displayLabel = tab === 'projects' ? 'Projects' : tab;
               return (
                 <button
                   key={tab}
@@ -983,7 +991,7 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
                   }`}
                 >
-                  <span>{tab}</span>
+                  <span>{displayLabel}</span>
                   {countBadge > 0 && (
                     <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       activeTab === tab ? 'bg-white/20 text-white' : 'bg-primary/15 text-primary'

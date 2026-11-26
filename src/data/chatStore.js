@@ -194,15 +194,9 @@ export const chatStore = {
       }
 
       if (dbSquads) {
-        const nextChats = {};
+        // Step 1: Immediate instant squad hydration (zero delay for chat list rendering)
+        const nextChats = { ...storeChats };
         for (const s of dbSquads) {
-          // Fetch latest 30 messages for this squad with cursor pagination limit (Phase 3 optimization)
-          const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId, { limit: 30 });
-          if (Array.isArray(dbMsgs) && dbMsgs.length > 0) {
-            idbStorage.putMessages(dbMsgs).catch(() => { });
-          }
-          hasOlderMessagesMap[s.id] = Boolean(dbMsgs && dbMsgs.length >= 30);
-
           const existingSquad = storeChats[s.id] || {};
           nextChats[s.id] = {
             id: s.id,
@@ -242,17 +236,9 @@ export const chatStore = {
                 ? s.connected_tools
                 : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : [])),
             activities: existingSquad.activities || [],
-            messages: dbMsgs || [],
-            lastActivity: (dbMsgs && dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt)
-              || s.updated_at
-              || s.created_at
-              || existingSquad.lastActivity
-              || new Date(0).toISOString(),
-            unreadCount: (dbMsgs || []).filter((m) => {
-              if (!m || m.isSelf || m.senderId === userId) return false;
-              const readBy = Array.isArray(m.readBy) ? m.readBy : [];
-              return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
-            }).length,
+            messages: existingSquad.messages || [],
+            lastActivity: existingSquad.lastActivity || s.updated_at || s.created_at || new Date(0).toISOString(),
+            unreadCount: existingSquad.unreadCount || 0,
             isPinned: s.isPinned ?? s.is_pinned ?? existingSquad.isPinned ?? false,
             isArchived: s.isArchived ?? s.is_archived ?? existingSquad.isArchived ?? false,
             isMuted: s.isMuted ?? s.is_muted ?? existingSquad.isMuted ?? false,
@@ -262,6 +248,32 @@ export const chatStore = {
           };
         }
         storeChats = nextChats;
+        emitChange();
+
+        // Step 2: Concurrently fetch latest 30 messages in parallel without blocking UI
+        await Promise.allSettled(
+          dbSquads.map(async (s) => {
+            const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId, { limit: 30 });
+            if (Array.isArray(dbMsgs)) {
+              idbStorage.putMessages(dbMsgs).catch(() => {});
+              hasOlderMessagesMap[s.id] = dbMsgs.length >= 30;
+              if (storeChats[s.id]) {
+                const unread = dbMsgs.filter((m) => {
+                  if (!m || m.isSelf || m.senderId === userId) return false;
+                  const readBy = Array.isArray(m.readBy) ? m.readBy : [];
+                  return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
+                }).length;
+
+                storeChats[s.id] = {
+                  ...storeChats[s.id],
+                  messages: dbMsgs,
+                  lastActivity: (dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) || storeChats[s.id].lastActivity,
+                  unreadCount: unread
+                };
+              }
+            }
+          })
+        );
         emitChange();
       }
     } catch (err) {
