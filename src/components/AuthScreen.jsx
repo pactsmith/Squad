@@ -3,9 +3,9 @@ import { authStore } from '../data/authStore';
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'register'
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState('raghavpatidar9986@gmail.com');
   const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState('Password123!');
   const [name, setName] = useState('');
   const [roleTitle, setRoleTitle] = useState('Software Engineer');
   const [showPassword, setShowPassword] = useState(false);
@@ -366,6 +366,51 @@ export default function AuthScreen({ onAuthenticated }) {
               )}
             </button>
           </form>
+
+          {/* Preset Workspace Credentials (Supabase Auth) */}
+          <div className="pt-2 border-t border-surface-container-high/60 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-on-surface-variant font-medium">
+              <span>Workspace Accounts (Supabase Auth)</span>
+              <span className="font-code-sm text-[10px] text-primary font-semibold">Password: Password123!</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('raghavpatidar9986@gmail.com');
+                  setPassword('Password123!');
+                  setErrorMsg('');
+                }}
+                className="p-2 rounded-xl border border-surface-container-high bg-surface-container-low hover:bg-surface-container-lowest hover:border-primary/40 transition-all text-left flex items-center gap-2 group cursor-pointer"
+              >
+                <div className="w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
+                  RP
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-on-surface truncate group-hover:text-primary">Raghav Patidar</p>
+                  <p className="text-[10px] text-on-surface-variant truncate">@raghav2</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('sachinv23047@gmail.com');
+                  setPassword('Password123!');
+                  setErrorMsg('');
+                }}
+                className="p-2 rounded-xl border border-surface-container-high bg-surface-container-low hover:bg-surface-container-lowest hover:border-primary/40 transition-all text-left flex items-center gap-2 group cursor-pointer"
+              >
+                <div className="w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
+                  SV
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-on-surface truncate group-hover:text-primary">Sachin Vishwakarma</p>
+                  <p className="text-[10px] text-on-surface-variant truncate">@sachinv</p>
+                </div>
+              </button>
+            </div>
+          </div>
 
           {/* Footer Security Notice */}
           <div className="text-center pt-2 border-t border-surface-container-high/60 flex items-center justify-center gap-2 text-[10px] text-on-surface-variant">
