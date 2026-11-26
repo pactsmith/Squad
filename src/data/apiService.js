@@ -1335,6 +1335,68 @@ export const apiService = {
           console.warn('Error removing agent_runs channel:', e);
         }
       };
+    },
+
+    async getSquadFeedback(squadId) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_feedback')
+          .select('message_id, rating, reason')
+          .eq('squad_id', squadId)
+          .eq('user_id', authUser.id);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load agent feedback', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    async submitFeedback({ messageId, squadId, agentId, rating, reason = null }) {
+      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: null, error: authErr, tableMissing: false };
+      if (!messageId || !squadId || !agentId) {
+        return { data: null, error: 'Message ID, squad ID, and agent ID required', tableMissing: false };
+      }
+      if (!['up', 'down', 'dismiss'].includes(rating)) {
+        return { data: null, error: 'Invalid feedback rating', tableMissing: false };
+      }
+
+      try {
+        const payload = {
+          message_id: messageId,
+          squad_id: squadId,
+          user_id: authUser.id,
+          agent_id: agentId,
+          rating,
+          reason,
+          updated_at: new Date().toISOString()
+        };
+        const { data, error } = await supabase
+          .from('agent_feedback')
+          .upsert(payload, { onConflict: 'message_id,user_id' })
+          .select()
+          .single();
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: null, error: 'Feedback table (agent_feedback) is not deployed yet.', tableMissing: true };
+          }
+          return { data: null, error: error.message || 'Could not save feedback', tableMissing: false };
+        }
+        return { data: data || payload, error: null, tableMissing: false };
+      } catch (err) {
+        return { data: null, error: err.message, tableMissing: false };
+      }
     }
   }
 };

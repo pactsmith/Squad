@@ -88,6 +88,10 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
   const [chatError, setChatError] = useState(null);
   const [activeAgentRuns, setActiveAgentRuns] = useState([]);
   const [agentRunsError, setAgentRunsError] = useState(null);
+  const [feedbackByMessage, setFeedbackByMessage] = useState({});
+  const [feedbackTableMissing, setFeedbackTableMissing] = useState(false);
+  const [feedbackSubmittingIds, setFeedbackSubmittingIds] = useState(new Set());
+  const [feedbackErrorByMessage, setFeedbackErrorByMessage] = useState({});
 
   // WhatsApp-style Message Context Menu, Modals & Actions State
   const [messageContextMenuState, setMessageContextMenuState] = useState(null); // { message, position: { x, y } } | null
@@ -309,6 +313,79 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
       setActiveAgentRuns([]);
     };
   }, [selectedChat, currentUser?.id, currentUser?.dbId]);
+
+  // Load current user's agent_feedback for active squad
+  useEffect(() => {
+    const activeUid = currentUser?.id || currentUser?.dbId;
+    if (!selectedChat || !activeUid) {
+      setFeedbackByMessage({});
+      setFeedbackTableMissing(false);
+      setFeedbackErrorByMessage({});
+      return;
+    }
+
+    let isMounted = true;
+    setFeedbackByMessage({});
+    setFeedbackTableMissing(false);
+    setFeedbackErrorByMessage({});
+
+    apiService.agents
+      ?.getSquadFeedback?.(selectedChat)
+      ?.then(({ data, tableMissing }) => {
+        if (!isMounted) return;
+        if (tableMissing) {
+          setFeedbackTableMissing(true);
+          return;
+        }
+        const mapped = {};
+        for (const row of data || []) {
+          if (row?.message_id && row?.rating) {
+            mapped[row.message_id] = row.rating;
+          }
+        }
+        setFeedbackByMessage(mapped);
+      })
+      ?.catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedChat, currentUser?.id, currentUser?.dbId]);
+
+  const handleAgentFeedback = async (msg, agentId, rating) => {
+    if (!selectedChat || !msg?.id) return;
+    setFeedbackSubmittingIds((prev) => new Set(prev).add(msg.id));
+    setFeedbackErrorByMessage((prev) => {
+      const next = { ...prev };
+      delete next[msg.id];
+      return next;
+    });
+
+    const { error, tableMissing } = await apiService.agents.submitFeedback({
+      messageId: msg.id,
+      squadId: selectedChat,
+      agentId,
+      rating
+    });
+
+    setFeedbackSubmittingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(msg.id);
+      return next;
+    });
+
+    if (tableMissing) {
+      setFeedbackTableMissing(true);
+      showErrorToastWithRetry('Feedback table (agent_feedback) is not deployed yet.');
+      return;
+    }
+    if (error) {
+      setFeedbackErrorByMessage((prev) => ({ ...prev, [msg.id]: error }));
+      showErrorToastWithRetry(`Could not save feedback: ${error}`);
+      return;
+    }
+    setFeedbackByMessage((prev) => ({ ...prev, [msg.id]: rating }));
+  };
 
   const formatTimer = (totalSec) => {
     const mins = Math.floor(totalSec / 60);
@@ -1835,6 +1912,11 @@ export default function AccidentDetectionChat({ onNavigateCalls }) {
                       setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
                     }
                   }}
+                  feedbackRating={feedbackByMessage[msg.id] || null}
+                  feedbackSubmitting={feedbackSubmittingIds.has(msg.id)}
+                  feedbackError={feedbackErrorByMessage[msg.id] || null}
+                  feedbackUnavailable={feedbackTableMissing}
+                  onFeedback={handleAgentFeedback}
                 />
               );
             }
