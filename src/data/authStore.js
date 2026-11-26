@@ -58,8 +58,8 @@ function mapProfileToUser(authUser, profile = null) {
     : name.slice(0, 2).toUpperCase() || 'U';
 
   return {
-    id: profile?.id || authUser.id,
-    dbId: profile?.id || authUser.id,
+    id: authUser.id,
+    dbId: authUser.id,
     email,
     username: profile?.username || meta.username || email.split('@')[0] || '',
     name,
@@ -134,13 +134,11 @@ async function hydrateFromSession(session) {
   };
   emitAuthChange();
 
-  if (previousUserId !== mappedUser.id) {
-    if (chatStore.setActiveUser) {
-      chatStore.setActiveUser(mappedUser.id, mappedUser);
-    }
-    if (chatStore.loadSquadsFromSupabase) {
-      chatStore.loadSquadsFromSupabase(mappedUser.id);
-    }
+  if (chatStore.setActiveUser) {
+    chatStore.setActiveUser(mappedUser.id, mappedUser);
+  }
+  if (chatStore.loadSquadsFromSupabase) {
+    chatStore.loadSquadsFromSupabase(mappedUser.id);
   }
 
   return mappedUser;
