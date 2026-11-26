@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useChatStore } from '../data/chatStore';
+import { useAuthStore } from '../data/authStore';
+import McpAuthorizeModal from './McpAuthorizeModal';
 
 const MCP_PLATFORMS = [
   {
@@ -71,6 +73,9 @@ const MCP_PLATFORMS = [
 ];
 
 export default function ConnectMcpPlatformModal({ chat, onClose }) {
+  const auth = useAuthStore();
+  const currentUser = auth?.getCurrentUser?.() || {};
+  const userId = currentUser.id || currentUser.dbId || 'user';
   const store = useChatStore();
   const currentTools = chat?.connectedTools || chat?.tools || [];
 
@@ -79,6 +84,7 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
   const [customUrl, setCustomUrl] = useState('');
   const [customScope, setCustomScope] = useState('Custom HTTP/SSE');
   const [customError, setCustomError] = useState('');
+  const [authorizingPlatform, setAuthorizingPlatform] = useState(null);
 
   if (!chat || chat.type === 'direct') return null;
 
@@ -90,15 +96,31 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
     if (isConnected(platform.id)) {
       store.disconnectMcpTool(chat.id, platform.id);
     } else {
-      store.connectMcpTool(chat.id, {
+      setAuthorizingPlatform({
         id: platform.id,
         name: platform.name,
-        platform: platform.platform,
-        desc: platform.desc,
+        provider: platform.id.replace('mcp-', ''),
         icon: platform.icon,
-        scope: platform.scope
+        category: platform.platform,
+        badge: 'OAuth',
+        desc: platform.desc,
+        auth_types: ['oauth', 'token'],
+        default_scopes: [platform.scope]
       });
     }
+  };
+
+  const handlePlatformAuthSuccess = (connectionData) => {
+    if (!authorizingPlatform) return;
+    store.connectMcpTool(chat.id, {
+      id: authorizingPlatform.id,
+      name: authorizingPlatform.name,
+      platform: authorizingPlatform.category || authorizingPlatform.platform,
+      desc: authorizingPlatform.desc || authorizingPlatform.name,
+      icon: authorizingPlatform.icon,
+      scope: authorizingPlatform.default_scopes?.[0] || 'MCP Gateway'
+    });
+    setAuthorizingPlatform(null);
   };
 
   const handleConnectCustom = (e) => {
@@ -326,12 +348,22 @@ export default function ConnectMcpPlatformModal({ chat, onClose }) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold shadow-xs"
+            className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md text-label-sm font-semibold shadow-xs cursor-pointer"
           >
             Done
           </button>
         </div>
       </div>
+
+      {/* Embedded MCP Authorize Modal */}
+      <McpAuthorizeModal
+        isOpen={!!authorizingPlatform}
+        item={authorizingPlatform}
+        userId={userId}
+        currentUser={currentUser}
+        onClose={() => setAuthorizingPlatform(null)}
+        onSuccess={handlePlatformAuthSuccess}
+      />
     </div>
   );
 }

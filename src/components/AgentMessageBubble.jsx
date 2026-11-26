@@ -33,6 +33,8 @@ export default function AgentMessageBubble({
   onToggleSelect,
   onOpenContextMenu,
   onJumpToReply,
+  onApproveAction,
+  onRejectAction,
   feedbackRating = null,
   feedbackSubmitting = false,
   feedbackError = null,
@@ -179,11 +181,67 @@ export default function AgentMessageBubble({
           {msg.text}
         </p>
 
+        {/* SENSITIVE MCP ACTION CONFIRMATION CARD */}
+        {msg.pendingAction && (
+          <div className="mt-3 p-3.5 rounded-2xl bg-surface-container border border-amber-500/30 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-amber-500 font-semibold text-xs">
+                <span className="material-symbols-outlined text-[18px]">gavel</span>
+                <span>Permission Required · {msg.pendingAction.provider?.toUpperCase()}</span>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[10px] font-code-sm uppercase font-bold bg-amber-500/20 text-amber-500">
+                {msg.pendingAction.risk_level || 'Medium'} Risk
+              </span>
+            </div>
+
+            <div className="font-body-sm text-xs text-on-surface space-y-1">
+              <div className="font-semibold text-primary">
+                Target Tool: <code>{msg.pendingAction.tool_name}</code>
+              </div>
+              {msg.pendingAction.arguments && (
+                <div className="p-2 rounded-xl bg-surface-container-low font-code-sm text-[11px] text-on-surface-variant max-h-24 overflow-y-auto">
+                  {Object.entries(msg.pendingAction.arguments).map(([k, v]) => (
+                    <div key={k}><strong className="text-on-surface">{k}:</strong> {String(v)}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {msg.pendingAction.status === 'executed' ? (
+              <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-semibold pt-1">
+                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                <span>Action Approved &amp; Executed</span>
+              </div>
+            ) : msg.pendingAction.status === 'rejected' ? (
+              <div className="flex items-center gap-1.5 text-xs text-error font-semibold pt-1">
+                <span className="material-symbols-outlined text-[16px]">cancel</span>
+                <span>Action Cancelled by User</span>
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-2 pt-1 border-t border-surface-container-high/60">
+                <button
+                  onClick={() => onRejectAction?.(msg)}
+                  className="px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-xs cursor-pointer"
+                >
+                  Reject
+                </button>
+                <button
+                  onClick={() => onApproveAction?.(msg)}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-label-sm text-xs font-semibold flex items-center gap-1 shadow-xs cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[15px]">check</span>
+                  <span>Approve &amp; Execute</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {msg.toolUsed && (
           <div className="pt-2 mt-2 border-t border-surface-container/60 flex items-center justify-between text-body-sm">
             <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container">
               <span className="material-symbols-outlined text-[12px] text-primary">extension</span>
-              <span>Used {msg.toolUsed}</span>
+              <span>Used MCP Tool: <strong>{msg.toolUsed}</strong></span>
             </span>
           </div>
         )}

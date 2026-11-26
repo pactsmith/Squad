@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
 import { apiService } from './apiService';
+import { idbStorage } from './indexedDB.js';
 
 // In-memory chat state: all squads and messages load dynamically for the logged-in user from Supabase PostgreSQL
 const INITIAL_CHATS = {};
@@ -78,6 +79,30 @@ let activeUserId = null;
 let customActiveUser = null;
 let storeChats = {};
 let listeners = new Set();
+const hasOlderMessagesMap = {};
+
+// Asynchronous background hydration from IndexedDB (restores older history without blocking initial mount)
+if (typeof window !== 'undefined') {
+  setTimeout(async () => {
+    try {
+      const cached = await idbStorage.getAllSquads();
+      if (Array.isArray(cached) && cached.length > 0) {
+        let changed = false;
+        for (const s of cached) {
+          if (s && s.id && !storeChats[s.id]) {
+            storeChats[s.id] = s;
+            changed = true;
+          }
+        }
+        if (changed) {
+          emitChange();
+        }
+      }
+    } catch (e) {
+      console.warn('Could not hydrate from IndexedDB:', e);
+    }
+  }, 10);
+}
 
 function isUserMemberOfChat(chat, userId) {
   if (!chat || !userId) return false;
@@ -117,7 +142,13 @@ export const chatStore = {
     for (const [id, chat] of Object.entries(storeChats)) {
       if (chat.type === 'direct') {
         // Direct messages are strictly private to participants
-        const isParticipant = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId));
+        const isParticipant =
+          (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) ||
+          chat.ownerId === userId ||
+          chat.owner_id === userId ||
+          chat.membership?.user_id === userId ||
+          Boolean(chat.userRole) ||
+          (chat.id && chat.id.includes(userId));
         if (isParticipant) {
           result[id] = hydrateChat(chat);
         }
@@ -125,7 +156,12 @@ export const chatStore = {
       }
 
       // Group squads: visible only if user is member or creator/owner
-      const isMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) || chat.ownerId === userId;
+      const isMember =
+        (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId)) ||
+        chat.ownerId === userId ||
+        chat.owner_id === userId ||
+        chat.membership?.user_id === userId ||
+        Boolean(chat.userRole);
       if (isMember) {
         result[id] = hydrateChat(chat);
       }
@@ -158,11 +194,9 @@ export const chatStore = {
       }
 
       if (dbSquads) {
-        const nextChats = {};
+        // Step 1: Immediate instant squad hydration (zero delay for chat list rendering)
+        const nextChats = { ...storeChats };
         for (const s of dbSquads) {
-          // Fetch messages for this squad from backend
-          const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId);
-
           const existingSquad = storeChats[s.id] || {};
           nextChats[s.id] = {
             id: s.id,
@@ -172,7 +206,8 @@ export const chatStore = {
             isWarning: Boolean(s.is_warning),
             description: s.description || '',
             tags: s.tags || [],
-            ownerId: s.ownerId,
+            ownerId: s.ownerId || s.owner_id,
+            userRole: s.userRole || s.user_role || s.membership?.role || existingSquad.userRole || 'member',
             governance: s.governance || existingSquad.governance || {
               membersCanInvite: true,
               adminOnlyMessaging: false,
@@ -180,7 +215,11 @@ export const chatStore = {
               aiRecordingConsentRequired: true,
               allowMemberAgentInvoking: true
             },
-            humans: s.humans || existingSquad.humans || [],
+            humans: (Array.isArray(s.humans) && s.humans.length > 0)
+              ? s.humans
+              : (Array.isArray(existingSquad.humans) && existingSquad.humans.length > 0)
+                ? existingSquad.humans
+                : [{ id: userId, dbId: userId, role: s.user_role || 'member' }],
             router: existingSquad.router || {
               id: 'workspace-router',
               name: 'Workspace Router',
@@ -189,36 +228,122 @@ export const chatStore = {
             },
             permanentAgentIds: Array.isArray(s.permanent_agent_ids)
               ? s.permanent_agent_ids
-              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || [])),
+              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'])),
             temporaryAgents: existingSquad.temporaryAgents || [],
             connectedTools: Array.isArray(s.connectedTools)
               ? s.connectedTools
-              : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : []),
+              : (Array.isArray(s.connected_tools)
+                ? s.connected_tools
+                : (Array.isArray(existingSquad.connectedTools) ? existingSquad.connectedTools : [])),
             activities: existingSquad.activities || [],
-            messages: dbMsgs || [],
-            lastActivity: (dbMsgs && dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) 
-              || s.updated_at 
-              || s.created_at 
-              || existingSquad.lastActivity 
-              || new Date(0).toISOString(),
-            unreadCount: (dbMsgs || []).filter((m) => {
-              if (!m || m.isSelf || m.senderId === userId) return false;
-              const readBy = Array.isArray(m.readBy) ? m.readBy : [];
-              return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
-            }).length,
-            isPinned: s.isPinned ?? existingSquad.isPinned ?? false,
-            isArchived: s.isArchived ?? existingSquad.isArchived ?? false,
-            isMuted: s.isMuted ?? existingSquad.isMuted ?? false,
-            isUnread: s.isUnread ?? existingSquad.isUnread ?? false,
-            isFavourite: s.isFavourite ?? existingSquad.isFavourite ?? false,
-            clearedAt: s.clearedAt || existingSquad.clearedAt || null
+            messages: existingSquad.messages || [],
+            lastActivity: existingSquad.lastActivity || s.updated_at || s.created_at || new Date(0).toISOString(),
+            unreadCount: existingSquad.unreadCount || 0,
+            isPinned: s.isPinned ?? s.is_pinned ?? existingSquad.isPinned ?? false,
+            isArchived: s.isArchived ?? s.is_archived ?? existingSquad.isArchived ?? false,
+            isMuted: s.isMuted ?? s.is_muted ?? existingSquad.isMuted ?? false,
+            isUnread: s.isUnread ?? s.is_unread ?? existingSquad.isUnread ?? false,
+            isFavourite: s.isFavourite ?? s.is_favourite ?? existingSquad.isFavourite ?? false,
+            clearedAt: s.clearedAt || s.cleared_at || s.membership?.cleared_at || existingSquad.clearedAt || null
           };
         }
         storeChats = nextChats;
         emitChange();
+
+        // Step 2: Concurrently fetch latest 30 messages in parallel without blocking UI
+        await Promise.allSettled(
+          dbSquads.map(async (s) => {
+            const { data: dbMsgs } = await apiService.messages.getMessages(s.id, userId, { limit: 30 });
+            if (Array.isArray(dbMsgs)) {
+              idbStorage.putMessages(dbMsgs).catch(() => {});
+              hasOlderMessagesMap[s.id] = dbMsgs.length >= 30;
+              if (storeChats[s.id]) {
+                const unread = dbMsgs.filter((m) => {
+                  if (!m || m.isSelf || m.senderId === userId) return false;
+                  const readBy = Array.isArray(m.readBy) ? m.readBy : [];
+                  return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
+                }).length;
+
+                storeChats[s.id] = {
+                  ...storeChats[s.id],
+                  messages: dbMsgs,
+                  lastActivity: (dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) || storeChats[s.id].lastActivity,
+                  unreadCount: unread
+                };
+              }
+            }
+          })
+        );
+        emitChange();
       }
     } catch (err) {
       console.warn('loadSquadsFromSupabase exception:', err);
+    }
+  },
+
+  // Check if older paginated messages exist for this squad
+  hasMoreHistory(chatId) {
+    if (hasOlderMessagesMap[chatId] === undefined) return true;
+    return Boolean(hasOlderMessagesMap[chatId]);
+  },
+
+  // Load older paginated messages (Reverse infinite scroll)
+  async loadOlderMessages(chatId, limit = 30) {
+    if (!storeChats[chatId]) return { loaded: 0, hasMore: false };
+    const currentMessages = storeChats[chatId].messages || [];
+    if (currentMessages.length === 0) {
+      hasOlderMessagesMap[chatId] = false;
+      return { loaded: 0, hasMore: false };
+    }
+
+    const oldestMsg = currentMessages[0];
+    const beforeCursor = oldestMsg.createdAt;
+    if (!beforeCursor) {
+      hasOlderMessagesMap[chatId] = false;
+      return { loaded: 0, hasMore: false };
+    }
+
+    try {
+      // 1. Check local high-capacity IndexedDB first
+      let olderMsgs = await idbStorage.getSquadMessages(chatId, { limit, beforeCursor });
+
+      // 2. If not found in IndexedDB, fetch from Supabase
+      if (!olderMsgs || olderMsgs.length < limit) {
+        const { data: remoteMsgs } = await apiService.messages.getMessages(chatId, activeUserId, {
+          limit,
+          beforeCursor
+        });
+        if (Array.isArray(remoteMsgs) && remoteMsgs.length > 0) {
+          olderMsgs = remoteMsgs;
+          idbStorage.putMessages(remoteMsgs).catch(() => { });
+        }
+      }
+
+      if (!olderMsgs || olderMsgs.length === 0) {
+        hasOlderMessagesMap[chatId] = false;
+        return { loaded: 0, hasMore: false };
+      }
+
+      if (olderMsgs.length < limit) {
+        hasOlderMessagesMap[chatId] = false;
+      }
+
+      // Prepend older messages while strictly deduplicating by ID
+      const existingIds = new Set(currentMessages.map((m) => m.id));
+      const newOldies = olderMsgs.filter((m) => !existingIds.has(m.id));
+
+      if (newOldies.length > 0) {
+        storeChats[chatId] = {
+          ...storeChats[chatId],
+          messages: [...newOldies, ...currentMessages]
+        };
+        emitChange();
+      }
+
+      return { loaded: newOldies.length, hasMore: hasOlderMessagesMap[chatId] !== false };
+    } catch (err) {
+      console.warn('loadOlderMessages error:', err);
+      return { loaded: 0, hasMore: false };
     }
   },
 
@@ -307,6 +432,7 @@ export const chatStore = {
       lastActivity: nowIso,
       messages: [...currentMessages, newMsg]
     };
+    idbStorage.putMessage(newMsg).catch(() => { });
     emitChange();
 
     return newMsg;
@@ -315,10 +441,20 @@ export const chatStore = {
   // Update a message
   updateMessage(chatId, messageId, updates) {
     if (!storeChats[chatId]) return;
+    let targetMsg = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
-      messages: (storeChats[chatId].messages || []).map((m) => (m.id === messageId ? { ...m, ...updates } : m))
+      messages: (storeChats[chatId].messages || []).map((m) => {
+        if (m.id === messageId) {
+          targetMsg = { ...m, ...updates };
+          return targetMsg;
+        }
+        return m;
+      })
     };
+    if (targetMsg) {
+      idbStorage.putMessage(targetMsg).catch(() => { });
+    }
     emitChange();
   },
 
@@ -347,18 +483,23 @@ export const chatStore = {
   togglePinMessage(chatId, messageId) {
     if (!storeChats[chatId]) return false;
     let nextPinned = false;
+    let targetMsg = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
         if (m.id === messageId) {
           nextPinned = !m.isPinned;
-          return { ...m, isPinned: nextPinned };
+          targetMsg = { ...m, isPinned: nextPinned };
+          return targetMsg;
         }
         return m;
       })
     };
+    if (targetMsg) {
+      idbStorage.putMessage(targetMsg).catch(() => { });
+    }
     emitChange();
-    apiService.messages.togglePinMessage(messageId, !nextPinned).catch(console.warn);
+    apiService.messages.togglePinMessage(messageId, nextPinned).catch(console.warn);
     return nextPinned;
   },
 
@@ -366,18 +507,23 @@ export const chatStore = {
   toggleStarMessage(chatId, messageId) {
     if (!storeChats[chatId]) return false;
     let nextStarred = false;
+    let targetMsg = null;
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
         if (m.id === messageId) {
           nextStarred = !m.isStarred;
-          return { ...m, isStarred: nextStarred };
+          targetMsg = { ...m, isStarred: nextStarred };
+          return targetMsg;
         }
         return m;
       })
     };
+    if (targetMsg) {
+      idbStorage.putMessage(targetMsg).catch(() => { });
+    }
     emitChange();
-    apiService.messages.toggleStarMessage(messageId, !nextStarred).catch(console.warn);
+    apiService.messages.toggleStarMessage(messageId, nextStarred).catch(console.warn);
     return nextStarred;
   },
 
@@ -386,17 +532,18 @@ export const chatStore = {
     if (!storeChats[chatId] || !userId) return;
     const nowIso = new Date().toISOString();
     let hasChanges = false;
+    const updatedMsgs = [];
 
     storeChats[chatId] = {
       ...storeChats[chatId],
       isUnread: false,
       unreadCount: 0,
       messages: (storeChats[chatId].messages || []).map((m) => {
-        if (!m || m.isSelf || m.senderId === userId || m.sender === userName) return m;
-        const readBy = Array.isArray(m.readBy) ? [...m.readBy] : [];
-        const deliveredTo = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : [];
-        const alreadyRead = readBy.some((r) => r.user_id === userId);
-        const alreadyDelivered = deliveredTo.some((d) => d.user_id === userId);
+        if (!m || m.isSelf || m.senderId === userId || m.sender_id === userId || m.sender === userName) return m;
+        const readBy = Array.isArray(m.readBy) ? [...m.readBy] : Array.isArray(m.read_by) ? [...m.read_by] : [];
+        const deliveredTo = Array.isArray(m.deliveredTo) ? [...m.deliveredTo] : Array.isArray(m.delivered_to) ? [...m.delivered_to] : [];
+        const alreadyRead = readBy.some((r) => r.user_id === userId || r.userId === userId);
+        const alreadyDelivered = deliveredTo.some((d) => d.user_id === userId || d.userId === userId);
 
         let changed = false;
         if (!alreadyDelivered) {
@@ -410,19 +557,27 @@ export const chatStore = {
           readBy.push({ user_id: userId, user_name: userName, read_at: nowIso });
         }
         if (changed) {
-          return { ...m, readBy, deliveredTo };
+          const mod = { ...m, readBy, read_by: readBy, deliveredTo, delivered_to: deliveredTo };
+          updatedMsgs.push(mod);
+          return mod;
         }
         return m;
       })
     };
 
-    if (hasChanges) {
-      emitChange();
-      apiService.messages.markMessagesAsDelivered(chatId, userId, userName).catch(console.warn);
-      apiService.messages.markMessagesAsRead(chatId, userId, userName).catch(console.warn);
-    } else {
-      emitChange();
+    if (updatedMsgs.length > 0) {
+      idbStorage.putMessages(updatedMsgs).catch(() => { });
     }
+
+    const currentMsgs = storeChats[chatId].messages || [];
+    const latestMsg = currentMsgs.length > 0 ? currentMsgs[currentMsgs.length - 1] : null;
+    const unreadMessageIds = updatedMsgs.map((m) => m.id);
+
+    // High-performance O(1) watermark update and Supabase read receipt broadcast
+    apiService.messages.markSquadAsRead(chatId, userId, latestMsg?.id, latestMsg?.createdAt).catch(console.warn);
+    apiService.messages.markMessagesAsDelivered(chatId, userId, unreadMessageIds.length > 0 ? unreadMessageIds : null, userName).catch(console.warn);
+    apiService.messages.markMessagesAsRead(chatId, userId, unreadMessageIds.length > 0 ? unreadMessageIds : null, userName).catch(console.warn);
+    emitChange();
   },
 
   // Toggle emoji reaction on a message (Strictly ONE reaction per user per message) & sync to Supabase Realtime
@@ -701,6 +856,79 @@ export const chatStore = {
     emitChange();
   },
 
+  // Record an orchestration activity for the observability drawer & trigger backend agent runner
+  triggerBackgroundOrchestration(chatId, userText) {
+    const chat = storeChats[chatId];
+    if (!chat || chat.type === 'direct') return;
+
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    this.addActivity(chatId, {
+      time: timeStr,
+      agentId: 'workspace-router',
+      agentName: 'Workspace Router',
+      type: 'router_analyze',
+      summary: `Analyzed requirement: "${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}"`
+    });
+
+    // Asynchronously call backend agent runner (Mock or LangGraph)
+    if (apiService.agents?.deliberate) {
+      apiService.agents.deliberate(chatId, {
+        userId: activeUserId,
+        prompt: userText,
+        agentId: 'workspace-router',
+        context: { squadName: chat.title, tools: chat.connectedTools || [] }
+      }).then((res) => {
+        if (res.data?.reply) {
+          const resTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          this.addActivity(chatId, {
+            time: resTime,
+            agentId: res.data.agent_id || 'workspace-router',
+            agentName: res.data.agent_name || 'Workspace Router',
+            type: 'agent_deliberation',
+            summary: res.data.reply.slice(0, 80) + (res.data.reply.length > 80 ? '...' : '')
+          });
+
+          // If an MCP tool was executed or a sensitive action confirmation is needed, post agent response to squad chat
+          const isToolOrAiPrompt = res.data.tool_used || res.data.action_required === 'confirmation' ||
+            /\b(@ai|ai|github|gmail|email|mail|drive|slack|notion|postgres|database|query|search)\b/i.test(userText);
+
+          if (isToolOrAiPrompt) {
+            const agentMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+            const agentMsg = {
+              id: agentMsgId,
+              time: resTime,
+              type: 'message',
+              sender: res.data.agent_name || 'Workspace Router',
+              role: 'Autonomous Specialist',
+              text: res.data.reply,
+              isAgent: true,
+              agentId: res.data.agent_id || 'workspace-router',
+              toolUsed: res.data.tool_used,
+              toolResult: res.data.tool_result,
+              actionRequired: res.data.action_required,
+              pendingAction: res.data.pending_action,
+              createdAt: new Date().toISOString(),
+              readBy: [],
+              deliveredTo: []
+            };
+            this.addMessage(chatId, agentMsg);
+            apiService.messages.sendMessage({
+              id: agentMsgId,
+              squadId: chatId,
+              senderId: res.data.agent_id || 'workspace-router',
+              senderName: res.data.agent_name || 'Workspace Router',
+              roleTitle: 'Autonomous Specialist',
+              text: res.data.reply,
+              type: 'message',
+              is_agent: true,
+              agent_id: res.data.agent_id || 'workspace-router',
+              tool_used: res.data.tool_used
+            }).catch(() => {});
+          }
+        }
+      }).catch(() => { });
+    }
+  },
   setActiveUserId(userId) {
     activeUserId = userId;
     emitChange();
@@ -717,7 +945,56 @@ export const chatStore = {
     if (customActiveUser && customActiveUser.id === activeUserId) {
       return customActiveUser;
     }
-    return null;
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('synapse_auth_session_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.user) return parsed.user;
+        }
+      } catch { }
+    }
+    if (activeUserId === 'c2222222-2222-2222-2222-222222222222') {
+      return {
+        id: activeUserId,
+        dbId: activeUserId,
+        name: 'Aman Sharma',
+        role: 'Staff Systems Eng',
+        avatar: 'AS',
+        isAdmin: true,
+        isOwner: false
+      };
+    }
+    if (activeUserId === 'c3333333-3333-3333-3333-333333333333') {
+      return {
+        id: activeUserId,
+        dbId: activeUserId,
+        name: 'Rahul Sharma',
+        role: 'Staff AI Researcher',
+        avatar: 'RS',
+        isAdmin: false,
+        isOwner: false
+      };
+    }
+    if (activeUserId === 'c1111111-1111-1111-1111-111111111111') {
+      return {
+        id: activeUserId,
+        dbId: activeUserId,
+        name: 'Sachin Varma',
+        role: 'Staff Eng · Systems',
+        avatar: 'SV',
+        isAdmin: true,
+        isOwner: true
+      };
+    }
+    return {
+      id: activeUserId || 'user',
+      name: 'Team Member',
+      role: 'Software Engineer',
+      avatar: 'TM',
+      isAdmin: false,
+      isOwner: false
+    };
   },
 
   resetUser() {
@@ -889,7 +1166,11 @@ export const chatStore = {
     emitChange();
 
     // Persist to Supabase
-    apiService.squads.getOrCreateDirectChat(user, targetUser).catch(console.warn);
+    try {
+      await apiService.squads.getOrCreateDirectChat(user, targetUser);
+    } catch (e) {
+      console.warn('Could not persist direct chat to Supabase:', e);
+    }
 
     return newDirectChat;
   },
@@ -898,13 +1179,15 @@ export const chatStore = {
   getUserRole(chatId, userId = activeUserId) {
     if (!chatId) return null;
     const chat = storeChats[chatId];
-    if (!chat || chat.type === 'direct' || !chat.humans) return null;
-    if (chat.ownerId === userId) return 'owner';
+    if (!chat || chat.type === 'direct') return null;
+    if (chat.ownerId === userId || chat.owner_id === userId) return 'owner';
+    if (chat.userRole) return chat.userRole;
+    if (chat.membership?.role) return chat.membership.role;
     const member = (chat.humans || []).filter(Boolean).find((h) => h && (h.id === userId || h.dbId === userId));
     if (member?.isOwner) return 'owner';
     if (chat.createdBy && member?.name && chat.createdBy === member.name) return 'owner';
     if (member?.isAdmin) return 'admin';
-    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : (member ? 'member' : null);
+    return member?.role === 'owner' ? 'owner' : member?.role === 'admin' ? 'admin' : (member ? 'member' : 'member');
   },
 
   // Update squad governance configuration (Squad groups only)

@@ -13,6 +13,8 @@ const SettingsWorkspace = lazy(() => import('./components/SettingsWorkspace'));
 const TasksWorkspace = lazy(() => import('./components/TasksWorkspace'));
 const StatusObservabilityWorkspace = lazy(() => import('./components/StatusObservabilityWorkspace'));
 const FilesWorkspace = lazy(() => import('./components/FilesWorkspace'));
+const IntegrationsWorkspace = lazy(() => import('./components/IntegrationsWorkspace'));
+const WorkspacesWorkspace = lazy(() => import('./components/WorkspacesWorkspace'));
 
 function WorkspaceLoadingFallback() {
   return (
@@ -31,11 +33,21 @@ function WorkspaceLoadingFallback() {
 
 export default function App() {
   const [activeView, setActiveView] = useState('chat'); // 'chat' | 'calls' | 'settings' | 'status' | 'workspaces' | 'tasks' | 'files' | 'integrations'
+  const [requestedChatId, setRequestedChatId] = useState(null);
   const auth = useAuthStore();
   const isAuthenticated = auth.isAuthenticated();
   const isAuthInitializing = auth.isInitializing?.();
   const currentUser = auth.getCurrentUser();
   const [syncState, setSyncState] = useState(syncManager.getSnapshot());
+
+  // Listen for programmatic workspace navigation events
+  useEffect(() => {
+    const handleNav = (e) => {
+      if (e.detail?.view) setActiveView(e.detail.view);
+    };
+    window.addEventListener('synapse:navigate', handleNav);
+    return () => window.removeEventListener('synapse:navigate', handleNav);
+  }, []);
 
   // Initialize unified cross-device sync manager on login and fetch fresh profile from Supabase
   useEffect(() => {
@@ -52,6 +64,23 @@ export default function App() {
       };
     }
   }, [currentUser?.id]);
+
+  // Apply accessibility classes based on user preferences
+  useEffect(() => {
+    const toggles = currentUser?.preferences?.toggles || {};
+    if (typeof document !== 'undefined') {
+      if (toggles.reducedMotion) {
+        document.documentElement.classList.add('reduced-motion');
+      } else {
+        document.documentElement.classList.remove('reduced-motion');
+      }
+      if (toggles.highContrast) {
+        document.documentElement.classList.add('high-contrast');
+      } else {
+        document.documentElement.classList.remove('high-contrast');
+      }
+    }
+  }, [currentUser?.preferences?.toggles?.reducedMotion, currentUser?.preferences?.toggles?.highContrast]);
 
   if (!isSupabaseConfigured) {
     return (
@@ -120,72 +149,53 @@ export default function App() {
         </div>
       )}
 
-      {/* 2. Main Content Dynamic Views wrapped in ErrorBoundary and Suspense */}
-      <ErrorBoundary onReset={() => setActiveView('chat')}>
-        <Suspense fallback={<WorkspaceLoadingFallback />}>
-          {activeView === 'chat' && (
-            <AccidentDetectionChat onNavigateCalls={() => setActiveView('calls')} />
-          )}
+      {/* 2. Persistent Primary Chat View (Maintains active chat, scroll, and real-time state across workspace tab switches) */}
+      <div className={activeView === 'chat' ? 'h-full w-full' : 'hidden'}>
+        <AccidentDetectionChat
+          requestedChatId={requestedChatId}
+          onNavigateCalls={() => setActiveView('calls')}
+        />
+      </div>
 
-          {activeView === 'calls' && (
-            <CallsWorkspace onNavigateChat={() => setActiveView('chat')} />
-          )}
+      {/* 3. Dynamic Secondary Workspaces wrapped in ErrorBoundary and Suspense */}
+      {activeView !== 'chat' && (
+        <ErrorBoundary onReset={() => setActiveView('chat')}>
+          <Suspense fallback={<WorkspaceLoadingFallback />}>
+            {activeView === 'workspaces' && (
+              <WorkspacesWorkspace
+                onOpenProjectChat={(squadId) => {
+                  setRequestedChatId(squadId);
+                  setActiveView('chat');
+                }}
+              />
+            )}
 
-          {activeView === 'settings' && (
-            <SettingsWorkspace />
-          )}
+            {activeView === 'calls' && (
+              <CallsWorkspace onNavigateChat={() => setActiveView('chat')} />
+            )}
 
-          {activeView === 'tasks' && (
-            <TasksWorkspace />
-          )}
+            {activeView === 'settings' && (
+              <SettingsWorkspace />
+            )}
 
-          {activeView === 'status' && (
-            <StatusObservabilityWorkspace />
-          )}
+            {activeView === 'tasks' && (
+              <TasksWorkspace />
+            )}
 
-          {activeView === 'files' && (
-            <FilesWorkspace />
-          )}
+            {activeView === 'status' && (
+              <StatusObservabilityWorkspace />
+            )}
 
-          {/* Additional Fallback Views */}
-          {['workspaces', 'integrations'].includes(activeView) && (
-            <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
-              <div className="p-space-lg max-w-md w-full bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-sm space-y-space-md">
-                <div className="w-14 h-14 rounded-2xl glass-icon-badge text-primary flex items-center justify-center mx-auto shadow-md">
-                  <span className="material-symbols-outlined text-[32px]">
-                    {activeView === 'workspaces' ? 'folder_supervised' : 'extension'}
-                  </span>
-                </div>
-                <div>
-                  <h2 className="font-headline-md text-headline-md font-semibold text-on-surface capitalize">
-                    {activeView} Workspace
-                  </h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                    {activeView === 'workspaces'
-                      ? 'Shared agent workspaces are not connected yet.'
-                      : 'External MCP & third-party integrations are not connected yet.'}
-                  </p>
-                </div>
-                <div className="p-space-sm bg-surface-container-low rounded-lg text-left text-body-sm font-code-sm text-on-surface-variant space-y-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-on-surface-variant">
-                    <span className="w-2 h-2 rounded-full bg-outline-variant"></span>
-                    <span>Status: Not connected yet</span>
-                  </div>
-                  <p>No live agent nodes or MCP ingress configured.</p>
-                </div>
-                <div className="flex justify-center gap-2">
-                  <button
-                    onClick={() => setActiveView('chat')}
-                    className="px-4 py-2 rounded-xl glass-icon-btn-active text-white font-label-md shadow-sm transition-all"
-                  >
-                    Back to Chats
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </Suspense>
-      </ErrorBoundary>
+            {activeView === 'files' && (
+              <FilesWorkspace />
+            )}
+
+            {activeView === 'integrations' && (
+              <IntegrationsWorkspace />
+            )}
+          </Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

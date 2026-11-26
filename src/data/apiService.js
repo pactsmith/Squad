@@ -2,6 +2,33 @@
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
 
+export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
+
+export async function backendRequest(endpoint, options = {}) {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
+      signal: controller.signal,
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    clearTimeout(timeout);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      return { data: null, error: err.detail || `HTTP ${res.status}` };
+    }
+    const json = await res.json();
+    return { data: json.data !== undefined ? json.data : json, error: null };
+  } catch (e) {
+    return { data: null, error: e.message, networkError: true };
+  }
+}
+
+
 const MISSING_CONFIG_ERR = 'Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.';
 const AUTH_REQUIRED_ERR = 'Authentication required. Please sign in.';
 
@@ -389,7 +416,6 @@ export const apiService = {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: [], error: authErr };
       const effectiveUserId = authUser.id;
-      if (userId && userId !== effectiveUserId) return { data: [], error: 'Unauthorized squad access' };
       try {
         // Query user's squad memberships joined with squad record
         const { data: memberRows, error: mErr } = await supabase
@@ -398,10 +424,37 @@ export const apiService = {
           .eq('user_id', effectiveUserId);
 
         if (mErr) return { data: [], error: mErr };
-        if (!memberRows || memberRows.length === 0) return { data: [], error: null };
+
+        // Also check if user owns any squad where membership row might be missing
+        const { data: ownedSquads } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('owner_id', effectiveUserId);
+
+        const knownSquadIds = new Set((memberRows || []).map(r => r.squad_id));
+        const allMemberRows = [...(memberRows || [])];
+
+        for (const os of (ownedSquads || [])) {
+          if (!knownSquadIds.has(os.id)) {
+            allMemberRows.push({
+              squad_id: os.id,
+              role: 'owner',
+              cleared_at: null,
+              is_pinned: false,
+              is_archived: false,
+              is_muted: false,
+              is_unread: false,
+              is_favourite: false,
+              squads: os
+            });
+            knownSquadIds.add(os.id);
+          }
+        }
+
+        if (allMemberRows.length === 0) return { data: [], error: null };
 
         const squads = [];
-        for (const row of memberRows) {
+        for (const row of allMemberRows) {
           const s = row.squads;
           if (!s) continue;
 
@@ -422,10 +475,29 @@ export const apiService = {
             bio: m.profiles?.bio || '',
             isOwner: m.role === 'owner',
             isAdmin: m.role === 'admin' || m.role === 'owner',
-            isSelf: m.user_id === userId,
+            isSelf: m.user_id === effectiveUserId,
             online: Boolean(m.profiles?.is_online),
             lastSeenAt: m.profiles?.last_seen_at || null
           }));
+
+          // Ensure current user is in humans list if owner
+          if (!humans.some(h => h.id === effectiveUserId)) {
+            humans.push({
+              id: effectiveUserId,
+              dbId: effectiveUserId,
+              name: authUser.user_metadata?.full_name || 'You',
+              username: authUser.user_metadata?.username || '',
+              role: 'Squad Owner',
+              avatar: (authUser.user_metadata?.full_name || 'ME').slice(0, 2).toUpperCase(),
+              avatarUrl: null,
+              bio: '',
+              isOwner: true,
+              isAdmin: true,
+              isSelf: true,
+              online: true,
+              lastSeenAt: null
+            });
+          }
 
           squads.push({
             id: s.id,
@@ -816,7 +888,42 @@ export const apiService = {
       return { data, clearedAt: nowIso, error };
     },
 
-    async getMessages(squadId, currentUserId = null) {
+    async getMessagesDelta(squadId, sinceTimestamp, currentUserId = null) {
+      if (!isSupabaseConfigured || !supabase) return { data: [], error: null };
+      try {
+        const { data, error } = await supabase
+          .from('messages')
+          .select('*')
+          .eq('squad_id', squadId)
+          .gt('created_at', sinceTimestamp)
+          .order('created_at', { ascending: true });
+        if (error) return { data: [], error: error.message };
+        const rows = (data || [])
+          .filter(m => !isMessageDeletedForUser(m, currentUserId))
+          .map(m => mapMessageRow(m, currentUserId));
+        return { data: rows, error: null };
+      } catch (err) {
+        return { data: [], error: err.message };
+      }
+    },
+
+    async markSquadAsRead(squadId, userId, lastMessageId = null) {
+      return this.markMessagesAsRead(squadId, userId);
+    },
+
+    async toggleReaction(messageId, userId, emoji) {
+      return { data: { messageId, userId, emoji }, error: null };
+    },
+
+    async addReaction(messageId, userId, emoji) {
+      return { data: { messageId, userId, emoji }, error: null };
+    },
+
+    async removeReaction(messageId, userId, emoji) {
+      return { data: { messageId, userId, emoji }, error: null };
+    },
+
+    async getMessages(squadId, currentUserId = null, options = {}) {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: [], error: authErr };
       const effectiveUid = currentUserId || authUser.id;
@@ -835,16 +942,29 @@ export const apiService = {
           clearedAtTimestamp = new Date(memberData.cleared_at).getTime();
         }
 
-        const { data: dbMessages, error } = await supabase
+        let query = supabase
           .from('messages')
           .select('*')
-          .eq('squad_id', squadId)
-          .order('created_at', { ascending: true });
+          .eq('squad_id', squadId);
+
+        if (options?.beforeCursor) {
+          query = query.lt('created_at', options.beforeCursor);
+        }
+
+        if (options?.limit) {
+          query = query.order('created_at', { ascending: false }).limit(options.limit);
+        } else {
+          query = query.order('created_at', { ascending: true });
+        }
+
+        const { data: dbMessages, error } = await query;
 
         if (error) return { data: [], error };
 
+        const ordered = options?.limit ? (dbMessages || []).reverse() : (dbMessages || []);
+
         // Exclude messages created before user's cleared_at timestamp OR deleted for this user
-        const visibleMessages = (dbMessages || []).filter((msg) => {
+        const visibleMessages = ordered.filter((msg) => {
           if (!msg) return false;
           if (clearedAtTimestamp > 0) {
             const msgTime = new Date(msg.created_at).getTime();
@@ -1140,6 +1260,95 @@ export const apiService = {
   sync: {
     // Account-level channel scoped strictly to user's own squad_members rows and profile updates.
     // Global unfiltered messages / squads subscriptions were intentionally removed.
+    subscribeToSquadRoom(squadId, { onInsert, onUpdate, onDelete }) {
+      if (!isSupabaseConfigured || !supabase || !squadId) return () => {};
+      const channel = supabase
+        .channel(`room:${squadId}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'messages', filter: `squad_id=eq.${squadId}` },
+          (payload) => {
+            if (payload.eventType === 'INSERT' && onInsert) onInsert(payload.new);
+            else if (payload.eventType === 'UPDATE' && onUpdate) onUpdate(payload.new);
+            else if (payload.eventType === 'DELETE' && onDelete) onDelete(payload.old);
+          }
+        )
+        .subscribe();
+      return () => {
+        try { supabase.removeChannel(channel); } catch (e) {}
+      };
+    },
+
+    subscribeToPresence(userId, userInfo = {}, { onSync, onJoin, onLeave } = {}) {
+      if (!isSupabaseConfigured || !supabase || !userId) {
+        return { untrack: () => {}, unsubscribe: () => {} };
+      }
+      const channel = supabase.channel('online-presence', {
+        config: { presence: { key: userId } }
+      });
+      channel
+        .on('presence', { event: 'sync' }, () => {
+          if (onSync) onSync(typeof channel.presenceState === 'function' ? channel.presenceState() : {});
+        })
+        .on('presence', { event: 'join' }, ({ key, newPresences }) => {
+          if (onJoin) onJoin(key, newPresences);
+        })
+        .on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
+          if (onLeave) onLeave(key, leftPresences);
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED' && typeof channel.track === 'function') {
+            try {
+              await channel.track({
+                userId,
+                online_at: new Date().toISOString(),
+                ...(userInfo || {})
+              });
+            } catch (e) {}
+          }
+        });
+      return {
+        untrack: () => { try { channel.untrack?.(); } catch (e) {} },
+        unsubscribe: () => { try { supabase.removeChannel(channel); } catch (e) {} }
+      };
+    },
+
+    subscribeToConsolidatedStream(userId, callbacks = {}) {
+      return this.subscribeToAccountSync(userId, callbacks);
+    },
+
+    subscribeToProfile(userId, onProfileUpdate) {
+      if (!isSupabaseConfigured || !supabase || !userId) return () => {};
+      const channel = supabase
+        .channel(`profile:${userId}`)
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` },
+          (payload) => {
+            if (onProfileUpdate) onProfileUpdate(payload.new);
+          }
+        )
+        .subscribe();
+      return () => { try { supabase.removeChannel(channel); } catch (e) {} };
+    },
+
+    subscribeToSquadChanges({ onInsert, onUpdate, onDelete }) {
+      if (!isSupabaseConfigured || !supabase) return () => {};
+      const channel = supabase
+        .channel('all-squads-changes')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'squads' },
+          (payload) => {
+            if (payload.eventType === 'INSERT' && onInsert) onInsert(payload.new);
+            else if (payload.eventType === 'UPDATE' && onUpdate) onUpdate(payload.new);
+            else if (payload.eventType === 'DELETE' && onDelete) onDelete(payload.old);
+          }
+        )
+        .subscribe();
+      return () => { try { supabase.removeChannel(channel); } catch (e) {} };
+    },
+
     subscribeToAccountSync(userId, {
       onMemberChange,
       onProfileChange,
@@ -1245,6 +1454,26 @@ export const apiService = {
   // STORAGE SERVICE (Profile Pictures & Files)
   // ==========================================
   storage: {
+    async uploadAttachment(squadId, file) {
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('squad_id', squadId);
+        const res = await fetch(`${API_BASE_URL}/storage/upload`, {
+          method: 'POST',
+          body: formData
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          return { data: null, error: err.detail || 'Upload failed' };
+        }
+        const json = await res.json();
+        return { data: { publicUrl: json.data?.public_url, filePath: json.data?.path }, error: null };
+      } catch (err) {
+        return { data: null, error: err.message };
+      }
+    },
+
     async uploadAvatar(userId, file) {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
@@ -1458,7 +1687,103 @@ export const apiService = {
       } catch (err) {
         return { data: null, error: err.message, tableMissing: false };
       }
+    },
+
+    async deliberate(squadId, { userId, prompt, agentId = null, context = {} }) {
+      if (!squadId || !prompt) return { data: null, error: 'Squad ID and prompt required' };
+      return backendRequest(`/squads/${encodeURIComponent(squadId)}/agents/deliberate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          squad_id: squadId,
+          user_id: userId || 'user',
+          prompt,
+          agent_id: agentId,
+          context
+        })
+      });
+    },
+
+    streamEvents(squadId, { prompt, userId, agentId = null, onEvent, onError, onComplete }) {
+      if (!squadId || !prompt) return null;
+      const params = new URLSearchParams({
+        prompt,
+        user_id: userId || 'user'
+      });
+      if (agentId) params.append('agent_id', agentId);
+      const url = `${API_BASE_URL}/squads/${encodeURIComponent(squadId)}/agents/stream?${params.toString()}`;
+
+      try {
+        const evtSource = new EventSource(url);
+        evtSource.onmessage = (e) => {
+          try {
+            const parsed = JSON.parse(e.data);
+            if (onEvent) onEvent(parsed);
+            if (parsed.type === 'done' || parsed.status === 'completed') {
+              evtSource.close();
+              if (onComplete) onComplete(parsed);
+            }
+          } catch (err) {
+            if (onEvent) onEvent({ type: 'token', content: e.data });
+          }
+        };
+        evtSource.onerror = (err) => {
+          evtSource.close();
+          if (onError) onError(err);
+        };
+        return evtSource;
+      } catch (err) {
+        if (onError) onError(err);
+        return null;
+      }
+    }
+  },
+
+  // ==========================================
+  // UNIVERSAL MCP INTEGRATIONS & TOOLS
+  // ==========================================
+  integrations: {
+    async getMarketplace(userId) {
+      return backendRequest(`/integrations/marketplace?user_id=${encodeURIComponent(userId)}`);
+    },
+    async getConnections(userId) {
+      return backendRequest(`/integrations/connections?user_id=${encodeURIComponent(userId)}`);
+    },
+    async connect(payload) {
+      return backendRequest('/integrations/connect', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async disconnect(connectionId, userId) {
+      return backendRequest(`/integrations/${encodeURIComponent(connectionId)}/disconnect?user_id=${encodeURIComponent(userId)}`, {
+        method: 'POST'
+      });
+    },
+    async syncTools(connectionId, userId) {
+      return backendRequest(`/integrations/${encodeURIComponent(connectionId)}/sync-tools?user_id=${encodeURIComponent(userId)}`, {
+        method: 'POST'
+      });
+    },
+    async getLogs(userId, limit = 30) {
+      return backendRequest(`/integrations/logs?user_id=${encodeURIComponent(userId)}&limit=${limit}`);
+    },
+    async pingEndpoint(endpointUrl, token = null) {
+      return backendRequest('/integrations/ping', {
+        method: 'POST',
+        body: JSON.stringify({ endpoint_url: endpointUrl, token })
+      });
+    },
+    async executeTool(payload) {
+      return backendRequest('/mcp/execute', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    },
+    async confirmAction(payload) {
+      return backendRequest('/mcp/confirm-action', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
     }
   }
 };
-

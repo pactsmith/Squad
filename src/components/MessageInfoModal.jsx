@@ -56,34 +56,39 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
   if (!message) return null;
 
   const currentUid = currentUser?.id || currentUser?.dbId || 'user';
-  const senderId = message.senderId || (message.isSelf ? currentUid : null);
-  const isSelf = message.isSelf || message.senderId === currentUid || message.sender === currentUser?.name;
+  const senderId = message.senderId || message.sender_id || (message.isSelf ? currentUid : null);
+  const isSelf = message.isSelf || message.senderId === currentUid || message.sender_id === currentUid || message.sender === currentUser?.name;
 
   // Sent timestamp (Local Time)
-  const sentFormatted = formatDateTime(message.createdAt) || {
+  const sentFormatted = formatDateTime(message.createdAt || message.created_at) || {
     time: message.time || 'Just now',
     dateLabel: 'Today',
     full: `Today, ${message.time || 'Just now'}`
   };
 
   // Readers and Delivered list (strictly excluding the sender)
-  const readers = (Array.isArray(message.readBy) ? message.readBy : []).filter(
-    (r) => r && r.user_id !== senderId && r.user_name !== message.sender
+  const rawReadBy = Array.isArray(message.readBy) ? message.readBy : Array.isArray(message.read_by) ? message.read_by : [];
+  const rawDeliveredTo = Array.isArray(message.deliveredTo) ? message.deliveredTo : Array.isArray(message.delivered_to) ? message.delivered_to : [];
+
+  const readers = rawReadBy.filter(
+    (r) => r && (r.user_id !== senderId && r.userId !== senderId) && (r.user_name !== message.sender && r.userName !== message.sender)
   );
-  const delivered = (Array.isArray(message.deliveredTo) ? message.deliveredTo : []).filter(
-    (d) => d && d.user_id !== senderId && d.user_name !== message.sender
+  const delivered = rawDeliveredTo.filter(
+    (d) => d && (d.user_id !== senderId && d.userId !== senderId) && (d.user_name !== message.sender && d.userName !== message.sender)
   );
 
   const isRead = readers.length > 0;
   const isDelivered = delivered.length > 0 || isRead; // Reading implies delivery
 
   // Read timestamp formatted in local timezone
-  const readFormatted = isRead && readers[0]?.read_at ? formatDateTime(readers[0].read_at) : null;
+  const firstReadIso = readers[0]?.read_at || readers[0]?.readAt;
+  const readFormatted = isRead && firstReadIso ? formatDateTime(firstReadIso) : null;
 
   // Delivered timestamp formatted in local timezone
-  const delivIso = (delivered.length > 0 && delivered[0]?.delivered_at)
-    ? delivered[0].delivered_at
-    : (isRead && readers[0]?.read_at ? readers[0].read_at : null);
+  const firstDelivIso = delivered[0]?.delivered_at || delivered[0]?.deliveredAt;
+  const delivIso = (delivered.length > 0 && firstDelivIso)
+    ? firstDelivIso
+    : (isRead && firstReadIso ? firstReadIso : null);
   const deliveredFormatted = delivIso ? formatDateTime(delivIso) : null;
 
   return (
@@ -164,7 +169,7 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
                 {isRead 
-                  ? `${readFormatted.dateLabel} · Read by ${readers.map((r) => r.user_name || 'Recipient').join(', ')}`
+                  ? `${readFormatted.dateLabel} · Read by ${readers.map((r) => r.user_name || r.userName || 'Recipient').join(', ')}`
                   : 'Not read yet'}
               </p>
             </div>
@@ -194,7 +199,7 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
               </div>
               <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
                 {isDelivered 
-                  ? `${deliveredFormatted.dateLabel} · Delivered to ${delivered.length > 0 ? delivered.map((d) => d.user_name || 'Recipient').join(', ') : (readers[0]?.user_name || 'Recipient')}`
+                  ? `${deliveredFormatted.dateLabel} · Delivered to ${delivered.length > 0 ? delivered.map((d) => d.user_name || d.userName || 'Recipient').join(', ') : (readers[0]?.user_name || readers[0]?.userName || 'Recipient')}`
                   : 'Delivered to server · Waiting for recipient device'}
               </p>
             </div>
