@@ -1,5 +1,5 @@
 // Cross-Device Synchronization Manager for Synapse / Squad
-// Provides Telegram / Discord / WhatsApp-grade realtime cross-device synchronization
+// Provides enterprise-grade realtime cross-device synchronization
 // Manages:
 // 1. Unified Realtime WebSocket subscription for squad_members, squads, messages, and profiles
 // 2. Offline change queuing with localStorage persistence and automatic background replay

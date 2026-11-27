@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 /**
- * WhatsApp-style Forward Message Modal
+ * Forward Message Modal
  * Forwards a message to any squad, group, or direct contact chat.
  */
 export default function ForwardMessageModal({ message, allChats = {}, currentChatId, onForward, onClose }) {

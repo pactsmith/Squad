@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 
 /**
- * WhatsApp-style Context / Dropdown Menu for Chat List Items
+ * Context / Dropdown Menu for Chat List Items
  * Appears on:
  * 1. Left-clicking the hover chevron (down-arrow) button on a chat item
  * 2. Right-clicking (contextmenu) anywhere on a chat item

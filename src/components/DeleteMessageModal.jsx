@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 /**
- * WhatsApp-style Delete Message Modal
+ * Delete Message Modal
  * Offers:
  * 1. "Delete for me" (Message is removed ONLY for this user; remains visible for all other participants)
  * 2. "Delete for everyone" (Only shown if user sent the message or is an admin/owner; removes for all participants)
@@ -69,7 +69,7 @@ export default function DeleteMessageModal({
           "{message.text || 'Message'}"
         </div>
 
-        {/* Action Buttons: Vertical WhatsApp style */}
+        {/* Action Buttons: Vertical layout */}
         <div className="pt-2 border-t border-surface-container flex flex-col gap-2">
           {canDeleteForEveryone && (
             <button

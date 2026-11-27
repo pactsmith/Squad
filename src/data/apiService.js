@@ -1037,7 +1037,7 @@ export const apiService = {
       return { data, error };
     },
 
-    // Per-user chat clearing isolation (WhatsApp/Telegram model)
+    // Per-user chat clearing isolation (per-user timeline model)
     async clearChatForUser(squadId, userId) {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };

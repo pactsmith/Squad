@@ -46,7 +46,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
 
-  // WhatsApp-style Chat Context Menu & Toast State
+  // Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
   const [toastMessage, setToastMessage] = useState('');
   const [toastVariant, setToastVariant] = useState('success'); // 'success' | 'error'
@@ -146,7 +146,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const [feedbackSubmittingIds, setFeedbackSubmittingIds] = useState(new Set());
   const [feedbackErrorByMessage, setFeedbackErrorByMessage] = useState({});
 
-  // WhatsApp-style Message Context Menu, Modals & Actions State
+  // Message Context Menu, Modals & Actions State
   const [messageContextMenuState, setMessageContextMenuState] = useState(null); // { message, position: { x, y } } | null
   const [messageInfoModal, setMessageInfoModal] = useState(null); // message | null
   const [forwardModal, setForwardModal] = useState(null); // message | null
@@ -772,7 +772,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     }
   };
 
-  // WhatsApp-style Message Context Menu Action Router
+  // Message Context Menu Action Router
   const handleMessageAction = async (action, msg) => {
     switch (action) {
       case 'info':
@@ -833,7 +833,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     }
   };
 
-  // WhatsApp-style Delete Message Handlers:
+  // Delete Message Handlers:
   // 1. Delete for Me: Message disappears ONLY for current user
   const handleDeleteForMe = async (msg, targetChatId = selectedChat) => {
     const chatId = targetChatId || selectedChat || currentChat?.id;
@@ -1072,7 +1072,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     }
   };
 
-  // WhatsApp-style context menu triggers and handlers
+  // Context menu triggers and handlers
   const handleOpenChatMenu = (chat, e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -1205,7 +1205,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || (c.unreadCount > 0) || c.isWarning)).length;
   const projectsCount = chatsList.filter((c) => c && !c.isArchived && (c.type === 'group' || c.type === 'project' || (c.tags && c.tags.includes('Project')))).length;
 
-  // Helper to extract the most recent activity timestamp for reliable WhatsApp-style sorting
+  // Helper to extract the most recent activity timestamp for reliable activity-based sorting
   const getChatTimestamp = (c) => {
     if (!c) return 0;
     if (c.lastActivity) {
@@ -1362,7 +1362,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             })}
           </div>
 
-          {/* WhatsApp-style Archived Row entry when archived chats exist */}
+          {/* Archived Row entry when archived chats exist */}
           {archivedCount > 0 && activeTab !== 'archived' && (
             <button
               onClick={() => setActiveTab('archived')}
@@ -1511,7 +1511,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     </span>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || ''}</span>
-                      {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
+                      {/* Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                       <button
                         onClick={(e) => handleOpenChatMenu(chat, e)}
                         className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface"
@@ -1960,7 +1960,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           </div>
         )}
 
-        {/* PINNED MESSAGE BANNER (WhatsApp / Telegram style) */}
+        {/* PINNED MESSAGE BANNER */}
         {pinnedMessage && (
           <div 
             onClick={() => {
@@ -2099,7 +2099,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             return msg.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase()) ||
               msg.sender?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase());
           }).map((msg) => {
-            // CALL EVENT IN CONVERSATION TIMELINE (Like WhatsApp)
+            // CALL EVENT IN CONVERSATION TIMELINE
             if (msg.type === 'call-event') {
               const isMissed = msg.status === 'missed';
               const isVideo = msg.callType === 'video';
@@ -2360,7 +2360,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                       : 'bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface rounded-[20px] rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                   } p-3.5 sm:p-4 border relative group`}
                 >
-                  {/* Hover Dropdown Chevron Button (WhatsApp style) */}
+                  {/* Hover Dropdown Chevron Button */}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2720,7 +2720,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             </div>
           ) : (
             <div>
-              {/* WhatsApp-style Replying Quote Banner */}
+              {/* Replying Quote Banner */}
               {replyingTo && (
                 <div className="mb-2 p-2.5 rounded-2xl bg-surface-container-low border-l-4 border-l-primary border border-surface-container/70 flex items-center justify-between gap-3 shadow-xs animate-in slide-in-from-bottom-2 duration-150">
                   <div className="min-w-0 flex items-center gap-2">
@@ -3350,7 +3350,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         />
       )}
 
-      {/* WHATSAPP-STYLE CHAT CONTEXT / DROPDOWN MENU */}
+      {/* CHAT CONTEXT / DROPDOWN MENU */}
       {contextMenuState && (
         <ChatContextMenu
           chat={contextMenuState.chat}
@@ -3360,7 +3360,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         />
       )}
 
-      {/* WHATSAPP-STYLE MESSAGE CONTEXT / DROPDOWN MENU */}
+      {/* MESSAGE CONTEXT / DROPDOWN MENU */}
       {messageContextMenuState && (
         <MessageContextMenu
           message={messageContextMenuState.message}
@@ -3412,7 +3412,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         />
       )}
 
-      {/* WHATSAPP-STYLE DELETE MESSAGE MODAL */}
+      {/* DELETE MESSAGE MODAL */}
       {deleteMessageModalState && (
         <DeleteMessageModal
           isOpen={Boolean(deleteMessageModalState)}

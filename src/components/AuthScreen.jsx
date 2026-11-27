@@ -121,7 +121,7 @@ export default function AuthScreen({ onAuthenticated }) {
             </h1>
 
             <p className="text-xs xl:text-sm text-on-surface-variant leading-relaxed font-body-md">
-              A WhatsApp-grade engineering workspace combining clean team conversations with background multi-agent routing, dynamic specialist invokers, and cryptographic human sign-off safety gates.
+              An enterprise-grade engineering workspace combining clean team conversations with background multi-agent routing, dynamic specialist invokers, and cryptographic human sign-off safety gates.
             </p>
           </div>
 

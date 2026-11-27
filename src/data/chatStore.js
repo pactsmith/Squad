@@ -1013,7 +1013,7 @@ export const chatStore = {
     return nextTags;
   },
 
-  // Clear messages from chat for the active user only (WhatsApp/Telegram per-user isolation)
+  // Clear messages from chat for the active user only (per-user isolation)
   clearChat(chatId, userId = activeUserId) {
     if (!storeChats[chatId]) return;
     const nowIso = new Date().toISOString();

@@ -1,7 +1,7 @@
 // Time and Presence Formatting Utilities for Synapse / Squad
 
 /**
- * Format a last-seen ISO timestamp into a WhatsApp/Telegram-style humanized label.
+ * Format a last-seen ISO timestamp into a humanized label.
  * - Just now (< 1 min)
  * - X mins ago (< 60 mins)
  * - Today at HH:MM AM/PM
