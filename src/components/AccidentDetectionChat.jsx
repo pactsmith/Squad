@@ -568,6 +568,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
     const optimisticMsg = {
       id: clientMsgId,
+      clientMsgId,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'message',
       sender: currentUser.name,
@@ -578,7 +579,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       readBy: [],
       deliveredTo: [],
       createdAt: new Date().toISOString(),
-      isSelf: true
+      isSelf: true,
+      status: 'sending'
     };
 
     // 1. Optimistic local update
@@ -598,18 +600,121 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
     // 2. Persist to Supabase backend or queue if offline
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      store.markMessageFailed(selectedChat, clientMsgId, {
+        error: 'Network unavailable. Queued to send when online.',
+        errorType: 'network',
+        status: 0,
+        isRetryable: true
+      });
       syncManager.queueAction('SEND_MESSAGE', messagePayload);
       showToastFeedback('Offline · Message queued for delivery');
       setIsSending(false);
-    } else {
-      const { error } = await apiService.messages.sendMessage(messagePayload);
-      setIsSending(false);
+      return;
+    }
 
-      if (error) {
-        console.warn('Failed to send message to Supabase, queued for retry:', error);
-        syncManager.queueAction('SEND_MESSAGE', messagePayload);
-        showToastFeedback('Network interrupted · Message queued to retry');
+    const res = await apiService.messages.sendMessage(messagePayload);
+    setIsSending(false);
+
+    if (res?.data && !res?.error) {
+      store.reconcileMessage(selectedChat, clientMsgId, res.data);
+      if (Array.isArray(res.agentReplies)) {
+        for (const rep of res.agentReplies) {
+          store.addMessage(selectedChat, rep);
+        }
       }
+    } else {
+      const err = res || {};
+      const errorMsg = err.error || 'Failed to send message';
+      const errorType = err.errorType || 'server_error';
+
+      if (errorType === 'network') {
+        syncManager.queueAction('SEND_MESSAGE', messagePayload);
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType: 'network',
+          status: err.status || 0,
+          isRetryable: true
+        });
+        showToastFeedback('Network unavailable · Message queued to retry');
+      } else if (errorType === 'timeout') {
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType: 'timeout',
+          status: 408,
+          isRetryable: true
+        });
+        showToastFeedback('Request timed out · Tap Retry to try again');
+      } else if (errorType === 'server_error') {
+        // HTTP 500 error: Do NOT queue for background loop! Visible failed state with manual retry!
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType: 'server_error',
+          status: err.status || 500,
+          isRetryable: true
+        });
+        showToastFeedback(`Backend error (${err.status || 500}) · Tap Retry to try again`);
+      } else {
+        // Permanent client error: 400, 401, 403, 404
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType,
+          status: err.status || 400,
+          isRetryable: false
+        });
+        showToastFeedback(errorMsg);
+      }
+    }
+  };
+
+  // Handle manual retry of a failed message
+  const handleRetryMessage = async (msg) => {
+    if (!msg || !selectedChat) return;
+    const clientMsgId = msg.clientMsgId || msg.id;
+
+    store.markMessageSending(selectedChat, clientMsgId);
+
+    const messagePayload = {
+      id: clientMsgId,
+      squadId: selectedChat,
+      senderId: currentUser.id || currentUser.dbId || 'user',
+      senderName: currentUser.name,
+      roleTitle: msg.role || 'Member',
+      text: msg.text,
+      type: msg.type || 'message',
+      replyTo: msg.replyTo || null
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      store.markMessageFailed(selectedChat, clientMsgId, {
+        error: 'Network unavailable. Tap retry when connected.',
+        errorType: 'network',
+        status: 0,
+        isRetryable: true
+      });
+      showToastFeedback('Still offline · Tap retry when connected');
+      return;
+    }
+
+    const res = await apiService.messages.sendMessage(messagePayload);
+    if (res?.data && !res?.error) {
+      store.reconcileMessage(selectedChat, clientMsgId, res.data);
+      showToastFeedback('Message sent successfully');
+      if (Array.isArray(res.agentReplies)) {
+        for (const rep of res.agentReplies) {
+          store.addMessage(selectedChat, rep);
+        }
+      }
+    } else {
+      const err = res || {};
+      const errorMsg = err.error || 'Retry failed';
+      const errorType = err.errorType || 'server_error';
+      store.markMessageFailed(selectedChat, clientMsgId, {
+        error: errorMsg,
+        errorType,
+        status: err.status || 500,
+        isRetryable: Boolean(err.isRetryable)
+      });
+      showToastFeedback(`Retry failed: ${errorMsg}`);
     }
   };
 
@@ -2157,7 +2262,9 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     });
                   }}
                   className={`max-w-xl sm:max-w-2xl ${
-                    msg.isSelf
+                    msg.status === 'failed'
+                      ? 'bg-red-950/85 border-red-500 text-red-100 rounded-[20px] rounded-br-[4px] shadow-[0_4px_20px_rgba(239,68,68,0.3)]'
+                      : msg.isSelf
                       ? 'bg-primary text-on-primary border-white/40 rounded-[20px] rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]'
                       : 'bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface rounded-[20px] rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                   } p-3.5 sm:p-4 border relative group`}
@@ -2246,6 +2353,44 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
                   <p className={`font-body-md text-body-md leading-relaxed whitespace-pre-line ${msg.isSelf ? 'text-on-primary' : 'text-on-surface'}`}>{msg.text}</p>
 
+                  {/* Failed state error badge and manual Retry action */}
+                  {msg.status === 'failed' && (
+                    <div className="mt-2.5 pt-2 border-t border-red-500/40 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-xs text-red-200">
+                        <span className="material-symbols-outlined text-[16px] text-red-400">error</span>
+                        <span className="font-medium line-clamp-1">{msg.error || 'Failed to send'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {msg.isRetryable !== false && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRetryMessage(msg);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-label-md text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                            title="Retry sending message"
+                          >
+                            <span className="material-symbols-outlined text-[14px]">refresh</span>
+                            <span>Retry</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            store.deleteMessage(selectedChat, msg.id);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-surface-container-high/60 hover:bg-surface-container-highest text-red-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Discard failed message"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">delete</span>
+                          <span>Discard</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Message Reactions Pills */}
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -2292,7 +2437,23 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     })}
                   </div>
 
-                  {msg.isSelf && (() => {
+                  {msg.isSelf && msg.status !== 'failed' && (() => {
+                    if (msg.status === 'sending' || msg.status === 'pending') {
+                      return (
+                        <div className="flex items-center justify-end gap-1 mt-1">
+                          <span 
+                            className="text-[11px] text-on-primary/70 italic flex items-center gap-1 font-body-sm"
+                            title="Sending to server..."
+                          >
+                            <span className="material-symbols-outlined text-[13px] animate-spin">
+                              progress_activity
+                            </span>
+                            <span>Sending...</span>
+                          </span>
+                        </div>
+                      );
+                    }
+
                     const currentUid = currentUser?.id || currentUser?.dbId || 'user';
                     const rawReadBy = Array.isArray(msg.readBy) ? msg.readBy : Array.isArray(msg.read_by) ? msg.read_by : [];
                     const rawDeliveredTo = Array.isArray(msg.deliveredTo) ? msg.deliveredTo : Array.isArray(msg.delivered_to) ? msg.delivered_to : [];

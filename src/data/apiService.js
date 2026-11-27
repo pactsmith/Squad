@@ -5,9 +5,26 @@ import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from 
 export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
 
 export async function backendRequest(endpoint, options = {}) {
+  // 1. Explicit browser offline check
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      data: null,
+      error: 'Network unavailable. You are currently offline.',
+      status: 0,
+      errorType: 'network',
+      isNetworkError: true,
+      isTimeout: false,
+      isRetryable: true
+    };
+  }
+
+  let controller;
+  let timeoutId;
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    controller = new AbortController();
+    const timeoutMs = options.timeoutMs || 15000;
+    timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
     const res = await fetch(`${API_BASE_URL}${endpoint}`, {
       signal: controller.signal,
       ...options,
@@ -16,15 +33,81 @@ export async function backendRequest(endpoint, options = {}) {
         ...(options.headers || {})
       }
     });
-    clearTimeout(timeout);
+    clearTimeout(timeoutId);
+
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
-      return { data: null, error: err.detail || `HTTP ${res.status}` };
+      const detail = err.detail || err.message || res.statusText || `HTTP ${res.status}`;
+
+      let errorType = 'http_error';
+      let isRetryable = false;
+      let userFriendlyMessage = detail;
+
+      if (res.status === 400) {
+        errorType = 'validation';
+        userFriendlyMessage = detail.includes('HTTP 400') ? detail : `Validation error (HTTP 400): ${detail}`;
+      } else if (res.status === 401) {
+        errorType = 'auth';
+        userFriendlyMessage = 'Authentication required. Please sign in again (HTTP 401).';
+      } else if (res.status === 403) {
+        errorType = 'forbidden';
+        userFriendlyMessage = detail.includes('HTTP 403') ? detail : `Permission denied (HTTP 403): ${detail}`;
+      } else if (res.status === 404) {
+        errorType = 'not_found';
+        userFriendlyMessage = detail.includes('HTTP 404') ? detail : `Squad or resource not found (HTTP 404): ${detail}`;
+      } else if (res.status >= 500) {
+        errorType = 'server_error';
+        isRetryable = true; // Manual retry allowed
+        userFriendlyMessage = detail.includes('HTTP 500') || detail.includes('server')
+          ? `Backend service error (HTTP ${res.status}): ${detail}`
+          : `Backend server error (HTTP ${res.status}). Please try again.`;
+      }
+
+      return {
+        data: null,
+        error: userFriendlyMessage,
+        rawDetail: detail,
+        status: res.status,
+        errorType,
+        isNetworkError: false,
+        isTimeout: false,
+        isRetryable
+      };
     }
+
     const json = await res.json();
-    return { data: json.data !== undefined ? json.data : json, error: null };
+    return {
+      data: json.data !== undefined ? json.data : json,
+      error: null,
+      status: res.status,
+      errorType: null,
+      isNetworkError: false,
+      isTimeout: false,
+      isRetryable: false
+    };
   } catch (e) {
-    return { data: null, error: e.message, networkError: true };
+    if (timeoutId) clearTimeout(timeoutId);
+    const isAbort = e.name === 'AbortError' || controller?.signal?.aborted;
+    if (isAbort) {
+      return {
+        data: null,
+        error: 'Request timed out. Server took too long to respond.',
+        status: 408,
+        errorType: 'timeout',
+        isNetworkError: false,
+        isTimeout: true,
+        isRetryable: true
+      };
+    }
+    return {
+      data: null,
+      error: e.message || 'Network error occurred. Check connection.',
+      status: 0,
+      errorType: 'network',
+      isNetworkError: true,
+      isTimeout: false,
+      isRetryable: true
+    };
   }
 }
 
@@ -998,10 +1081,28 @@ export const apiService = {
     },
 
     async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null, replyTo = null, forwarded = false }) {
-      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
-      if (authErr) return { data: null, error: authErr };
+      const { session, user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) {
+        return {
+          data: null,
+          error: authErr,
+          status: 401,
+          errorType: 'auth',
+          isRetryable: false,
+          isNetworkError: false,
+          isTimeout: false
+        };
+      }
       if (!squadId || (!text && type === 'message')) {
-        return { data: null, error: 'Squad ID and message text required' };
+        return {
+          data: null,
+          error: 'Squad ID and message text required',
+          status: 400,
+          errorType: 'validation',
+          isRetryable: false,
+          isNetworkError: false,
+          isTimeout: false
+        };
       }
 
       const msgId = id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
@@ -1025,76 +1126,75 @@ export const apiService = {
         delivered_to: []
       };
 
-      // 1. Primary path: Authoritative FastAPI chat router + agent workflow pipeline
-      try {
-        const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/messages`, {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-
-        const backendMsg = res?.data || res?.user_message;
-        if (backendMsg && !res?.error) {
-          const mapped = {
-            id: backendMsg.id,
-            time: new Date(backendMsg.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            type: backendMsg.type || 'message',
-            sender: backendMsg.sender_name || payload.sender_name,
-            role: backendMsg.role_title || payload.role_title,
-            text: backendMsg.text || backendMsg.content || '',
-            isSelf: true,
-            senderId: backendMsg.sender_id || authUser.id,
-            isAgent: Boolean(backendMsg.is_agent),
-            agentId: backendMsg.agent_id || null,
-            agentType: backendMsg.agent_type || null,
-            toolUsed: backendMsg.tool_used,
-            reactions: backendMsg.reactions || {},
-            replyTo: backendMsg.reply_to || null,
-            isPinned: Boolean(backendMsg.is_pinned),
-            isStarred: Boolean(backendMsg.is_starred),
-            forwarded: Boolean(backendMsg.forwarded),
-            readBy: backendMsg.read_by || [],
-            deliveredTo: backendMsg.delivered_to || [],
-            createdAt: backendMsg.created_at || new Date().toISOString()
-          };
-          return { data: mapped, error: null, agentReplies: res?.agent_replies || [] };
-        }
-      } catch (backendErr) {
-        console.warn('Backend message router unavailable, falling back to direct Supabase insert:', backendErr);
+      const headers = {};
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
       }
 
-      // 2. Fallback path: Direct Supabase insert if backend is unavailable
-      const { data, error } = await supabase
-        .from('messages')
-        .insert(payload)
-        .select()
-        .single();
+      // Authoritative path: FastAPI chat router + agent workflow pipeline
+      // Never bypass or fallback to direct Supabase message insertion!
+      const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/messages`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload)
+      });
 
-      if (error) return { data: null, error };
+      if (res.error) {
+        return {
+          data: null,
+          error: res.error,
+          rawDetail: res.rawDetail,
+          status: res.status,
+          errorType: res.errorType || 'server_error',
+          isNetworkError: Boolean(res.isNetworkError),
+          isTimeout: Boolean(res.isTimeout),
+          isRetryable: Boolean(res.isRetryable)
+        };
+      }
+
+      const backendMsg = res?.data || res?.user_message;
+      if (!backendMsg) {
+        return {
+          data: null,
+          error: 'Server returned empty message response',
+          status: 500,
+          errorType: 'server_error',
+          isNetworkError: false,
+          isTimeout: false,
+          isRetryable: true
+        };
+      }
 
       const mapped = {
-        id: data.id,
-        time: new Date(data.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: data.type || 'message',
-        sender: data.sender_name,
-        role: data.role_title,
-        text: data.text || '',
+        id: backendMsg.id,
+        clientMsgId: msgId,
+        status: 'sent',
+        time: new Date(backendMsg.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: backendMsg.type || 'message',
+        sender: backendMsg.sender_name || payload.sender_name,
+        role: backendMsg.role_title || payload.role_title,
+        text: backendMsg.text || backendMsg.content || '',
         isSelf: true,
-        senderId: data.sender_id,
-        isAgent: Boolean(data.is_agent),
-        agentId: data.agent_id || null,
-        agentType: data.agent_type || null,
-        toolUsed: data.tool_used,
-        reactions: data.reactions || {},
-        replyTo: data.reply_to || null,
-        isPinned: Boolean(data.is_pinned),
-        isStarred: Boolean(data.is_starred),
-        forwarded: Boolean(data.forwarded),
-        readBy: [],
-        deliveredTo: [],
-        createdAt: data.created_at
+        senderId: backendMsg.sender_id || authUser.id,
+        isAgent: Boolean(backendMsg.is_agent),
+        agentId: backendMsg.agent_id || null,
+        agentType: backendMsg.agent_type || null,
+        toolUsed: backendMsg.tool_used,
+        reactions: backendMsg.reactions || {},
+        replyTo: backendMsg.reply_to || null,
+        isPinned: Boolean(backendMsg.is_pinned),
+        isStarred: Boolean(backendMsg.is_starred),
+        forwarded: Boolean(backendMsg.forwarded),
+        readBy: backendMsg.read_by || [],
+        deliveredTo: backendMsg.delivered_to || [],
+        createdAt: backendMsg.created_at || new Date().toISOString()
       };
 
-      return { data: mapped, error: null };
+      return {
+        data: mapped,
+        error: null,
+        agentReplies: res?.agent_replies || []
+      };
     },
 
     async updateMessage(messageId, updates) {

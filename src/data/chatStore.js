@@ -5,6 +5,48 @@ import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
 import { apiService } from './apiService';
 import { idbStorage } from './indexedDB.js';
 
+export const FAILED_MESSAGES_STORAGE_KEY = 'synapse_failed_messages_v1';
+
+export function getDurableFailedMessagesMap() {
+  if (typeof window === 'undefined' || !window.localStorage) return {};
+  try {
+    const raw = window.localStorage.getItem(FAILED_MESSAGES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+export function saveDurableFailedMessage(chatId, message) {
+  if (typeof window === 'undefined' || !window.localStorage || !chatId || !message?.id) return;
+  try {
+    const map = getDurableFailedMessagesMap();
+    const existingList = Array.isArray(map[chatId]) ? map[chatId] : [];
+    const filtered = existingList.filter((m) => m.id !== message.id && m.clientMsgId !== message.id);
+    map[chatId] = [...filtered, message];
+    window.localStorage.setItem(FAILED_MESSAGES_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.warn('Could not save failed message to localStorage:', e);
+  }
+}
+
+export function removeDurableFailedMessage(chatId, messageId) {
+  if (typeof window === 'undefined' || !window.localStorage || !chatId || !messageId) return;
+  try {
+    const map = getDurableFailedMessagesMap();
+    if (!map[chatId]) return;
+    map[chatId] = map[chatId].filter((m) => m.id !== messageId && m.clientMsgId !== messageId);
+    if (map[chatId].length === 0) {
+      delete map[chatId];
+    }
+    window.localStorage.setItem(FAILED_MESSAGES_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.warn('Could not remove failed message from localStorage:', e);
+  }
+}
+
 // In-memory chat state: all squads and messages load dynamically for the logged-in user from Supabase PostgreSQL
 const INITIAL_CHATS = {};
 
@@ -43,12 +85,21 @@ function hydrateChat(chat) {
   const directLastSeen = otherHuman?.lastSeenAt || otherHuman?.last_seen_at || null;
 
   const messagesList = Array.isArray(chat.messages) ? chat.messages : [];
-  const lastMsg = messagesList.length > 0 ? messagesList[messagesList.length - 1] : null;
+  // Restore any durable failed messages for this chat if not already present
+  const durableFailed = (getDurableFailedMessagesMap()[chat.id] || []);
+  let mergedMessages = [...messagesList];
+  for (const df of durableFailed) {
+    if (!mergedMessages.some((m) => m.id === df.id || (df.clientMsgId && m.id === df.clientMsgId))) {
+      mergedMessages.push(df);
+    }
+  }
+  mergedMessages.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+  const lastMsg = mergedMessages.length > 0 ? mergedMessages[mergedMessages.length - 1] : null;
 
   // Calculate unread incoming messages for the active user
   let dynamicUnreadCount = 0;
-  if (messagesList.length > 0 && activeUserId) {
-    dynamicUnreadCount = messagesList.filter((m) => {
+  if (mergedMessages.length > 0 && activeUserId) {
+    dynamicUnreadCount = mergedMessages.filter((m) => {
       if (!m || m.isSelf || m.senderId === activeUserId) return false;
       const readBy = Array.isArray(m.readBy) ? m.readBy : [];
       return !readBy.some((r) => r && (r.user_id === activeUserId || r.userId === activeUserId));
@@ -71,7 +122,8 @@ function hydrateChat(chat) {
     agents: chat.type === 'direct' ? [] : [...permanentAgents, ...tempAgents],
     isUnread,
     unreadCount: finalUnreadCount,
-    lastActivity
+    lastActivity,
+    messages: mergedMessages
   };
 }
 
@@ -258,7 +310,35 @@ export const chatStore = {
               idbStorage.putMessages(dbMsgs).catch(() => {});
               hasOlderMessagesMap[s.id] = dbMsgs.length >= 30;
               if (storeChats[s.id]) {
-                const unread = dbMsgs.filter((m) => {
+                const currentMsgs = storeChats[s.id].messages || [];
+
+                // CRITICAL: Preserve all local pending, sending, and failed messages across Supabase sync!
+                const unconfirmedLocal = currentMsgs.filter((m) =>
+                  m && (m.status === 'pending' || m.status === 'sending' || m.status === 'failed')
+                );
+
+                const serverIds = new Set(dbMsgs.map((m) => m.id));
+                const merged = [...dbMsgs];
+
+                for (const localMsg of unconfirmedLocal) {
+                  const isConfirmed = serverIds.has(localMsg.id) ||
+                    (localMsg.clientMsgId && serverIds.has(localMsg.clientMsgId));
+                  if (!isConfirmed) {
+                    merged.push(localMsg);
+                  }
+                }
+
+                // Also restore any durable failed messages stored in localStorage
+                const durableFailed = (getDurableFailedMessagesMap()[s.id] || []);
+                for (const df of durableFailed) {
+                  if (!merged.some((m) => m.id === df.id || (df.clientMsgId && m.id === df.clientMsgId))) {
+                    merged.push(df);
+                  }
+                }
+
+                merged.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+
+                const unread = merged.filter((m) => {
                   if (!m || m.isSelf || m.senderId === userId) return false;
                   const readBy = Array.isArray(m.readBy) ? m.readBy : [];
                   return !readBy.some((r) => r && (r.user_id === userId || r.userId === userId));
@@ -266,8 +346,8 @@ export const chatStore = {
 
                 storeChats[s.id] = {
                   ...storeChats[s.id],
-                  messages: dbMsgs,
-                  lastActivity: (dbMsgs.length > 0 && dbMsgs[dbMsgs.length - 1]?.createdAt) || storeChats[s.id].lastActivity,
+                  messages: merged,
+                  lastActivity: (merged.length > 0 && merged[merged.length - 1]?.createdAt) || storeChats[s.id].lastActivity,
                   unreadCount: unread
                 };
               }
@@ -347,9 +427,21 @@ export const chatStore = {
     }
   },
 
-  // Set messages for a squad (Deduplicating by ID)
+  // Set messages for a squad (Deduplicating by ID, preserving local unconfirmed & failed messages)
   setSquadMessages(chatId, newMessages = []) {
-    if (!storeChats[chatId]) return;
+    if (!storeChats[chatId]) {
+      storeChats[chatId] = {
+        id: chatId,
+        title: chatId,
+        type: 'group',
+        messages: [],
+        humans: []
+      };
+    }
+    const currentMsgs = storeChats[chatId].messages || [];
+    const unconfirmedLocal = currentMsgs.filter((m) =>
+      m && (m.status === 'pending' || m.status === 'sending' || m.status === 'failed')
+    );
     const seen = new Set();
     const unique = [];
     for (const m of newMessages) {
@@ -358,6 +450,20 @@ export const chatStore = {
         unique.push(m);
       }
     }
+    for (const local of unconfirmedLocal) {
+      if (!seen.has(local.id) && (!local.clientMsgId || !seen.has(local.clientMsgId))) {
+        seen.add(local.id);
+        unique.push(local);
+      }
+    }
+    const durableFailed = (getDurableFailedMessagesMap()[chatId] || []);
+    for (const df of durableFailed) {
+      if (!seen.has(df.id) && (!df.clientMsgId || !seen.has(df.clientMsgId))) {
+        seen.add(df.id);
+        unique.push(df);
+      }
+    }
+    unique.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
     const lastMsg = unique.length > 0 ? unique[unique.length - 1] : null;
     const lastActivity = lastMsg?.createdAt || storeChats[chatId].lastActivity || new Date(0).toISOString();
 
@@ -412,30 +518,179 @@ export const chatStore = {
     return globalCalls;
   },
 
-  // Add message or event to chat (With duplicate prevention and lastActivity update)
+  // Add message or event to chat (With duplicate prevention, lifecycle status, and lastActivity update)
   addMessage(chatId, message) {
-    if (!storeChats[chatId]) return null;
+    if (!storeChats[chatId]) {
+      storeChats[chatId] = {
+        id: chatId,
+        title: chatId,
+        type: 'group',
+        ownerId: activeUserId,
+        messages: [],
+        humans: activeUserId ? [{ id: activeUserId, dbId: activeUserId, role: 'owner', isSelf: true }] : []
+      };
+    }
     const nowIso = message.createdAt || new Date().toISOString();
+    const clientMsgId = message.clientMsgId || message.id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const newMsg = {
-      id: message.id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      id: message.id || clientMsgId,
+      clientMsgId,
+      status: message.status || 'sent',
       time: message.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       createdAt: nowIso,
       ...message
     };
 
     const currentMessages = storeChats[chatId].messages || [];
-    const exists = currentMessages.some((m) => m.id === newMsg.id);
-    if (exists) return newMsg;
+    const existingIndex = currentMessages.findIndex((m) =>
+      m.id === newMsg.id ||
+      (m.clientMsgId && (m.clientMsgId === newMsg.id || m.clientMsgId === newMsg.clientMsgId)) ||
+      (newMsg.clientMsgId && m.id === newMsg.clientMsgId)
+    );
+
+    let updatedMessages;
+    if (existingIndex >= 0) {
+      updatedMessages = [...currentMessages];
+      updatedMessages[existingIndex] = {
+        ...updatedMessages[existingIndex],
+        ...newMsg
+      };
+    } else {
+      updatedMessages = [...currentMessages, newMsg];
+    }
+
+    if (newMsg.status === 'failed') {
+      saveDurableFailedMessage(chatId, newMsg);
+    } else if (newMsg.status === 'sent') {
+      removeDurableFailedMessage(chatId, newMsg.id);
+      removeDurableFailedMessage(chatId, newMsg.clientMsgId);
+    }
 
     storeChats[chatId] = {
       ...storeChats[chatId],
       lastActivity: nowIso,
-      messages: [...currentMessages, newMsg]
+      messages: updatedMessages
     };
-    idbStorage.putMessage(newMsg).catch(() => { });
+    idbStorage.putMessage(newMsg).catch(() => {});
     emitChange();
 
     return newMsg;
+  },
+
+  // Reconcile optimistic message with server-confirmed message
+  reconcileMessage(chatId, clientMsgId, serverMsg) {
+    if (!storeChats[chatId]) {
+      storeChats[chatId] = {
+        id: chatId,
+        title: chatId,
+        type: 'group',
+        messages: [],
+        humans: []
+      };
+    }
+    const currentMessages = storeChats[chatId].messages || [];
+    const existingIndex = currentMessages.findIndex((m) =>
+      m.id === clientMsgId || m.clientMsgId === clientMsgId || m.id === serverMsg.id
+    );
+
+    const reconciled = {
+      ...(existingIndex >= 0 ? currentMessages[existingIndex] : {}),
+      ...serverMsg,
+      id: serverMsg.id,
+      clientMsgId: clientMsgId || serverMsg.clientMsgId,
+      status: 'sent',
+      error: null,
+      errorType: null,
+      isRetryable: false
+    };
+
+    let updatedMessages;
+    if (existingIndex >= 0) {
+      updatedMessages = [...currentMessages];
+      updatedMessages[existingIndex] = reconciled;
+    } else {
+      updatedMessages = [...currentMessages, reconciled];
+    }
+
+    removeDurableFailedMessage(chatId, clientMsgId);
+    removeDurableFailedMessage(chatId, serverMsg.id);
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: updatedMessages
+    };
+    idbStorage.putMessage(reconciled).catch(() => {});
+    emitChange();
+    return reconciled;
+  },
+
+  // Mark message as failed with specific error details and persist in durable local storage
+  markMessageFailed(chatId, messageId, { error, errorType = 'http_error', status = 500, isRetryable = true }) {
+    if (!storeChats[chatId]) {
+      storeChats[chatId] = {
+        id: chatId,
+        title: chatId,
+        type: 'group',
+        messages: [],
+        humans: []
+      };
+    }
+    const currentMessages = storeChats[chatId].messages || [];
+    let failedMsg = null;
+    const updated = currentMessages.map((m) => {
+      if (m.id === messageId || m.clientMsgId === messageId) {
+        failedMsg = {
+          ...m,
+          status: 'failed',
+          error: error || 'Failed to send message',
+          errorType,
+          httpStatus: status,
+          isRetryable: Boolean(isRetryable),
+          failedAt: new Date().toISOString()
+        };
+        return failedMsg;
+      }
+      return m;
+    });
+
+    if (failedMsg) {
+      saveDurableFailedMessage(chatId, failedMsg);
+    }
+
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: updated
+    };
+    emitChange();
+  },
+
+  // Mark message as sending during retry
+  markMessageSending(chatId, messageId) {
+    if (!storeChats[chatId]) {
+      storeChats[chatId] = {
+        id: chatId,
+        title: chatId,
+        type: 'group',
+        messages: [],
+        humans: []
+      };
+    }
+    const currentMessages = storeChats[chatId].messages || [];
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      messages: currentMessages.map((m) => {
+        if (m.id === messageId || m.clientMsgId === messageId) {
+          return {
+            ...m,
+            status: 'sending',
+            error: null,
+            errorType: null
+          };
+        }
+        return m;
+      })
+    };
+    emitChange();
   },
 
   // Update a message
@@ -445,7 +700,7 @@ export const chatStore = {
     storeChats[chatId] = {
       ...storeChats[chatId],
       messages: (storeChats[chatId].messages || []).map((m) => {
-        if (m.id === messageId) {
+        if (m.id === messageId || m.clientMsgId === messageId) {
           targetMsg = { ...m, ...updates };
           return targetMsg;
         }
@@ -461,9 +716,10 @@ export const chatStore = {
   // Delete a message
   deleteMessage(chatId, messageId) {
     if (!storeChats[chatId]) return;
+    removeDurableFailedMessage(chatId, messageId);
     storeChats[chatId] = {
       ...storeChats[chatId],
-      messages: (storeChats[chatId].messages || []).filter((m) => m.id !== messageId)
+      messages: (storeChats[chatId].messages || []).filter((m) => m.id !== messageId && m.clientMsgId !== messageId)
     };
     emitChange();
   },
@@ -1416,12 +1672,19 @@ export const chatStore = {
         }
       }
 
-      // Check if already in local message list (deduplicate)
+      // Check if already in local message list (deduplicate against id and clientMsgId)
       const currentMsgs = existingChat.messages || [];
-      if (currentMsgs.some((m) => m.id === raw.id)) return;
+      const existingMatchIndex = currentMsgs.findIndex((m) =>
+        m.id === raw.id ||
+        (m.clientMsgId && (m.clientMsgId === raw.id || m.clientMsgId === raw.client_message_id)) ||
+        (raw.client_message_id && m.id === raw.client_message_id) ||
+        (m.isSelf && raw.sender_id === activeUserId && m.text === raw.text && Math.abs(new Date(m.createdAt || 0) - new Date(raw.created_at || 0)) < 15000)
+      );
 
       const mapped = {
         id: raw.id,
+        clientMsgId: raw.client_message_id || (existingMatchIndex >= 0 ? currentMsgs[existingMatchIndex].clientMsgId : raw.id),
+        status: 'sent',
         time: new Date(raw.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         type: raw.type || 'message',
         sender: raw.sender_name,
@@ -1443,6 +1706,19 @@ export const chatStore = {
         createdAt: raw.created_at
       };
 
+      let nextMessages;
+      if (existingMatchIndex >= 0) {
+        nextMessages = [...currentMsgs];
+        nextMessages[existingMatchIndex] = {
+          ...currentMsgs[existingMatchIndex],
+          ...mapped
+        };
+        removeDurableFailedMessage(squadId, currentMsgs[existingMatchIndex].id);
+        removeDurableFailedMessage(squadId, mapped.id);
+      } else {
+        nextMessages = [...currentMsgs, mapped];
+      }
+
       const isCurrentActive = activeChatId === squadId;
       const isSelfMsg = raw.sender_id === activeUserId;
       const prevUnreadCount = existingChat.unreadCount || 0;
@@ -1452,7 +1728,7 @@ export const chatStore = {
       storeChats[squadId] = {
         ...existingChat,
         lastActivity: raw.created_at || new Date().toISOString(),
-        messages: [...currentMsgs, mapped],
+        messages: nextMessages,
         isUnread,
         unreadCount: nextUnreadCount
       };

@@ -189,6 +189,27 @@ export default function AskAiModal({ message, onClose, onInsertMention, onSendPr
               className="w-full bg-surface-container-low border border-surface-container rounded-2xl p-3 text-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none font-mono text-xs"
             />
           </div>
+
+          {/* Optimistic Message Preview & Lifecycle Indicator */}
+          <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container flex flex-col gap-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-on-surface-variant flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px] text-primary">visibility</span>
+                <span>Optimistic Message Preview:</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold flex items-center gap-1 font-mono">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                <span>Lifecycle: Pending / Sending</span>
+              </span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-primary text-on-primary text-xs leading-relaxed shadow-xs flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[11px] text-on-primary/80 border-b border-white/20 pb-1 mb-1">
+                <span className="font-semibold">Replying to: {message.sender}</span>
+                <span className="font-mono">Ready to Dispatch</span>
+              </div>
+              <p className="font-body-sm whitespace-pre-wrap">{finalMessageText}</p>
+            </div>
+          </div>
         </div>
 
         {/* Footer */}
