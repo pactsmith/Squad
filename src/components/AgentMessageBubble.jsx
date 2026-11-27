@@ -1,4 +1,5 @@
 import { getAgent, getAgentVisualIdentity } from '../data/agentRegistry';
+import { isAgentStatusOnlyMessage } from '../data/messageUtils';
 
 const SENDER_TO_AGENT_ID = {
   'Tech Lead': 'tech-lead',
@@ -41,6 +42,10 @@ export default function AgentMessageBubble({
   feedbackUnavailable = false,
   onFeedback
 }) {
+  if (isAgentStatusOnlyMessage(msg)) {
+    return null;
+  }
+
   const { agentId, identity, displayName } = resolveAgentMessageMeta(msg);
   const agentTypeLabel = msg?.agentType ? String(msg.agentType) : null;
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useChatStore } from '../data/chatStore';
 import { getAgentVisualIdentity, EXECUTABLE_AGENTS } from '../data/agentRegistry';
 import AgentMessageBubble from './AgentMessageBubble';
@@ -21,6 +21,7 @@ import { authStore, useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
 import { formatLastSeen } from '../data/timeUtils';
+import { filterVisibleChatMessages, isAgentStatusOnlyMessage } from '../data/messageUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId }) {
   const store = useChatStore();
@@ -222,7 +223,10 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
   const availableChatIds = Object.keys(chatsMap);
   const currentChat = chatsMap[selectedChat] || (availableChatIds.length > 0 ? chatsMap[availableChatIds[0]] : null);
-  const messages = currentChat?.messages || [];
+  const rawMessages = currentChat?.messages || [];
+  const messages = useMemo(() => {
+    return filterVisibleChatMessages(rawMessages);
+  }, [rawMessages]);
   const pinnedMessage = messages.find((m) => m && m.isPinned);
 
   // Auto-select valid chat if selectedChat is not found in user's visible chats
@@ -1452,7 +1456,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           ) : (
             filteredChats.filter((c) => c && c.id).map((chat) => {
             const isSelected = selectedChat === chat.id;
-            const lastMsg = chat.messages?.[chat.messages.length - 1];
+            const visibleChatMsgs = filterVisibleChatMessages(chat.messages || []);
+            const lastMsg = visibleChatMsgs[visibleChatMsgs.length - 1];
             const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
 
             return (
