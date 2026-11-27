@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useChatStore } from '../data/chatStore';
-import { getAgentVisualIdentity } from '../data/agentRegistry';
+import { getAgentVisualIdentity, EXECUTABLE_AGENTS } from '../data/agentRegistry';
 import AgentMessageBubble from './AgentMessageBubble';
 import AgentThinkingIndicator from './AgentThinkingIndicator';
 import GroupVideoCallStage from './GroupVideoCallStage';
@@ -90,6 +90,52 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
+  const [mentionQuery, setMentionQuery] = useState(null);
+  const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0);
+
+  const filteredMentionAgents = mentionQuery === null
+    ? []
+    : EXECUTABLE_AGENTS.filter((a) =>
+        a.id.toLowerCase().includes(mentionQuery) ||
+        a.name.toLowerCase().includes(mentionQuery) ||
+        a.role.toLowerCase().includes(mentionQuery) ||
+        (mentionQuery === 'ai' && a.id === 'tech-lead')
+      );
+
+  const handleMessageInputChange = (e) => {
+    const val = e.target.value;
+    setMessageInput(val);
+
+    const cursorPos = e.target.selectionStart;
+    const textBeforeCursor = val.slice(0, cursorPos);
+    const match = textBeforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
+    if (match) {
+      setMentionQuery(match[1].toLowerCase());
+      setMentionSelectedIndex(0);
+    } else {
+      setMentionQuery(null);
+    }
+  };
+
+  const handleSelectMentionAgent = (agent) => {
+    const input = messageInputRef.current;
+    const currentVal = messageInput;
+    const cursorPos = input?.selectionStart || currentVal.length;
+    const textBeforeCursor = currentVal.slice(0, cursorPos);
+    const textAfterCursor = currentVal.slice(cursorPos);
+    const replacedBefore = textBeforeCursor.replace(/(?:^|\s)@([a-zA-Z0-9_-]*)$/, (m) => {
+      const leadingSpace = m.startsWith(' ') ? ' ' : '';
+      return `${leadingSpace}@${agent.id} `;
+    });
+    const newText = replacedBefore + textAfterCursor;
+    setMessageInput(newText);
+    setMentionQuery(null);
+    setTimeout(() => {
+      input?.focus();
+      const newPos = replacedBefore.length;
+      input?.setSelectionRange(newPos, newPos);
+    }, 20);
+  };
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState(null);
@@ -486,10 +532,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const isAdminOrOwner = isGroup && (isOwner || isAdmin);
 
   // Handle message sending
-  const handleSendMessage = async (e) => {
-    e?.preventDefault();
-    const userText = (messageInput || messageInputRef.current?.value || '').trim();
+  const handleSendMessage = async (e, overrideText = null, overrideReplyTo = null) => {
+    e?.preventDefault?.();
+    const userText = (overrideText !== null ? overrideText : (messageInput || messageInputRef.current?.value || '')).trim();
     if (!userText || isSending) return;
+    setMentionQuery(null);
 
     // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
     if (currentChat?.type === 'group' && currentChat?.governance?.adminOnlyMessaging && !isAdminOrOwner) {
@@ -497,15 +544,21 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       return;
     }
 
-    const activeReplyTo = replyingTo ? {
+    const activeReplyTo = overrideReplyTo ? {
+      id: overrideReplyTo.id,
+      sender: overrideReplyTo.sender,
+      text: overrideReplyTo.text
+    } : replyingTo ? {
       id: replyingTo.id,
       sender: replyingTo.sender,
       text: replyingTo.text
     } : null;
 
-    setMessageInput('');
-    if (messageInputRef.current) messageInputRef.current.value = '';
-    setReplyingTo(null);
+    if (overrideText === null) {
+      setMessageInput('');
+      if (messageInputRef.current) messageInputRef.current.value = '';
+      setReplyingTo(null);
+    }
     setIsSending(true);
 
     const clientMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
@@ -2436,6 +2489,59 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 </div>
               )}
 
+              {/* @MENTION AUTOCOMPLETE POPOVER */}
+              {mentionQuery !== null && filteredMentionAgents.length > 0 && (
+                <div 
+                  className="absolute bottom-full left-4 right-4 mb-2 bg-[#201524]/95 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-30 p-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                  role="listbox"
+                  aria-label="Agent mention suggestions"
+                >
+                  <div className="px-3 py-1.5 text-[11px] font-semibold text-on-surface-variant flex items-center justify-between border-b border-white/5">
+                    <span>Executable AI Agents</span>
+                    <span className="text-[10px] text-primary font-mono">Tab/Enter to select</span>
+                  </div>
+                  <div className="py-1 space-y-0.5">
+                    {filteredMentionAgents.map((agent, idx) => {
+                      const isSelected = idx === mentionSelectedIndex;
+                      return (
+                        <button
+                          key={agent.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleSelectMentionAgent(agent);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                            isSelected ? 'bg-white/10 text-on-surface' : 'text-on-surface-variant hover:bg-white/5 hover:text-on-surface'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div 
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-white"
+                              style={{ backgroundColor: agent.accentColor }}
+                            >
+                              <span className="material-symbols-outlined text-[16px]">{agent.icon}</span>
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-xs text-on-surface">{agent.name}</span>
+                                <span className="text-primary font-mono text-[11px]">{agent.handle}</span>
+                              </div>
+                              <p className="text-[11px] text-on-surface-variant line-clamp-1">{agent.role}</p>
+                            </div>
+                          </div>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                            Executable
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <form 
                 onSubmit={handleSendMessage} 
                 className="flex items-center gap-2 bg-white/[0.07] rounded-full px-4 py-1.5 focus-within:bg-white/[0.1] focus-within:ring-2 focus-within:ring-primary/30 border border-white/[0.1] transition-all"
@@ -2455,8 +2561,30 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <textarea
                   ref={messageInputRef}
                   value={messageInput}
-                  onChange={(e) => setMessageInput(e.target.value)}
+                  onChange={handleMessageInputChange}
                   onKeyDown={(e) => {
+                    if (mentionQuery !== null && filteredMentionAgents.length > 0) {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setMentionSelectedIndex((prev) => (prev + 1) % filteredMentionAgents.length);
+                        return;
+                      }
+                      if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setMentionSelectedIndex((prev) => (prev - 1 + filteredMentionAgents.length) % filteredMentionAgents.length);
+                        return;
+                      }
+                      if (e.key === 'Enter' || e.key === 'Tab') {
+                        e.preventDefault();
+                        handleSelectMentionAgent(filteredMentionAgents[mentionSelectedIndex]);
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setMentionQuery(null);
+                        return;
+                      }
+                    }
                     if (e.key === 'Enter') {
                       if (enterToSend && !e.shiftKey) {
                         e.preventDefault();
@@ -2468,8 +2596,9 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     }
                   }}
                   className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-                  placeholder={enterToSend ? `Message ${currentChat.title}...` : `Message ${currentChat.title}... (Ctrl+Enter to send)`}
+                  placeholder={enterToSend ? `Message ${currentChat.title}... (type @ for agents)` : `Message ${currentChat.title}... (Ctrl+Enter to send, @ for agents)`}
                   rows={1}
+                />
                 />
 
                 {/* Voice Input */}
@@ -3002,6 +3131,19 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         <AskAiModal
           message={askAiModal}
           onClose={() => setAskAiModal(null)}
+          onInsertMention={(text) => {
+            setMessageInput(text);
+            setAskAiModal(null);
+            setTimeout(() => messageInputRef.current?.focus(), 60);
+          }}
+          onSendPrompt={(text) => {
+            setAskAiModal(null);
+            handleSendMessage(null, text, {
+              id: askAiModal.id,
+              sender: askAiModal.sender,
+              text: askAiModal.text
+            });
+          }}
         />
       )}
 
