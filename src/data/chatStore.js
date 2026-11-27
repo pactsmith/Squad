@@ -1161,7 +1161,7 @@ export const chatStore = {
       const res = await apiService.system.getHealth();
       if (res?.data && !res.error) {
         systemHealth = {
-          status: 'healthy',
+          status: res.data.status || 'healthy',
           orchestratorStatus: res.data.orchestratorStatus || 'online',
           supportedAgents: res.data.supportedAgents || ['tech-lead', 'qa-agent', 'product-mgr'],
           checkedAt: new Date().toISOString()

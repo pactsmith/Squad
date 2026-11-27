@@ -318,9 +318,13 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     };
   }, [selectedChat, currentUser?.id]);
 
-  // Check system health on mount
+  // Check system health on mount and periodically every 15 seconds
   useEffect(() => {
     store.checkSystemHealth?.();
+    const intervalId = setInterval(() => {
+      store.checkSystemHealth?.();
+    }, 15000);
+    return () => clearInterval(intervalId);
   }, []);
 
   // Squad-scoped Realtime subscription for active agent_runs ("<agent> is thinking...")

@@ -2074,14 +2074,17 @@ export const apiService = {
       try {
         const res = await backendRequest('/health', { method: 'GET' });
         if (res && !res.error) {
+          const payload = res.data || res;
+          const status = payload.status || (res.status === 200 ? 'healthy' : 'unavailable');
+          const orchestratorStatus = payload.orchestrator_status || payload.orchestratorStatus || (status === 'healthy' ? 'online' : 'unavailable');
           return {
             data: {
-              status: res.status || 'healthy',
-              version: res.version || '1.0.0',
-              agentEngine: res.agent_engine || 'rule_based',
-              supabaseConnected: Boolean(res.supabase_connected),
-              orchestratorStatus: res.orchestrator_status || (res.status === 'healthy' ? 'online' : 'unavailable'),
-              supportedAgents: res.supported_agents || ['tech-lead', 'qa-agent', 'product-mgr']
+              status,
+              version: payload.version || '1.0.0',
+              agentEngine: payload.agent_engine || payload.agentEngine || 'mock',
+              supabaseConnected: Boolean(payload.supabase_connected ?? payload.supabaseConnected),
+              orchestratorStatus,
+              supportedAgents: payload.supported_agents || payload.supportedAgents || ['tech-lead', 'qa-agent', 'product-mgr']
             },
             error: null
           };
