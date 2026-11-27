@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
+import { ALL_AGENTS, EXECUTABLE_AGENTS, getAgentVisualIdentity, isExecutableAgent } from '../data/agentRegistry';
 import { useChatStore } from '../data/chatStore';
 import SquadGovernanceModal from './SquadGovernanceModal';
 import ConnectMcpPlatformModal from './ConnectMcpPlatformModal';
@@ -64,9 +64,18 @@ export default function RightContextualPanel({
 
   if (!isOpen || !chat) return null;
 
-  const permanentAgents = (chat.permanentAgentIds || []).map((id) => {
-    return ALL_AGENTS[id] || { id, name: id, role: 'Agent Template', icon: 'smart_toy', status: 'Template' };
+  const assignedAgentIds = (chat.permanentAgentIds || []).filter(isExecutableAgent);
+  const permanentAgents = assignedAgentIds.map((id) => {
+    return ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Specialist', icon: 'smart_toy', status: 'Online' };
   });
+
+  const candidateAgents = EXECUTABLE_AGENTS.filter(
+    (a) => a && !assignedAgentIds.includes(a.id)
+  );
+
+  const templateOnlyAgents = Object.values(ALL_AGENTS).filter(
+    (a) => a && a.id !== 'workspace-router' && !isExecutableAgent(a.id)
+  );
 
   const temporaryAgents = chat.temporaryAgents || [];
   const activities = chat.activities || [];
@@ -505,20 +514,49 @@ export default function RightContextualPanel({
         {activeTab === 'activity' && (
           <div className="p-space-md space-y-space-md flex-1">
             {/* Orchestration Status Banner */}
-            <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  <span>Workspace Router</span>
-                </span>
-                <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full font-medium">
-                  Not connected yet
-                </span>
-              </div>
-              <p className="text-body-sm text-on-surface-variant text-[11px] leading-relaxed">
-                AI agent orchestration backend is not connected yet. Live routing and tool activity will appear here once configured.
-              </p>
-            </div>
+            {(() => {
+              const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
+              const lastRouting = chat?.lastRoutingResult;
+
+              let dotClass = 'bg-slate-400';
+              let badgeText = 'Checking...';
+              let descText = 'Checking AI agent orchestration connectivity...';
+
+              if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
+                dotClass = 'bg-rose-500';
+                badgeText = 'Unavailable';
+                descText = 'AI agent orchestration backend is currently unreachable. Autonomous agent responses and routing are temporarily unavailable.';
+              } else if (sysHealth.status === 'healthy') {
+                dotClass = 'bg-emerald-500';
+                badgeText = 'Online · Active';
+                if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
+                  descText = `Last message routed to ${lastRouting.selectedAgentIds.join(', ')}. Intent: ${lastRouting.classification?.intent || 'query'}.`;
+                } else if (lastRouting?.routingStatus === 'silenced' || lastRouting?.silenced) {
+                  descText = 'Last message evaluated and silenced (reason: human conversation or no agent trigger).';
+                } else if (lastRouting?.routingStatus === 'error' || lastRouting?.processingStatus === 'failed') {
+                  descText = `Last routing encountered an error: ${lastRouting.errorCode || 'pipeline error'}.`;
+                } else {
+                  descText = `AI agent orchestration backend is connected and ready. Supported agents: ${(sysHealth.supportedAgents || ['tech-lead', 'qa-agent', 'product-mgr']).join(', ')}.`;
+                }
+              }
+
+              return (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-1.5">
+                      <span className={`w-2 h-2 rounded-full ${dotClass}`} />
+                      <span>Workspace Router</span>
+                    </span>
+                    <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full font-medium">
+                      {badgeText}
+                    </span>
+                  </div>
+                  <p className="text-body-sm text-on-surface-variant text-[11px] leading-relaxed">
+                    {descText}
+                  </p>
+                </div>
+              );
+            })()}
 
             {/* Activity Timeline */}
             <div>
@@ -526,14 +564,29 @@ export default function RightContextualPanel({
                 <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
                   AI Activity Timeline
                 </h4>
-                <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
-                  Not Connected
-                </span>
+                {(() => {
+                  const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown' };
+                  const badge = sysHealth.status === 'healthy' ? 'Online' : sysHealth.status === 'unavailable' ? 'Unavailable' : 'Checking...';
+                  return (
+                    <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
+                      {badge}
+                    </span>
+                  );
+                })()}
               </div>
 
               {activities.length === 0 ? (
                 <div className="p-4 rounded-xl bg-surface-container-low text-center text-body-sm text-on-surface-variant text-[12px]">
-                  AI agents are not connected yet. No orchestration activity recorded.
+                  {(() => {
+                    const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown' };
+                    if (sysHealth.status === 'unavailable') {
+                      return 'AI orchestrator backend is unavailable. No orchestration activity can be recorded.';
+                    }
+                    if (sysHealth.status === 'healthy') {
+                      return 'No orchestration activity recorded yet in this channel. Send a message or @mention an agent to see live deliberation events.';
+                    }
+                    return 'Checking AI orchestration status...';
+                  })()}
                 </div>
               ) : (
                 <div className="space-y-2 relative before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-0.5 before:bg-surface-container">
@@ -649,132 +702,178 @@ export default function RightContextualPanel({
           </div>
         )}
 
-        {/* TAB 3: AGENTS (DISPLAY TEMPLATES) */}
+        {/* TAB 3: AGENTS (ACTIVE AGENTS & ORCHESTRATION POOL) */}
         {activeTab === 'agents' && (
           <div className="p-space-md space-y-space-md flex-1 overflow-y-auto">
             {/* AI TEAM Header & Workspace Router Summary */}
-            <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
-                  AI TEAM TEMPLATES
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[10px] font-semibold flex items-center gap-1 border border-surface-container-high">
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  <span>Not connected</span>
-                </span>
-              </div>
+            {(() => {
+              const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
+              const isHealthy = sysHealth.status === 'healthy' || sysHealth.orchestratorStatus === 'online';
+              const isUnavail = sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable';
 
-              {/* Workspace Router Card */}
-              <div className="flex items-start gap-3 pt-1">
-                <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center flex-shrink-0 shadow-xs">
-                  <span className="material-symbols-outlined text-[22px]">hub</span>
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h4 className="font-headline-sm text-body-sm font-semibold text-on-surface">
-                      Workspace Router
-                    </h4>
-                    <span className="px-1.5 py-0.2 rounded bg-surface-container text-on-surface-variant font-code-sm text-[9px] font-semibold">
-                      TEMPLATE
+              const teamDot = isHealthy ? 'bg-emerald-500 animate-pulse' : isUnavail ? 'bg-rose-500' : 'bg-amber-400';
+              const teamStatus = isHealthy ? 'AI Online · Active' : isUnavail ? 'AI Unavailable' : 'Connecting...';
+
+              return (
+                <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
+                      AI AGENTS &amp; ORCHESTRATION
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[10px] font-semibold flex items-center gap-1.5 border border-surface-container-high">
+                      <span className={`w-1.5 h-1.5 rounded-full ${teamDot}`} />
+                      <span>{teamStatus}</span>
                     </span>
                   </div>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
-                    AI agent execution is not connected yet.
-                  </p>
-                  <p className="font-code-sm text-[10px] text-on-surface-variant mt-1 font-medium">
-                    {permanentAgents.length} template{permanentAgents.length === 1 ? '' : 's'} selected
-                  </p>
+
+                  {/* Workspace Router Card */}
+                  <div className="flex items-start gap-3 pt-1">
+                    <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center flex-shrink-0 shadow-xs">
+                      <span className="material-symbols-outlined text-[22px]">hub</span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <h4 className="font-headline-sm text-body-sm font-semibold text-on-surface">
+                          Workspace Router
+                        </h4>
+                        <span className={`px-1.5 py-0.2 rounded font-code-sm text-[9px] font-semibold ${
+                          isHealthy ? 'bg-emerald-500/15 text-emerald-800 border border-emerald-500/30' : 'bg-surface-container text-on-surface-variant'
+                        }`}>
+                          {isHealthy ? 'ROUTER · ONLINE' : 'ROUTER'}
+                        </span>
+                      </div>
+                      <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                        {isHealthy
+                          ? 'Autonomous turn-taking orchestrator routes messages to specialists.'
+                          : isUnavail
+                            ? 'AI agent orchestration backend is currently unreachable.'
+                            : 'Checking orchestrator connectivity...'}
+                      </p>
+                      <p className="font-code-sm text-[10px] text-on-surface-variant mt-1 font-medium">
+                        {permanentAgents.length} agent{permanentAgents.length === 1 ? '' : 's'} assigned to this squad
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* SECTION 1: PERMANENT AGENT POOL */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
-                    Agent Templates
+                    Assigned Agents
                   </h4>
                   <p className="font-body-sm text-[11px] text-on-surface-variant">
-                    Display templates (execution not connected)
+                    Specialists participating in squad orchestration
                   </p>
                 </div>
-                <span className="font-code-sm text-[11px] text-on-surface-variant font-semibold">
-                  {permanentAgents.length} selected
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-code-sm text-[11px] text-on-surface-variant font-semibold">
+                    {permanentAgents.length} active
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onOpenManagePool}
+                    className="px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-label-sm text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                    title="Manage agent pool"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">add</span>
+                    <span>Add</span>
+                  </button>
+                </div>
               </div>
 
               {permanentAgents.length === 0 ? (
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-1">
+                <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-2">
                   <p className="font-medium text-body-sm text-on-surface text-[12px]">
-                    No agent templates selected.
+                    No agents assigned to this squad yet.
                   </p>
                   <p className="text-body-sm text-on-surface-variant text-[11px]">
-                    AI agent execution is not connected yet.
+                    Add agents like Tech Lead, QA Agent, or Product Manager to enable automated team collaboration.
                   </p>
+                  <button
+                    type="button"
+                    onClick={onOpenManagePool}
+                    className="px-3 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs hover:bg-primary-container transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">add</span>
+                    <span>Assign Agents</span>
+                  </button>
                 </div>
               ) : (
-              <div className="space-y-2">
-                {permanentAgents.filter(Boolean).map((agent) => {
-                  const agentId = agent?.id || 'backend-eng';
-                  const identity = getAgentVisualIdentity(agentId, 'permanent');
-                  return (
-                    <div
-                      key={agentId}
-                      className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/80 flex items-center justify-between gap-2.5 transition-all"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0 shadow-xs"
-                          style={{
-                            backgroundColor: identity.avatarBg,
-                            color: identity.avatarText
-                          }}
-                        >
-                          <span className="material-symbols-outlined text-[19px]">
-                            {agent?.icon || identity.icon}
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <h5
-                              className="font-headline-sm text-body-sm font-semibold truncate"
-                              style={{ color: identity.nameColor }}
-                            >
-                              {agent?.name || identity.name}
-                            </h5>
-                          </div>
-                          <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
-                            {agent?.role || 'Agent Template'}
-                          </p>
-                        </div>
-                      </div>
+                <div className="space-y-2">
+                  {permanentAgents.filter(Boolean).map((agent) => {
+                    const agentId = agent?.id || 'backend-eng';
+                    const identity = getAgentVisualIdentity(agentId, 'permanent');
+                    const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown' };
+                    const isHealthy = sysHealth.status === 'healthy' || sysHealth.orchestratorStatus === 'online';
+                    const isExecutable = isExecutableAgent(agentId) || (sysHealth.supportedAgents || []).includes(agentId);
+                    const isLiveOnline = isHealthy && isExecutable;
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <div className="flex flex-col items-end gap-1">
-                          <span
-                            className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1"
+                    return (
+                      <div
+                        key={agentId}
+                        className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/80 flex items-center justify-between gap-2.5 transition-all"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0 shadow-xs"
                             style={{
-                              backgroundColor: identity.badgeBg,
-                              color: identity.badgeText,
-                              border: `1px solid ${identity.badgeBorder}`
+                              backgroundColor: identity.avatarBg,
+                              color: identity.avatarText
                             }}
                           >
-                            TEMPLATE
-                          </span>
-                          <span className="font-code-sm text-[10px] text-on-surface-variant">
-                            Not connected
-                          </span>
+                            <span className="material-symbols-outlined text-[19px]">
+                              {agent?.icon || identity.icon}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <h5
+                                className="font-headline-sm text-body-sm font-semibold truncate"
+                                style={{ color: identity.nameColor }}
+                              >
+                                {agent?.name || identity.name}
+                              </h5>
+                            </div>
+                            <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                              {agent?.role || 'Autonomous Specialist'}
+                            </p>
+                          </div>
                         </div>
-                        {isAdminOrOwner && (
+
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <div className="flex flex-col items-end gap-0.5">
+                            {isLiveOnline ? (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-emerald-500/15 text-emerald-800 border border-emerald-500/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>ONLINE</span>
+                              </span>
+                            ) : sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable' ? (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-rose-500/15 text-rose-800 border border-rose-500/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                <span>OFFLINE</span>
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-amber-500/15 text-amber-800 border border-amber-500/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                <span>STANDBY</span>
+                              </span>
+                            )}
+                            <span className="font-code-sm text-[10px] text-on-surface-variant">
+                              {isLiveOnline ? 'Ready to respond' : sysHealth.status === 'unavailable' ? 'Unavailable' : 'Connecting...'}
+                            </span>
+                          </div>
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setConfirmDialog({
                                 isOpen: true,
-                                title: 'Remove Agent Template',
-                                message: `Remove ${agent?.name || identity.name} template from "${chat.title}"?`,
+                                title: 'Remove Agent',
+                                message: `Remove ${agent?.name || identity.name} from "${chat.title}"?`,
                                 confirmLabel: 'Remove',
                                 isDanger: true,
                                 onConfirm: () => {
@@ -783,30 +882,128 @@ export default function RightContextualPanel({
                                 }
                               });
                             }}
-                            className="w-7 h-7 rounded-lg glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-error transition-colors"
+                            className="w-7 h-7 rounded-lg glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-error transition-colors cursor-pointer"
                             title={`Remove ${agent?.name || identity.name}`}
                           >
                             <span className="material-symbols-outlined text-[16px]">close</span>
                           </button>
-                        )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
               )}
 
               {/* Administrative action: Manage Agent Pool */}
               <button
                 onClick={onOpenManagePool}
-                className="w-full mt-2 py-2 px-3 rounded-xl glass-icon-btn text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+                className="w-full mt-2 py-2 px-3 rounded-xl glass-icon-btn text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[17px]">settings</span>
-                <span>Browse Agent Templates →</span>
+                <span>Manage Agent Pool &amp; Settings →</span>
               </button>
             </div>
 
-            {/* SECTION 2: TEMPORARY SPECIALISTS */}
+            {/* SECTION 2: AVAILABLE AGENTS TO ADD DIRECTLY */}
+            {candidateAgents.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-surface-container">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider text-[11px]">
+                    Available Agents to Add ({candidateAgents.length})
+                  </h4>
+                </div>
+
+                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  {candidateAgents.map((agent) => {
+                    const identity = getAgentVisualIdentity(agent.id, 'permanent');
+                    const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown' };
+                    const isHealthy = sysHealth.status === 'healthy' || sysHealth.orchestratorStatus === 'online';
+                    const isExec = isExecutableAgent(agent.id) || (sysHealth.supportedAgents || []).includes(agent.id);
+
+                    return (
+                      <div
+                        key={agent.id}
+                        className="p-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2 transition-all"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: identity.avatarBg, color: identity.avatarText }}
+                          >
+                            <span className="material-symbols-outlined text-[15px]">{agent.icon}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-headline-sm text-xs font-semibold text-on-surface truncate block">
+                              {agent.name}
+                            </span>
+                            <span className="font-code-sm text-[10px] text-on-surface-variant truncate block">
+                              {isExec && isHealthy ? '● Executable Runner' : agent.role}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => store.addPermanentAgent(chat.id, agent.id)}
+                          className="px-2 py-1 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary font-label-sm text-[11px] font-semibold flex items-center gap-1 transition-colors flex-shrink-0 cursor-pointer"
+                          title={`Add ${agent.name} to this squad`}
+                        >
+                          <span className="material-symbols-outlined text-[13px]">add</span>
+                          <span>Add</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 2b: TEMPLATE CATALOG (PREVIEW ONLY) */}
+            {templateOnlyAgents.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-surface-container">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider text-[11px]">
+                    Catalog Templates ({templateOnlyAgents.length})
+                  </h4>
+                  <span className="text-[10px] text-on-surface-variant/80">Preview only</span>
+                </div>
+
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {templateOnlyAgents.map((agent) => {
+                    const identity = getAgentVisualIdentity(agent.id, 'permanent');
+                    return (
+                      <div
+                        key={agent.id}
+                        className="p-2 rounded-xl bg-surface-container-lowest/60 border border-surface-container/40 flex items-center justify-between gap-2 opacity-75"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: identity.avatarBg, color: identity.avatarText }}
+                          >
+                            <span className="material-symbols-outlined text-[15px]">{agent.icon}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-headline-sm text-xs font-semibold text-on-surface truncate block">
+                              {agent.name}
+                            </span>
+                            <span className="font-code-sm text-[10px] text-on-surface-variant truncate block">
+                              {agent.role}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span className="px-2 py-0.5 rounded text-[9px] font-medium bg-surface-container text-on-surface-variant border border-surface-container-high flex-shrink-0">
+                          Template
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 3: TEMPORARY SPECIALISTS */}
             <div className="space-y-2 pt-2 border-t border-surface-container">
               <div className="flex items-center justify-between">
                 <div>
@@ -814,7 +1011,7 @@ export default function RightContextualPanel({
                     Specialists
                   </h4>
                   <p className="font-body-sm text-[11px] text-on-surface-variant">
-                    AI orchestration not connected yet
+                    On-demand specialists invoked during deliberation
                   </p>
                 </div>
               </div>
@@ -822,10 +1019,10 @@ export default function RightContextualPanel({
               {temporaryAgents.length === 0 ? (
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-1">
                   <p className="font-medium text-body-sm text-on-surface text-[12px]">
-                    No specialists connected.
+                    No temporary specialists currently attached.
                   </p>
                   <p className="text-body-sm text-on-surface-variant text-[11px]">
-                    Specialist agents are not connected yet.
+                    Specialists can be invoked on-demand via mentions or workflow steps.
                   </p>
                 </div>
               ) : (

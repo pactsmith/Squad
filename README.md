@@ -1,7 +1,7 @@
 # Squad · Synapse Frontend SPA (React 18 + Vite)
 
 > **Client Tier (Presentation Tier)** of the 3-Tier Enterprise Agentic Architecture.  
-> WhatsApp-grade human-agent collaboration workspace inspired by Google's Stitch design system with Anthropic Ivory Light theme tokens (`#FAF9F5`).
+> Enterprise-grade human-agent collaboration workspace inspired by Google's Stitch design system with Anthropic Ivory Light theme tokens (`#FAF9F5`).
 
 ---
 
@@ -19,7 +19,7 @@ In our 3-Tier Enterprise Architecture:
 ## ✨ Core Feature Workspaces
 
 ### 1. Chats & Human-Agent Collaboration (`AccidentDetectionChat.jsx`)
-* **WhatsApp-Grade Messaging Experience**:
+* **Modern Messaging Experience**:
   * Single Gray Tick (✓): Message persisted to server.
   * Double Gray Ticks (✓✓): Message delivered to peer.
   * Double Blue Ticks (✓✓): Message read by peer.

@@ -20,7 +20,7 @@ const WorkspacesWorkspace = lazy(() => import('./components/WorkspacesWorkspace'
 
 function WorkspaceLoadingFallback() {
   return (
-    <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
+    <div className="flex-1 h-full pl-[92px] pr-space-lg py-space-lg flex flex-col items-center justify-center text-center bg-surface">
       <div className="p-space-lg max-w-sm w-full plum-pod rounded-3xl flex flex-col items-center gap-3">
         <div className="w-12 h-12 rounded-2xl glass-icon-badge flex items-center justify-center">
           <SquadMascot size={32} />
@@ -68,10 +68,12 @@ export default function App() {
     }
   }, [currentUser?.id]);
 
-  // Apply accessibility classes based on user preferences
+  // Apply visual theme, accent, typography, density and accessibility preferences
   useEffect(() => {
-    const toggles = currentUser?.preferences?.toggles || {};
+    const prefs = currentUser?.preferences || {};
+    const toggles = prefs.toggles || {};
     if (typeof document !== 'undefined') {
+      // Accessibility toggles
       if (toggles.reducedMotion) {
         document.documentElement.classList.add('reduced-motion');
       } else {
@@ -82,8 +84,42 @@ export default function App() {
       } else {
         document.documentElement.classList.remove('high-contrast');
       }
+
+      // Theme attribute & class
+      const activeTheme = prefs.theme || 'midnight-slate';
+      document.documentElement.setAttribute('data-theme', activeTheme);
+      ['theme-midnight-slate', 'theme-obsidian', 'theme-ivory-light', 'theme-cyber', 'theme-amethyst', 'theme-ivory-slate'].forEach(cls => {
+        document.documentElement.classList.remove(cls);
+      });
+      document.documentElement.classList.add(`theme-${activeTheme}`);
+
+      // Accent color
+      if (prefs.accentColor) {
+        document.documentElement.setAttribute('data-accent', prefs.accentColor);
+      } else {
+        document.documentElement.removeAttribute('data-accent');
+      }
+
+      // UI Density
+      if (prefs.density) {
+        document.documentElement.setAttribute('data-density', prefs.density);
+      } else {
+        document.documentElement.removeAttribute('data-density');
+      }
+
+      // Font scale
+      if (prefs.fontScale) {
+        document.documentElement.style.setProperty('--font-scale', `${prefs.fontScale}px`);
+      }
     }
-  }, [currentUser?.preferences?.toggles?.reducedMotion, currentUser?.preferences?.toggles?.highContrast]);
+  }, [
+    currentUser?.preferences?.theme,
+    currentUser?.preferences?.accentColor,
+    currentUser?.preferences?.density,
+    currentUser?.preferences?.fontScale,
+    currentUser?.preferences?.toggles?.reducedMotion,
+    currentUser?.preferences?.toggles?.highContrast
+  ]);
 
   if (!isSupabaseConfigured) {
     return (

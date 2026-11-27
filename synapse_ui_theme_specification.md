@@ -528,7 +528,7 @@ stateDiagram-v2
 
 ---
 
-## 28. WhatsApp-Grade Interaction & Empty State Tokens
+## 28. Interaction & Empty State Tokens
 
 ### A. Message Status Tick Tokens
 * **Single Sent Tick (✓)**: `text-on-surface-variant/60` (`rgba(68, 71, 76, 0.6)`) — Confirms local message sent and recorded in database.

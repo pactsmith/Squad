@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * WhatsApp-style Context / Dropdown Menu for Chat Messages
+ * Context / Dropdown Menu for Chat Messages
  * Triggers on:
  * 1. Left-clicking the hover dropdown chevron (keyboard_arrow_down) at the top-right of the message bubble
  * 2. Right-clicking (contextmenu) anywhere on the message bubble
- * Matches the layout and options from WhatsApp Web / mobile:
+ * Matches modern chat layout and options:
  * - Message info
  * - Reply
  * - Copy

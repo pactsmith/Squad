@@ -1,5 +1,5 @@
 // Cross-Device Synchronization Manager for Synapse / Squad
-// Provides Telegram / Discord / WhatsApp-grade realtime cross-device synchronization
+// Provides enterprise-grade realtime cross-device synchronization
 // Manages:
 // 1. Unified Realtime WebSocket subscription for squad_members, squads, messages, and profiles
 // 2. Offline change queuing with localStorage persistence and automatic background replay
@@ -415,6 +415,21 @@ class SyncManager {
           if (!res?.error) {
             // Remove successful action from queue
             await idbStorage.removeQueueItem(item.id);
+            if (item.type === 'SEND_MESSAGE' && item.payload?.squadId && item.payload?.id && res?.data) {
+              chatStore.reconcileMessage(item.payload.squadId, item.payload.id, res.data);
+            }
+          } else {
+            // If failure is permanent (400, 401, 403, 404) or server error (500),
+            // remove from background queue to avoid infinite looping, and update local state to failed
+            await idbStorage.removeQueueItem(item.id);
+            if (item.type === 'SEND_MESSAGE' && item.payload?.squadId && item.payload?.id) {
+              chatStore.markMessageFailed(item.payload.squadId, item.payload.id, {
+                error: res.error || 'Failed to deliver message',
+                errorType: res.errorType || 'server_error',
+                status: res.status || 500,
+                isRetryable: Boolean(res.isRetryable)
+              });
+            }
           }
         } catch (err) {
           console.warn('Error flushing queue item:', item.id, err);

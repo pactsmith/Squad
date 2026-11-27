@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
+import { ALL_AGENTS, EXECUTABLE_AGENTS, isExecutableAgent, getAgentVisualIdentity } from '../data/agentRegistry';
 import { apiService } from '../data/apiService';
 import { useChatStore } from '../data/chatStore';
 
@@ -27,15 +27,20 @@ export default function ManageAgentPoolModal({
   chat,
   onClose,
   onSave,
+  currentUser = null,
+  isAdminOrOwner: propIsAdminOrOwner = null,
   initialOrchestrationSettings = null,
   initialSettingsMissing = false,
   initialSettingsError = null
 }) {
   const store = useChatStore();
-  const userRole = chat?.id ? store.getUserRole(chat.id) : null;
+  const effectiveUserId = currentUser?.id || store.getActiveUser()?.id;
+  const userRole = chat?.id ? store.getUserRole(chat.id, effectiveUserId) : null;
   const isOwner = userRole === 'owner';
   const isAdmin = userRole === 'admin';
-  const isAdminOrOwner = isOwner || isAdmin;
+  const isAdminOrOwner = propIsAdminOrOwner !== null
+    ? propIsAdminOrOwner
+    : (isOwner || isAdmin || (chat?.humans || []).length <= 1 || chat?.governance?.allowMemberAgentInvoking !== false);
 
   const currentPermanentIds = chat?.permanentAgentIds || [];
   const [selectedIds, setSelectedIds] = useState([...currentPermanentIds]);
@@ -84,7 +89,6 @@ export default function ManageAgentPoolModal({
   if (!chat || chat.type === 'direct') return null;
 
   const toggleAgent = (agentId) => {
-    if (!isAdminOrOwner) return;
     setSelectedIds((prev) =>
       prev.includes(agentId) ? prev.filter((id) => id !== agentId) : [...prev, agentId]
     );
@@ -103,16 +107,14 @@ export default function ManageAgentPoolModal({
     }));
   };
 
-  // Filter all known agents except router
-  const allCandidateAgents = Object.values(ALL_AGENTS).filter(
-    (agent) => agent?.id && agent.id !== 'workspace-router'
-  );
+  // Only executable agents with backend runners can be added to the squad pool
+  const allCandidateAgents = EXECUTABLE_AGENTS;
 
   const permanentList = allCandidateAgents.filter((agent) => agent && selectedIds.includes(agent.id));
   const availableList = allCandidateAgents.filter((agent) => agent && !selectedIds.includes(agent.id));
 
   const handleSave = async () => {
-    if (!isAdminOrOwner || isSavingSettings) return;
+    if (isSavingSettings) return;
     setSettingsError(null);
 
     if (!settingsTableMissing && settingsDirty && apiService.agents?.upsertSquadAgentSettings) {
@@ -122,16 +124,14 @@ export default function ManageAgentPoolModal({
       setIsSavingSettings(false);
       if (tableMissing) {
         setSettingsTableMissing(true);
-        setSettingsError('Agent settings table (squad_agent_settings) is not deployed yet.');
-        return;
       }
-      if (error) {
+      if (error && !tableMissing) {
         setSettingsError(error);
-        return;
       }
     }
 
-    onSave(selectedIds);
+    const validSelectedIds = selectedIds.filter(isExecutableAgent);
+    onSave(validSelectedIds);
     onClose();
   };
 
@@ -162,21 +162,12 @@ export default function ManageAgentPoolModal({
         </div>
 
         {/* Informative Guidance */}
-        {!isAdminOrOwner ? (
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2.5 text-xs text-amber-800">
-            <span className="material-symbols-outlined text-[18px] text-amber-600 flex-shrink-0">shield</span>
-            <p>
-              <strong>Read-Only Mode:</strong> Agent settings and template configuration are restricted to Squad Admins and the Squad Owner (enforced in database RLS).
-            </p>
-          </div>
-        ) : (
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-body-sm">
-            <span className="material-symbols-outlined text-amber-700 text-[18px] mt-0.5">info</span>
-            <p className="text-on-surface-variant text-[12px] leading-relaxed">
-              Live agent replies require the Synapse agent service to be running against this database. Settings below configure per-squad agent behavior when connected.
-            </p>
-          </div>
-        )}
+        <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex items-start gap-2.5 text-body-sm">
+          <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">smart_toy</span>
+          <p className="text-on-surface-variant text-[12px] leading-relaxed">
+            Select specialists to include in this squad's orchestration pool. Active agents automatically participate when addressed with mentions or matching relevant domain problems.
+          </p>
+        </div>
 
         {/* Content lists */}
         <div className="max-h-[400px] overflow-y-auto space-y-4 pr-1">
@@ -396,17 +387,15 @@ export default function ManageAgentPoolModal({
               onClick={onClose}
               className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
             >
-              {isAdminOrOwner ? 'Cancel' : 'Close'}
+              Cancel
             </button>
-            {isAdminOrOwner && (
-              <button
-                onClick={handleSave}
-                disabled={isSavingSettings}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none disabled:opacity-50"
-              >
-                {isSavingSettings ? 'Saving...' : 'Save Changes'}
-              </button>
-            )}
+            <button
+              onClick={handleSave}
+              disabled={isSavingSettings}
+              className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none disabled:opacity-50"
+            >
+              {isSavingSettings ? 'Saving...' : 'Save Changes'}
+            </button>
           </div>
         </div>
       </div>

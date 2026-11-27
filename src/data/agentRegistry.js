@@ -511,3 +511,39 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
 export function getAgent(agentId) {
   return ALL_AGENTS[agentId] || null;
 }
+
+/**
+ * Backend executable agents that have real execution runners in SquadChat AgentServicePipeline.
+ * The 17 template agents in ALL_AGENTS are display templates only and do not have backend runners.
+ */
+export const EXECUTABLE_AGENTS = [
+  {
+    id: 'tech-lead',
+    name: 'Tech Lead',
+    role: 'Architecture, reviews, outages & reliability',
+    handle: '@tech-lead',
+    icon: 'architecture',
+    accentColor: '#3730A3'
+  },
+  {
+    id: 'qa-agent',
+    name: 'QA Agent',
+    role: 'Testing, verification & edge cases',
+    handle: '@qa-agent',
+    icon: 'flaky',
+    accentColor: '#065F46'
+  },
+  {
+    id: 'product-mgr',
+    name: 'Product Manager',
+    role: 'Product scope, user stories & metrics',
+    handle: '@product-mgr',
+    icon: 'inventory_2',
+    accentColor: '#92400E'
+  }
+];
+
+export function isExecutableAgent(agentId) {
+  return EXECUTABLE_AGENTS.some((a) => a.id === agentId);
+}
+

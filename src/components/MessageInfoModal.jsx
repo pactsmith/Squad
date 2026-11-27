@@ -38,7 +38,7 @@ function formatDateTime(dateInput) {
 }
 
 /**
- * WhatsApp-style Message Info Modal
+ * Message Info Modal
  * Displays:
  * 1. Read: Exact local timestamp when recipient viewed/read the message (or "—" if unread)
  * 2. Delivered: Exact local timestamp when delivered to recipient device
@@ -144,7 +144,7 @@ export default function MessageInfoModal({ message, currentChat, currentUser, on
           </div>
         </div>
 
-        {/* WhatsApp-style Status Rows */}
+        {/* Status Rows */}
         <div className="p-6 space-y-4 flex-1 overflow-y-auto">
           {/* 1. READ STATUS */}
           <div className="flex items-start gap-4">

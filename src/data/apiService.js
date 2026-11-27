@@ -1,13 +1,31 @@
 // Centralized API Service Layer for Synapse / Squad
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
+import { isExecutableAgent } from './agentRegistry.js';
 
 export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
 
 export async function backendRequest(endpoint, options = {}) {
+  // 1. Explicit browser offline check
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      data: null,
+      error: 'Network unavailable. You are currently offline.',
+      status: 0,
+      errorType: 'network',
+      isNetworkError: true,
+      isTimeout: false,
+      isRetryable: true
+    };
+  }
+
+  let controller;
+  let timeoutId;
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    controller = new AbortController();
+    const timeoutMs = options.timeoutMs || 15000;
+    timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
     const res = await fetch(`${API_BASE_URL}${endpoint}`, {
       signal: controller.signal,
       ...options,
@@ -16,15 +34,81 @@ export async function backendRequest(endpoint, options = {}) {
         ...(options.headers || {})
       }
     });
-    clearTimeout(timeout);
+    clearTimeout(timeoutId);
+
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
-      return { data: null, error: err.detail || `HTTP ${res.status}` };
+      const detail = err.detail || err.message || res.statusText || `HTTP ${res.status}`;
+
+      let errorType = 'http_error';
+      let isRetryable = false;
+      let userFriendlyMessage = detail;
+
+      if (res.status === 400) {
+        errorType = 'validation';
+        userFriendlyMessage = detail.includes('HTTP 400') ? detail : `Validation error (HTTP 400): ${detail}`;
+      } else if (res.status === 401) {
+        errorType = 'auth';
+        userFriendlyMessage = 'Authentication required. Please sign in again (HTTP 401).';
+      } else if (res.status === 403) {
+        errorType = 'forbidden';
+        userFriendlyMessage = detail.includes('HTTP 403') ? detail : `Permission denied (HTTP 403): ${detail}`;
+      } else if (res.status === 404) {
+        errorType = 'not_found';
+        userFriendlyMessage = detail.includes('HTTP 404') ? detail : `Squad or resource not found (HTTP 404): ${detail}`;
+      } else if (res.status >= 500) {
+        errorType = 'server_error';
+        isRetryable = true; // Manual retry allowed
+        userFriendlyMessage = detail.includes('HTTP 500') || detail.includes('server')
+          ? `Backend service error (HTTP ${res.status}): ${detail}`
+          : `Backend server error (HTTP ${res.status}). Please try again.`;
+      }
+
+      return {
+        data: null,
+        error: userFriendlyMessage,
+        rawDetail: detail,
+        status: res.status,
+        errorType,
+        isNetworkError: false,
+        isTimeout: false,
+        isRetryable
+      };
     }
+
     const json = await res.json();
-    return { data: json.data !== undefined ? json.data : json, error: null };
+    return {
+      data: json.data !== undefined ? json.data : json,
+      error: null,
+      status: res.status,
+      errorType: null,
+      isNetworkError: false,
+      isTimeout: false,
+      isRetryable: false
+    };
   } catch (e) {
-    return { data: null, error: e.message, networkError: true };
+    if (timeoutId) clearTimeout(timeoutId);
+    const isAbort = e.name === 'AbortError' || controller?.signal?.aborted;
+    if (isAbort) {
+      return {
+        data: null,
+        error: 'Request timed out. Server took too long to respond.',
+        status: 408,
+        errorType: 'timeout',
+        isNetworkError: false,
+        isTimeout: true,
+        isRetryable: true
+      };
+    }
+    return {
+      data: null,
+      error: e.message || 'Network error occurred. Check connection.',
+      status: 0,
+      errorType: 'network',
+      isNetworkError: true,
+      isTimeout: false,
+      isRetryable: true
+    };
   }
 }
 
@@ -116,6 +200,77 @@ function parseJsonObject(value) {
 function isMessageDeletedForUser(rawMsg, userId) {
   if (!rawMsg || !userId) return false;
   return parseJsonArray(rawMsg.deleted_for).includes(userId);
+}
+
+// ==========================================
+// CANONICAL DIRECT CHAT IDENTITY HELPERS
+// ==========================================
+
+export function sha256Hex(ascii) {
+  function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let lengthProperty = 'length';
+  let i, j;
+  let result = '';
+  const words = [];
+  const asciiBitLength = (ascii || '')[lengthProperty] * 8;
+  let hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = candidate * candidate; i < 313; i += candidate) isComposite[i] = true;
+      hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1/3) * maxWord) | 0;
+    }
+  }
+  let str = (ascii || '') + '\x80';
+  while (str[lengthProperty] % 64 - 56) str += '\x00';
+  for (i = 0; i < str[lengthProperty]; i++) {
+    j = str.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words[lengthProperty]] = ((asciiBitLength / maxWord) | 0);
+  words[words[lengthProperty]] = (asciiBitLength | 0);
+  for (j = 0; j < words[lengthProperty];) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const s0 = rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3);
+      const s1 = rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10);
+      w[i] = (i < 16) ? w[i] : (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      const s1h = rightRotate(hash[4], 6) ^ rightRotate(hash[4], 11) ^ rightRotate(hash[4], 25);
+      const ch = (hash[4] & hash[5]) ^ ((~hash[4]) & hash[6]);
+      const temp1 = (hash[7] + s1h + ch + k[i] + w[i]) | 0;
+      const s0h = rightRotate(hash[0], 2) ^ rightRotate(hash[0], 13) ^ rightRotate(hash[0], 22);
+      const maj = (hash[0] & hash[1]) ^ (hash[0] & hash[2]) ^ (hash[1] & hash[2]);
+      const temp2 = (s0h + maj) | 0;
+      hash = [(temp1 + temp2) | 0, hash[0], hash[1], hash[2], (hash[3] + temp1) | 0, hash[4], hash[5], hash[6]];
+    }
+    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) {
+    for (let i2 = 3; i2 >= 0; i2--) {
+      const b = (hash[i] >> (8 * i2)) & 255;
+      result += ((b < 16) ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+export function computeCanonicalDirectId(uid1, uid2) {
+  const sorted = [String(uid1 || '').trim(), String(uid2 || '').trim()].sort();
+  const digest = sha256Hex(`${sorted[0]}:${sorted[1]}`).substring(0, 24);
+  return `dm-${digest}`;
+}
+
+export function computeLegacyDirectId(uid1, uid2) {
+  const sorted = [String(uid1 || '').trim(), String(uid2 || '').trim()].sort();
+  return `dm-${sorted[0].substring(0, 8)}-${sorted[1].substring(0, 8)}`;
 }
 
 function mapMessageRow(raw, currentUserId = null) {
@@ -516,7 +671,9 @@ export const apiService = {
               allowMemberAgentInvoking: true
             },
             humans,
-            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids)
+              ? s.permanent_agent_ids.filter(isExecutableAgent)
+              : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: row.cleared_at || null,
@@ -584,7 +741,9 @@ export const apiService = {
             ownerId: s.owner_id,
             governance: s.governance,
             humans,
-            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids)
+              ? s.permanent_agent_ids.filter(isExecutableAgent)
+              : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: currentMember?.cleared_at || null,
@@ -694,29 +853,57 @@ export const apiService = {
         return { data: null, error: 'Both users required to start a direct chat' };
       }
 
-      // Consistent deterministic ID for direct conversation between two users
-      const sortedIds = [currentUid, targetUid].sort();
-      const directId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
+      // Try server-side direct chat creation first (authoritative server-returned ID)
+      try {
+        const res = await backendRequest('/squads/direct', {
+          method: 'POST',
+          body: JSON.stringify({ target_user_id: targetUid })
+        });
+        if (res?.data && !res?.error) {
+          return { data: res.data, error: null };
+        }
+      } catch (backendErr) {
+        console.warn('Backend direct chat route unavailable, falling back to direct Supabase query:', backendErr);
+      }
+
+      // Consistent deterministic canonical ID matching backend SHA-256
+      const directId = computeCanonicalDirectId(currentUid, targetUid);
+      const legacyId = computeLegacyDirectId(currentUid, targetUid);
 
       try {
-        // 1. Check if direct chat already exists
-        const { data: existing, error: findErr } = await supabase
+        // 1. Check if canonical direct chat already exists
+        const { data: existingCanonical } = await supabase
           .from('squads')
           .select('*')
           .eq('id', directId)
           .maybeSingle();
 
-        if (existing) {
-          // Ensure both users are members
+        if (existingCanonical) {
           await supabase.from('squad_members').upsert([
             { squad_id: directId, user_id: currentUid, role: 'member' },
             { squad_id: directId, user_id: targetUid, role: 'member' }
           ], { onConflict: 'squad_id,user_id' });
 
-          return { data: existing, error: null };
+          return { data: existingCanonical, error: null };
         }
 
-        // 2. Create new direct chat squad
+        // 2. Check if legacy direct chat already exists between these users (preserve message history!)
+        const { data: existingLegacy } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('id', legacyId)
+          .maybeSingle();
+
+        if (existingLegacy) {
+          await supabase.from('squad_members').upsert([
+            { squad_id: legacyId, user_id: currentUid, role: 'member' },
+            { squad_id: legacyId, user_id: targetUid, role: 'member' }
+          ], { onConflict: 'squad_id,user_id' });
+
+          return { data: existingLegacy, error: null };
+        }
+
+        // 3. Create new direct chat squad using canonical ID
         const targetName = targetUser.full_name || targetUser.name || 'Personal Chat';
         const { data: createdSquad, error: createErr } = await supabase
           .from('squads')
@@ -739,7 +926,7 @@ export const apiService = {
           console.warn('Error inserting direct squad:', createErr);
         }
 
-        // 3. Insert both users into squad_members
+        // 4. Insert both users into squad_members
         await supabase.from('squad_members').upsert([
           { squad_id: directId, user_id: currentUid, role: 'member' },
           { squad_id: directId, user_id: targetUid, role: 'member' }
@@ -822,9 +1009,10 @@ export const apiService = {
       const { error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
+      const validAgentIds = Array.isArray(permanentAgentIds) ? permanentAgentIds.filter(isExecutableAgent) : [];
       const { data, error } = await supabase
         .from('squads')
-        .update({ permanent_agent_ids: permanentAgentIds || [] })
+        .update({ permanent_agent_ids: validAgentIds })
         .eq('id', squadId)
         .select()
         .single();
@@ -855,7 +1043,7 @@ export const apiService = {
       return { data, error };
     },
 
-    // Per-user chat clearing isolation (WhatsApp/Telegram model)
+    // Per-user chat clearing isolation (per-user timeline model)
     async clearChatForUser(squadId, userId) {
       const { user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
@@ -985,10 +1173,28 @@ export const apiService = {
     },
 
     async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null, replyTo = null, forwarded = false }) {
-      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
-      if (authErr) return { data: null, error: authErr };
+      const { session, user: authUser, error: authErr } = await requireAuthenticatedSession();
+      if (authErr) {
+        return {
+          data: null,
+          error: authErr,
+          status: 401,
+          errorType: 'auth',
+          isRetryable: false,
+          isNetworkError: false,
+          isTimeout: false
+        };
+      }
       if (!squadId || (!text && type === 'message')) {
-        return { data: null, error: 'Squad ID and message text required' };
+        return {
+          data: null,
+          error: 'Squad ID and message text required',
+          status: 400,
+          errorType: 'validation',
+          isRetryable: false,
+          isNetworkError: false,
+          isTimeout: false
+        };
       }
 
       const msgId = id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
@@ -1012,38 +1218,122 @@ export const apiService = {
         delivered_to: []
       };
 
-      const { data, error } = await supabase
-        .from('messages')
-        .insert(payload)
-        .select()
-        .single();
+      const headers = {};
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
 
-      if (error) return { data: null, error };
+      // Authoritative path: FastAPI chat router + agent workflow pipeline
+      // Never bypass or fallback to direct Supabase message insertion!
+      const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/messages`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload)
+      });
+
+      if (res.error) {
+        return {
+          data: null,
+          error: res.error,
+          rawDetail: res.rawDetail,
+          status: res.status,
+          errorType: res.errorType || 'server_error',
+          isNetworkError: Boolean(res.isNetworkError),
+          isTimeout: Boolean(res.isTimeout),
+          isRetryable: Boolean(res.isRetryable),
+          classification: res.classification || res.rawDetail?.classification || null,
+          selected_agent_ids: res.selected_agent_ids || res.rawDetail?.selected_agent_ids || [],
+          selectedAgentIds: res.selected_agent_ids || res.rawDetail?.selected_agent_ids || [],
+          routing_status: res.routing_status || res.rawDetail?.routing_status || 'error',
+          routingStatus: res.routing_status || res.rawDetail?.routing_status || 'error',
+          processing_status: res.processing_status || res.rawDetail?.processing_status || 'failed',
+          processingStatus: res.processing_status || res.rawDetail?.processing_status || 'failed',
+          silenced: Boolean(res.silenced ?? res.rawDetail?.silenced ?? false),
+          retryable: Boolean(res.retryable ?? res.rawDetail?.retryable ?? res.isRetryable ?? false),
+          error_code: res.error_code || res.rawDetail?.error_code || res.rawDetail?.code || null,
+          errorCode: res.error_code || res.rawDetail?.error_code || res.rawDetail?.code || null,
+          error_class: res.error_class || res.rawDetail?.error_class || null,
+          errorClass: res.error_class || res.rawDetail?.error_class || null,
+          agentReplies: []
+        };
+      }
+
+      const backendMsg = res?.data || res?.user_message;
+      if (!backendMsg) {
+        return {
+          data: null,
+          error: 'Server returned empty message response',
+          status: 500,
+          errorType: 'server_error',
+          isNetworkError: false,
+          isTimeout: false,
+          isRetryable: true,
+          classification: null,
+          selected_agent_ids: [],
+          selectedAgentIds: [],
+          routing_status: 'error',
+          routingStatus: 'error',
+          processing_status: 'failed',
+          processingStatus: 'failed',
+          silenced: false,
+          retryable: true,
+          error_code: 'empty_response',
+          errorCode: 'empty_response',
+          error_class: 'transient',
+          errorClass: 'transient',
+          agentReplies: []
+        };
+      }
 
       const mapped = {
-        id: data.id,
-        time: new Date(data.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: data.type || 'message',
-        sender: data.sender_name,
-        role: data.role_title,
-        text: data.text || '',
+        id: backendMsg.id,
+        clientMsgId: msgId,
+        status: 'sent',
+        time: new Date(backendMsg.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: backendMsg.type || 'message',
+        sender: backendMsg.sender_name || payload.sender_name,
+        role: backendMsg.role_title || payload.role_title,
+        text: backendMsg.text || backendMsg.content || '',
         isSelf: true,
-        senderId: data.sender_id,
-        isAgent: Boolean(data.is_agent),
-        agentId: data.agent_id || null,
-        agentType: data.agent_type || null,
-        toolUsed: data.tool_used,
-        reactions: data.reactions || {},
-        replyTo: data.reply_to || null,
-        isPinned: Boolean(data.is_pinned),
-        isStarred: Boolean(data.is_starred),
-        forwarded: Boolean(data.forwarded),
-        readBy: [],
-        deliveredTo: [],
-        createdAt: data.created_at
+        senderId: backendMsg.sender_id || authUser.id,
+        isAgent: Boolean(backendMsg.is_agent),
+        agentId: backendMsg.agent_id || null,
+        agentType: backendMsg.agent_type || null,
+        toolUsed: backendMsg.tool_used,
+        reactions: backendMsg.reactions || {},
+        replyTo: backendMsg.reply_to || null,
+        isPinned: Boolean(backendMsg.is_pinned),
+        isStarred: Boolean(backendMsg.is_starred),
+        forwarded: Boolean(backendMsg.forwarded),
+        readBy: backendMsg.read_by || [],
+        deliveredTo: backendMsg.delivered_to || [],
+        createdAt: backendMsg.created_at || new Date().toISOString()
       };
 
-      return { data: mapped, error: null };
+      const rawReplies = res?.agent_replies || [];
+      const mappedReplies = Array.isArray(rawReplies)
+        ? rawReplies.map((r) => (r && (r.sender_name || r.role_title || r.is_agent !== undefined) ? mapMessageRow(r, authUser.id) : r))
+        : [];
+
+      return {
+        data: mapped,
+        error: null,
+        agentReplies: mappedReplies,
+        classification: res?.classification || null,
+        selected_agent_ids: res?.selected_agent_ids || [],
+        selectedAgentIds: res?.selected_agent_ids || [],
+        routing_status: res?.routing_status || (res?.agent_replies?.length ? 'routed' : 'silenced'),
+        routingStatus: res?.routing_status || (res?.agent_replies?.length ? 'routed' : 'silenced'),
+        processing_status: res?.processing_status || 'completed',
+        processingStatus: res?.processing_status || 'completed',
+        silenced: Boolean(res?.silenced),
+        retryable: Boolean(res?.retryable),
+        error_code: res?.error_code || null,
+        errorCode: res?.error_code || null,
+        error_class: res?.error_class || null,
+        errorClass: res?.error_class || null,
+        idempotent_replay: Boolean(res?.idempotent_replay)
+      };
     },
 
     async updateMessage(messageId, updates) {
@@ -1784,6 +2074,46 @@ export const apiService = {
         method: 'POST',
         body: JSON.stringify(payload)
       });
+    }
+  },
+
+  // ==========================================
+  // SYSTEM & ORCHESTRATION HEALTH
+  // ==========================================
+  system: {
+    async getHealth() {
+      try {
+        const res = await backendRequest('/health', { method: 'GET' });
+        if (res && !res.error) {
+          const payload = res.data || res;
+          const status = payload.status || (res.status === 200 ? 'healthy' : 'unavailable');
+          const orchestratorStatus = payload.orchestrator_status || payload.orchestratorStatus || (status === 'healthy' ? 'online' : 'unavailable');
+          return {
+            data: {
+              status,
+              version: payload.version || '1.0.0',
+              agentEngine: payload.agent_engine || payload.agentEngine || 'mock',
+              supabaseConnected: Boolean(payload.supabase_connected ?? payload.supabaseConnected),
+              orchestratorStatus,
+              supportedAgents: payload.supported_agents || payload.supportedAgents || ['tech-lead', 'qa-agent', 'product-mgr']
+            },
+            error: null
+          };
+        }
+        return {
+          data: null,
+          error: res?.error || 'Backend health check failed',
+          status: res?.status || 500,
+          orchestratorStatus: 'unavailable'
+        };
+      } catch (err) {
+        return {
+          data: null,
+          error: err.message || 'Network error reaching health endpoint',
+          status: 0,
+          orchestratorStatus: 'unavailable'
+        };
+      }
     }
   }
 };

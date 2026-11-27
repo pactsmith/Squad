@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useChatStore } from '../data/chatStore';
-import { getAgentVisualIdentity } from '../data/agentRegistry';
+import { getAgentVisualIdentity, EXECUTABLE_AGENTS } from '../data/agentRegistry';
 import AgentMessageBubble from './AgentMessageBubble';
 import AgentThinkingIndicator from './AgentThinkingIndicator';
 import GroupVideoCallStage from './GroupVideoCallStage';
@@ -21,6 +21,7 @@ import { authStore, useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
 import { formatLastSeen } from '../data/timeUtils';
+import { filterVisibleChatMessages, isAgentStatusOnlyMessage, isAgentMessage } from '../data/messageUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId }) {
   const store = useChatStore();
@@ -36,6 +37,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const doodleOpacity = userPreferences.doodleOpacity ?? 0.08;
   const fontScale = userPreferences.fontScale ?? 14;
   const enterToSend = userPreferences.toggles?.enterToSend ?? true;
+  const bubbleStyle = userPreferences.bubbleStyle || 'modern';
+  const bubbleRadiusClass = bubbleStyle === 'sharp' ? 'rounded-md' : bubbleStyle === 'glass' ? 'rounded-xl backdrop-blur-md' : 'rounded-[20px]';
   const chatsMap = currentUser?.id ? store.getChats(currentUser.id) : (store.getChats('user') || {});
 
   const [selectedChat, setSelectedChat] = useState(null);
@@ -46,7 +49,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('info'); // 'info' | 'activity' | 'agents'
 
-  // WhatsApp-style Chat Context Menu & Toast State
+  // Chat Context Menu & Toast State
   const [contextMenuState, setContextMenuState] = useState(null); // { chat, position: { x, y } } | null
   const [toastMessage, setToastMessage] = useState('');
   const [toastVariant, setToastVariant] = useState('success'); // 'success' | 'error'
@@ -90,6 +93,52 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
+  const [mentionQuery, setMentionQuery] = useState(null);
+  const [mentionSelectedIndex, setMentionSelectedIndex] = useState(0);
+
+  const filteredMentionAgents = mentionQuery === null
+    ? []
+    : EXECUTABLE_AGENTS.filter((a) =>
+        a.id.toLowerCase().includes(mentionQuery) ||
+        a.name.toLowerCase().includes(mentionQuery) ||
+        a.role.toLowerCase().includes(mentionQuery) ||
+        (mentionQuery === 'ai' && a.id === 'tech-lead')
+      );
+
+  const handleMessageInputChange = (e) => {
+    const val = e.target.value;
+    setMessageInput(val);
+
+    const cursorPos = e.target.selectionStart;
+    const textBeforeCursor = val.slice(0, cursorPos);
+    const match = textBeforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
+    if (match) {
+      setMentionQuery(match[1].toLowerCase());
+      setMentionSelectedIndex(0);
+    } else {
+      setMentionQuery(null);
+    }
+  };
+
+  const handleSelectMentionAgent = (agent) => {
+    const input = messageInputRef.current;
+    const currentVal = messageInput;
+    const cursorPos = input?.selectionStart || currentVal.length;
+    const textBeforeCursor = currentVal.slice(0, cursorPos);
+    const textAfterCursor = currentVal.slice(cursorPos);
+    const replacedBefore = textBeforeCursor.replace(/(?:^|\s)@([a-zA-Z0-9_-]*)$/, (m) => {
+      const leadingSpace = m.startsWith(' ') ? ' ' : '';
+      return `${leadingSpace}@${agent.id} `;
+    });
+    const newText = replacedBefore + textAfterCursor;
+    setMessageInput(newText);
+    setMentionQuery(null);
+    setTimeout(() => {
+      input?.focus();
+      const newPos = replacedBefore.length;
+      input?.setSelectionRange(newPos, newPos);
+    }, 20);
+  };
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [chatError, setChatError] = useState(null);
@@ -100,7 +149,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const [feedbackSubmittingIds, setFeedbackSubmittingIds] = useState(new Set());
   const [feedbackErrorByMessage, setFeedbackErrorByMessage] = useState({});
 
-  // WhatsApp-style Message Context Menu, Modals & Actions State
+  // Message Context Menu, Modals & Actions State
   const [messageContextMenuState, setMessageContextMenuState] = useState(null); // { message, position: { x, y } } | null
   const [messageInfoModal, setMessageInfoModal] = useState(null); // message | null
   const [forwardModal, setForwardModal] = useState(null); // message | null
@@ -176,7 +225,10 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
   const availableChatIds = Object.keys(chatsMap);
   const currentChat = chatsMap[selectedChat] || (availableChatIds.length > 0 ? chatsMap[availableChatIds[0]] : null);
-  const messages = currentChat?.messages || [];
+  const rawMessages = currentChat?.messages || [];
+  const messages = useMemo(() => {
+    return filterVisibleChatMessages(rawMessages);
+  }, [rawMessages]);
   const pinnedMessage = messages.find((m) => m && m.isPinned);
 
   // Auto-select valid chat if selectedChat is not found in user's visible chats
@@ -271,6 +323,15 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       unsubscribe();
     };
   }, [selectedChat, currentUser?.id]);
+
+  // Check system health on mount and periodically every 15 seconds
+  useEffect(() => {
+    store.checkSystemHealth?.();
+    const intervalId = setInterval(() => {
+      store.checkSystemHealth?.();
+    }, 15000);
+    return () => clearInterval(intervalId);
+  }, []);
 
   // Squad-scoped Realtime subscription for active agent_runs ("<agent> is thinking...")
   useEffect(() => {
@@ -486,10 +547,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const isAdminOrOwner = isGroup && (isOwner || isAdmin);
 
   // Handle message sending
-  const handleSendMessage = async (e) => {
-    e?.preventDefault();
-    const userText = (messageInput || messageInputRef.current?.value || '').trim();
+  const handleSendMessage = async (e, overrideText = null, overrideReplyTo = null) => {
+    e?.preventDefault?.();
+    const userText = (overrideText !== null ? overrideText : (messageInput || messageInputRef.current?.value || '')).trim();
     if (!userText || isSending) return;
+    setMentionQuery(null);
 
     // Check broadcast governance policy: if adminOnlyMessaging is enabled, only admins/owner can send
     if (currentChat?.type === 'group' && currentChat?.governance?.adminOnlyMessaging && !isAdminOrOwner) {
@@ -497,15 +559,21 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       return;
     }
 
-    const activeReplyTo = replyingTo ? {
+    const activeReplyTo = overrideReplyTo ? {
+      id: overrideReplyTo.id,
+      sender: overrideReplyTo.sender,
+      text: overrideReplyTo.text
+    } : replyingTo ? {
       id: replyingTo.id,
       sender: replyingTo.sender,
       text: replyingTo.text
     } : null;
 
-    setMessageInput('');
-    if (messageInputRef.current) messageInputRef.current.value = '';
-    setReplyingTo(null);
+    if (overrideText === null) {
+      setMessageInput('');
+      if (messageInputRef.current) messageInputRef.current.value = '';
+      setReplyingTo(null);
+    }
     setIsSending(true);
 
     const clientMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
@@ -515,6 +583,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
     const optimisticMsg = {
       id: clientMsgId,
+      clientMsgId,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'message',
       sender: currentUser.name,
@@ -525,7 +594,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       readBy: [],
       deliveredTo: [],
       createdAt: new Date().toISOString(),
-      isSelf: true
+      isSelf: true,
+      status: 'sending'
     };
 
     // 1. Optimistic local update
@@ -545,22 +615,176 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
     // 2. Persist to Supabase backend or queue if offline
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      store.markMessageFailed(selectedChat, clientMsgId, {
+        error: 'Network unavailable. Queued to send when online.',
+        errorType: 'network',
+        status: 0,
+        isRetryable: true
+      });
       syncManager.queueAction('SEND_MESSAGE', messagePayload);
       showToastFeedback('Offline · Message queued for delivery');
       setIsSending(false);
-    } else {
-      const { error } = await apiService.messages.sendMessage(messagePayload);
-      setIsSending(false);
+      return;
+    }
 
-      if (error) {
-        console.warn('Failed to send message to Supabase, queued for retry:', error);
+    const res = await apiService.messages.sendMessage(messagePayload);
+    setIsSending(false);
+
+    if (res?.data && !res?.error) {
+      store.reconcileMessage(selectedChat, clientMsgId, res.data);
+      if (Array.isArray(res.agentReplies)) {
+        for (const rep of res.agentReplies) {
+          store.addMessage(selectedChat, rep);
+        }
+        if (res.agentReplies.length > 0) {
+          setTimeout(() => scrollToBottom('smooth'), 50);
+        }
+      }
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res.classification,
+        selectedAgentIds: res.selectedAgentIds || res.selected_agent_ids || [],
+        routingStatus: res.routingStatus || res.routing_status,
+        processingStatus: res.processingStatus || res.processing_status,
+        silenced: res.silenced,
+        retryable: res.retryable,
+        errorCode: res.errorCode || res.error_code,
+        errorClass: res.errorClass || res.error_class,
+        triggerMessageId: clientMsgId
+      });
+    } else {
+      const err = res || {};
+      const errorMsg = err.error || 'Failed to send message';
+      const errorType = err.errorType || 'server_error';
+
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res?.classification,
+        selectedAgentIds: res?.selectedAgentIds || res?.selected_agent_ids || [],
+        routingStatus: res?.routingStatus || res?.routing_status || 'error',
+        processingStatus: res?.processingStatus || res?.processing_status || 'failed',
+        silenced: res?.silenced,
+        retryable: res?.retryable,
+        errorCode: res?.errorCode || res?.error_code || errorMsg,
+        errorClass: res?.errorClass || res?.error_class || errorType,
+        triggerMessageId: clientMsgId
+      });
+
+      if (errorType === 'network') {
         syncManager.queueAction('SEND_MESSAGE', messagePayload);
-        showToastFeedback('Network interrupted · Message queued to retry');
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType: 'network',
+          status: err.status || 0,
+          isRetryable: true
+        });
+        showToastFeedback('Network unavailable · Message queued to retry');
+      } else if (errorType === 'timeout') {
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType: 'timeout',
+          status: 408,
+          isRetryable: true
+        });
+        showToastFeedback('Request timed out · Tap Retry to try again');
+      } else if (errorType === 'server_error') {
+        // HTTP 500 error: Do NOT queue for background loop! Visible failed state with manual retry!
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType: 'server_error',
+          status: err.status || 500,
+          isRetryable: true
+        });
+        showToastFeedback(`Backend error (${err.status || 500}) · Tap Retry to try again`);
+      } else {
+        // Permanent client error: 400, 401, 403, 404
+        store.markMessageFailed(selectedChat, clientMsgId, {
+          error: errorMsg,
+          errorType,
+          status: err.status || 400,
+          isRetryable: false
+        });
+        showToastFeedback(errorMsg);
       }
     }
   };
 
-  // WhatsApp-style Message Context Menu Action Router
+  // Handle manual retry of a failed message
+  const handleRetryMessage = async (msg) => {
+    if (!msg || !selectedChat) return;
+    const clientMsgId = msg.clientMsgId || msg.id;
+
+    store.markMessageSending(selectedChat, clientMsgId);
+
+    const messagePayload = {
+      id: clientMsgId,
+      squadId: selectedChat,
+      senderId: currentUser.id || currentUser.dbId || 'user',
+      senderName: currentUser.name,
+      roleTitle: msg.role || 'Member',
+      text: msg.text,
+      type: msg.type || 'message',
+      replyTo: msg.replyTo || null
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      store.markMessageFailed(selectedChat, clientMsgId, {
+        error: 'Network unavailable. Tap retry when connected.',
+        errorType: 'network',
+        status: 0,
+        isRetryable: true
+      });
+      showToastFeedback('Still offline · Tap retry when connected');
+      return;
+    }
+
+    const res = await apiService.messages.sendMessage(messagePayload);
+    if (res?.data && !res?.error) {
+      store.reconcileMessage(selectedChat, clientMsgId, res.data);
+      showToastFeedback('Message sent successfully');
+      if (Array.isArray(res.agentReplies)) {
+        for (const rep of res.agentReplies) {
+          store.addMessage(selectedChat, rep);
+        }
+        if (res.agentReplies.length > 0) {
+          setTimeout(() => scrollToBottom('smooth'), 50);
+        }
+      }
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res.classification,
+        selectedAgentIds: res.selectedAgentIds || res.selected_agent_ids || [],
+        routingStatus: res.routingStatus || res.routing_status,
+        processingStatus: res.processingStatus || res.processing_status,
+        silenced: res.silenced,
+        retryable: res.retryable,
+        errorCode: res.errorCode || res.error_code,
+        errorClass: res.errorClass || res.error_class,
+        triggerMessageId: clientMsgId
+      });
+    } else {
+      const err = res || {};
+      const errorMsg = err.error || 'Retry failed';
+      const errorType = err.errorType || 'server_error';
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res?.classification,
+        selectedAgentIds: res?.selectedAgentIds || res?.selected_agent_ids || [],
+        routingStatus: res?.routingStatus || res?.routing_status || 'error',
+        processingStatus: res?.processingStatus || res?.processing_status || 'failed',
+        silenced: res?.silenced,
+        retryable: res?.retryable,
+        errorCode: res?.errorCode || res?.error_code || errorMsg,
+        errorClass: res?.errorClass || res?.error_class || errorType,
+        triggerMessageId: clientMsgId
+      });
+      store.markMessageFailed(selectedChat, clientMsgId, {
+        error: errorMsg,
+        errorType,
+        status: err.status || 500,
+        isRetryable: Boolean(err.isRetryable)
+      });
+      showToastFeedback(`Retry failed: ${errorMsg}`);
+    }
+  };
+
+  // Message Context Menu Action Router
   const handleMessageAction = async (action, msg) => {
     switch (action) {
       case 'info':
@@ -621,7 +845,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     }
   };
 
-  // WhatsApp-style Delete Message Handlers:
+  // Delete Message Handlers:
   // 1. Delete for Me: Message disappears ONLY for current user
   const handleDeleteForMe = async (msg, targetChatId = selectedChat) => {
     const chatId = targetChatId || selectedChat || currentChat?.id;
@@ -860,7 +1084,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     }
   };
 
-  // WhatsApp-style context menu triggers and handlers
+  // Context menu triggers and handlers
   const handleOpenChatMenu = (chat, e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -993,7 +1217,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const unreadCount = chatsList.filter((c) => c && !c.isArchived && (c.isUnread || (c.unreadCount > 0) || c.isWarning)).length;
   const projectsCount = chatsList.filter((c) => c && !c.isArchived && (c.type === 'group' || c.type === 'project' || (c.tags && c.tags.includes('Project')))).length;
 
-  // Helper to extract the most recent activity timestamp for reliable WhatsApp-style sorting
+  // Helper to extract the most recent activity timestamp for reliable activity-based sorting
   const getChatTimestamp = (c) => {
     if (!c) return 0;
     if (c.lastActivity) {
@@ -1048,7 +1272,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     });
 
   return (
-    <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden p-2 sm:p-3 gap-3">
+    <div className="flex h-screen w-full bg-surface overflow-hidden py-2 pr-2 sm:py-3 sm:pr-3 pl-[76px] sm:pl-[80px] gap-3">
       {/* 1. CHATS SIDEBAR (RESIZABLE) */}
       <aside
         style={{ width: `${leftSidebarWidth}px` }}
@@ -1150,7 +1374,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             })}
           </div>
 
-          {/* WhatsApp-style Archived Row entry when archived chats exist */}
+          {/* Archived Row entry when archived chats exist */}
           {archivedCount > 0 && activeTab !== 'archived' && (
             <button
               onClick={() => setActiveTab('archived')}
@@ -1240,7 +1464,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           ) : (
             filteredChats.filter((c) => c && c.id).map((chat) => {
             const isSelected = selectedChat === chat.id;
-            const lastMsg = chat.messages?.[chat.messages.length - 1];
+            const visibleChatMsgs = filterVisibleChatMessages(chat.messages || []);
+            const lastMsg = visibleChatMsgs[visibleChatMsgs.length - 1];
             const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
 
             return (
@@ -1299,7 +1524,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     </span>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || ''}</span>
-                      {/* WhatsApp Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
+                      {/* Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                       <button
                         onClick={(e) => handleOpenChatMenu(chat, e)}
                         className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface"
@@ -1471,24 +1696,61 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                       ))
                     : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
                 </span>
-                {(currentChat?.agents || []).length > 0 && (
-                  <>
-                    <span>·</span>
-                    <button
-                      onClick={() => {
-                        setDrawerTab('activity');
-                        setIsDrawerOpen(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
-                      title="AI agent orchestration is not connected yet"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
-                      <span className="group-hover:underline text-[12px]">
-                        AI Not Connected
-                      </span>
-                    </button>
-                  </>
-                )}
+                {(currentChat?.agents || []).length > 0 && (() => {
+                  const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
+                  const lastRouting = currentChat?.lastRoutingResult;
+
+                  let aiBadgeDotClass = 'bg-slate-400';
+                  let aiBadgeText = 'AI Status Unknown';
+                  let aiBadgeTitle = 'Checking AI backend and orchestration status...';
+
+                  if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
+                    aiBadgeDotClass = 'bg-rose-500';
+                    aiBadgeText = 'AI Unavailable';
+                    aiBadgeTitle = 'AI orchestrator backend is currently unreachable';
+                  } else if (sysHealth.status === 'healthy') {
+                    if (isSending) {
+                      aiBadgeDotClass = 'bg-amber-400 animate-pulse';
+                      aiBadgeText = 'AI Processing...';
+                      aiBadgeTitle = 'Evaluating message against agent triggers and routing policies';
+                    } else if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
+                      aiBadgeDotClass = 'bg-emerald-500';
+                      aiBadgeText = `AI Active · ${lastRouting.selectedAgentIds.join(', ')}`;
+                      aiBadgeTitle = `Active agents responded: ${lastRouting.selectedAgentIds.join(', ')}`;
+                    } else if (lastRouting?.routingStatus === 'silenced' || lastRouting?.silenced) {
+                      aiBadgeDotClass = 'bg-slate-400';
+                      aiBadgeText = 'AI Standby (Silenced)';
+                      aiBadgeTitle = 'Last message evaluated: human-to-human / no agent trigger';
+                    } else if (lastRouting?.routingStatus === 'error' || lastRouting?.processingStatus === 'failed') {
+                      aiBadgeDotClass = 'bg-rose-500';
+                      aiBadgeText = 'AI Routing Error';
+                      aiBadgeTitle = `Routing failed: ${lastRouting?.errorCode || 'pipeline error'}`;
+                    } else {
+                      aiBadgeDotClass = 'bg-emerald-500';
+                      aiBadgeText = 'AI Online · Ready';
+                      aiBadgeTitle = 'AI orchestrator is online and ready for mentions and deliberation';
+                    }
+                  }
+
+                  return (
+                    <>
+                      <span>·</span>
+                      <button
+                        onClick={() => {
+                          setDrawerTab('activity');
+                          setIsDrawerOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
+                        title={aiBadgeTitle}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${aiBadgeDotClass}`} />
+                        <span className="group-hover:underline text-[12px]">
+                          {aiBadgeText}
+                        </span>
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1711,7 +1973,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           </div>
         )}
 
-        {/* PINNED MESSAGE BANNER (WhatsApp / Telegram style) */}
+        {/* PINNED MESSAGE BANNER */}
         {pinnedMessage && (
           <div 
             onClick={() => {
@@ -1850,7 +2112,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             return msg.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase()) ||
               msg.sender?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase());
           }).map((msg) => {
-            // CALL EVENT IN CONVERSATION TIMELINE (Like WhatsApp)
+            // CALL EVENT IN CONVERSATION TIMELINE
             if (msg.type === 'call-event') {
               const isMissed = msg.status === 'missed';
               const isVideo = msg.callType === 'video';
@@ -2040,7 +2302,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             }
 
             // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
-            if (msg.isAgent) {
+            if (msg.isAgent || msg.is_agent || isAgentMessage(msg)) {
               const isSelected = selectedMessageIds.has(msg.id);
               return (
                 <AgentMessageBubble
@@ -2104,12 +2366,14 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     });
                   }}
                   className={`max-w-xl sm:max-w-2xl ${
-                    msg.isSelf
-                      ? 'bg-primary text-on-primary border-white/40 rounded-[20px] rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]'
-                      : 'bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface rounded-[20px] rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    msg.status === 'failed'
+                      ? `bg-red-950/85 border-red-500 text-red-100 ${bubbleRadiusClass} rounded-br-[4px] shadow-[0_4px_20px_rgba(239,68,68,0.3)]`
+                      : msg.isSelf
+                      ? `bg-primary text-on-primary border-white/40 ${bubbleRadiusClass} rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]`
+                      : `bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface ${bubbleRadiusClass} rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]`
                   } p-3.5 sm:p-4 border relative group`}
                 >
-                  {/* Hover Dropdown Chevron Button (WhatsApp style) */}
+                  {/* Hover Dropdown Chevron Button */}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2193,6 +2457,44 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
                   <p className={`font-body-md text-body-md leading-relaxed whitespace-pre-line ${msg.isSelf ? 'text-on-primary' : 'text-on-surface'}`}>{msg.text}</p>
 
+                  {/* Failed state error badge and manual Retry action */}
+                  {msg.status === 'failed' && (
+                    <div className="mt-2.5 pt-2 border-t border-red-500/40 flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-xs text-red-200">
+                        <span className="material-symbols-outlined text-[16px] text-red-400">error</span>
+                        <span className="font-medium line-clamp-1">{msg.error || 'Failed to send'}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {msg.isRetryable !== false && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRetryMessage(msg);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-label-md text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                            title="Retry sending message"
+                          >
+                            <span className="material-symbols-outlined text-[14px]">refresh</span>
+                            <span>Retry</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            store.deleteMessage(selectedChat, msg.id);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-surface-container-high/60 hover:bg-surface-container-highest text-red-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Discard failed message"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">delete</span>
+                          <span>Discard</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Message Reactions Pills */}
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -2239,7 +2541,23 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     })}
                   </div>
 
-                  {msg.isSelf && (() => {
+                  {msg.isSelf && msg.status !== 'failed' && (() => {
+                    if (msg.status === 'sending' || msg.status === 'pending') {
+                      return (
+                        <div className="flex items-center justify-end gap-1 mt-1">
+                          <span 
+                            className="text-[11px] text-on-primary/70 italic flex items-center gap-1 font-body-sm"
+                            title="Sending to server..."
+                          >
+                            <span className="material-symbols-outlined text-[13px] animate-spin">
+                              progress_activity
+                            </span>
+                            <span>Sending...</span>
+                          </span>
+                        </div>
+                      );
+                    }
+
                     const currentUid = currentUser?.id || currentUser?.dbId || 'user';
                     const rawReadBy = Array.isArray(msg.readBy) ? msg.readBy : Array.isArray(msg.read_by) ? msg.read_by : [];
                     const rawDeliveredTo = Array.isArray(msg.deliveredTo) ? msg.deliveredTo : Array.isArray(msg.delivered_to) ? msg.delivered_to : [];
@@ -2415,7 +2733,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             </div>
           ) : (
             <div>
-              {/* WhatsApp-style Replying Quote Banner */}
+              {/* Replying Quote Banner */}
               {replyingTo && (
                 <div className="mb-2 p-2.5 rounded-2xl bg-surface-container-low border-l-4 border-l-primary border border-surface-container/70 flex items-center justify-between gap-3 shadow-xs animate-in slide-in-from-bottom-2 duration-150">
                   <div className="min-w-0 flex items-center gap-2">
@@ -2433,6 +2751,59 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   >
                     <span className="material-symbols-outlined text-[16px]">close</span>
                   </button>
+                </div>
+              )}
+
+              {/* @MENTION AUTOCOMPLETE POPOVER */}
+              {mentionQuery !== null && filteredMentionAgents.length > 0 && (
+                <div 
+                  className="absolute bottom-full left-4 right-4 mb-2 bg-[#201524]/95 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-30 p-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                  role="listbox"
+                  aria-label="Agent mention suggestions"
+                >
+                  <div className="px-3 py-1.5 text-[11px] font-semibold text-on-surface-variant flex items-center justify-between border-b border-white/5">
+                    <span>Executable AI Agents</span>
+                    <span className="text-[10px] text-primary font-mono">Tab/Enter to select</span>
+                  </div>
+                  <div className="py-1 space-y-0.5">
+                    {filteredMentionAgents.map((agent, idx) => {
+                      const isSelected = idx === mentionSelectedIndex;
+                      return (
+                        <button
+                          key={agent.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            handleSelectMentionAgent(agent);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                            isSelected ? 'bg-white/10 text-on-surface' : 'text-on-surface-variant hover:bg-white/5 hover:text-on-surface'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div 
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-white"
+                              style={{ backgroundColor: agent.accentColor }}
+                            >
+                              <span className="material-symbols-outlined text-[16px]">{agent.icon}</span>
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-semibold text-xs text-on-surface">{agent.name}</span>
+                                <span className="text-primary font-mono text-[11px]">{agent.handle}</span>
+                              </div>
+                              <p className="text-[11px] text-on-surface-variant line-clamp-1">{agent.role}</p>
+                            </div>
+                          </div>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                            Executable
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -2455,8 +2826,30 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <textarea
                   ref={messageInputRef}
                   value={messageInput}
-                  onChange={(e) => setMessageInput(e.target.value)}
+                  onChange={handleMessageInputChange}
                   onKeyDown={(e) => {
+                    if (mentionQuery !== null && filteredMentionAgents.length > 0) {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        setMentionSelectedIndex((prev) => (prev + 1) % filteredMentionAgents.length);
+                        return;
+                      }
+                      if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        setMentionSelectedIndex((prev) => (prev - 1 + filteredMentionAgents.length) % filteredMentionAgents.length);
+                        return;
+                      }
+                      if (e.key === 'Enter' || e.key === 'Tab') {
+                        e.preventDefault();
+                        handleSelectMentionAgent(filteredMentionAgents[mentionSelectedIndex]);
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setMentionQuery(null);
+                        return;
+                      }
+                    }
                     if (e.key === 'Enter') {
                       if (enterToSend && !e.shiftKey) {
                         e.preventDefault();
@@ -2468,7 +2861,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     }
                   }}
                   className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-                  placeholder={enterToSend ? `Message ${currentChat.title}...` : `Message ${currentChat.title}... (Ctrl+Enter to send)`}
+                  placeholder={enterToSend ? `Message ${currentChat.title}... (type @ for agents)` : `Message ${currentChat.title}... (Ctrl+Enter to send, @ for agents)`}
                   rows={1}
                 />
 
@@ -2539,6 +2932,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       {showManagePoolModal && currentChat && (
         <ManageAgentPoolModal
           chat={currentChat}
+          currentUser={currentUser}
+          isAdminOrOwner={isAdminOrOwner}
           onClose={() => setShowManagePoolModal(false)}
           onSave={(newAgentIds) => {
             store.updatePermanentPool(selectedChat, newAgentIds);
@@ -2907,9 +3302,23 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <p className="font-semibold text-amber-900">End-to-End Encryption (E2EE) · Not Connected</p>
                 <p className="text-on-surface-variant text-[12px]">Client-side E2EE key exchange is not implemented yet. Messages are stored server-side in PostgreSQL.</p>
               </div>
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
-                <p className="font-semibold text-amber-900">AI Enclave · Not Connected</p>
-                <p className="text-on-surface-variant text-[12px]">AI orchestration and enclave processing are not connected yet.</p>
+              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
+                <p className="font-semibold text-primary">
+                  AI Orchestration Service · {(() => {
+                    const h = store.getSystemHealth ? store.getSystemHealth() : null;
+                    if (h?.orchestratorStatus === 'online') return 'Online';
+                    if (h?.orchestratorStatus === 'unavailable') return 'Unavailable';
+                    return 'Checking...';
+                  })()}
+                </p>
+                <p className="text-on-surface-variant text-[12px]">
+                  {(() => {
+                    const h = store.getSystemHealth ? store.getSystemHealth() : null;
+                    if (h?.orchestratorStatus === 'online') return 'Server-side AI orchestration pipeline is active with autonomous agent deliberation.';
+                    if (h?.orchestratorStatus === 'unavailable') return 'AI agent orchestration backend is currently unreachable.';
+                    return 'Checking AI orchestration backend connectivity...';
+                  })()}
+                </p>
               </div>
             </div>
             <div className="flex justify-end pt-1">
@@ -2956,7 +3365,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         />
       )}
 
-      {/* WHATSAPP-STYLE CHAT CONTEXT / DROPDOWN MENU */}
+      {/* CHAT CONTEXT / DROPDOWN MENU */}
       {contextMenuState && (
         <ChatContextMenu
           chat={contextMenuState.chat}
@@ -2966,7 +3375,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         />
       )}
 
-      {/* WHATSAPP-STYLE MESSAGE CONTEXT / DROPDOWN MENU */}
+      {/* MESSAGE CONTEXT / DROPDOWN MENU */}
       {messageContextMenuState && (
         <MessageContextMenu
           message={messageContextMenuState.message}
@@ -3002,10 +3411,23 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         <AskAiModal
           message={askAiModal}
           onClose={() => setAskAiModal(null)}
+          onInsertMention={(text) => {
+            setMessageInput(text);
+            setAskAiModal(null);
+            setTimeout(() => messageInputRef.current?.focus(), 60);
+          }}
+          onSendPrompt={(text) => {
+            setAskAiModal(null);
+            handleSendMessage(null, text, {
+              id: askAiModal.id,
+              sender: askAiModal.sender,
+              text: askAiModal.text
+            });
+          }}
         />
       )}
 
-      {/* WHATSAPP-STYLE DELETE MESSAGE MODAL */}
+      {/* DELETE MESSAGE MODAL */}
       {deleteMessageModalState && (
         <DeleteMessageModal
           isOpen={Boolean(deleteMessageModalState)}

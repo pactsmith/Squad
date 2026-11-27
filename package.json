@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/storageCleanup.test.js tests/securityAndRealtime.test.js"
+    "test": "node --test --test-concurrency=1 tests/storageCleanup.test.js tests/securityAndRealtime.test.js tests/messageLifecycleAndSync.test.js tests/directMessageAndLiveStatus.test.js tests/agentStatusSuppression.test.js tests/agentManagementAndStatus.test.js tests/rightContextualPanelRender.test.js tests/settingsWorkspaceFeatures.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
