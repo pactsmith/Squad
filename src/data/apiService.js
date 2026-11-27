@@ -694,6 +694,19 @@ export const apiService = {
         return { data: null, error: 'Both users required to start a direct chat' };
       }
 
+      // Try server-side direct chat creation first
+      try {
+        const res = await backendRequest('/squads/direct', {
+          method: 'POST',
+          body: JSON.stringify({ target_user_id: targetUid })
+        });
+        if (res?.data && !res?.error) {
+          return { data: res.data, error: null };
+        }
+      } catch (backendErr) {
+        console.warn('Backend direct chat route unavailable, falling back to direct Supabase query:', backendErr);
+      }
+
       // Consistent deterministic ID for direct conversation between two users
       const sortedIds = [currentUid, targetUid].sort();
       const directId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
@@ -1012,6 +1025,44 @@ export const apiService = {
         delivered_to: []
       };
 
+      // 1. Primary path: Authoritative FastAPI chat router + agent workflow pipeline
+      try {
+        const res = await backendRequest(`/squads/${encodeURIComponent(squadId)}/messages`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+
+        const backendMsg = res?.data || res?.user_message;
+        if (backendMsg && !res?.error) {
+          const mapped = {
+            id: backendMsg.id,
+            time: new Date(backendMsg.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            type: backendMsg.type || 'message',
+            sender: backendMsg.sender_name || payload.sender_name,
+            role: backendMsg.role_title || payload.role_title,
+            text: backendMsg.text || backendMsg.content || '',
+            isSelf: true,
+            senderId: backendMsg.sender_id || authUser.id,
+            isAgent: Boolean(backendMsg.is_agent),
+            agentId: backendMsg.agent_id || null,
+            agentType: backendMsg.agent_type || null,
+            toolUsed: backendMsg.tool_used,
+            reactions: backendMsg.reactions || {},
+            replyTo: backendMsg.reply_to || null,
+            isPinned: Boolean(backendMsg.is_pinned),
+            isStarred: Boolean(backendMsg.is_starred),
+            forwarded: Boolean(backendMsg.forwarded),
+            readBy: backendMsg.read_by || [],
+            deliveredTo: backendMsg.delivered_to || [],
+            createdAt: backendMsg.created_at || new Date().toISOString()
+          };
+          return { data: mapped, error: null, agentReplies: res?.agent_replies || [] };
+        }
+      } catch (backendErr) {
+        console.warn('Backend message router unavailable, falling back to direct Supabase insert:', backendErr);
+      }
+
+      // 2. Fallback path: Direct Supabase insert if backend is unavailable
       const { data, error } = await supabase
         .from('messages')
         .insert(payload)
