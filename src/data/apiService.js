@@ -1,6 +1,7 @@
 // Centralized API Service Layer for Synapse / Squad
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
+import { isExecutableAgent } from './agentRegistry.js';
 
 export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
 
@@ -670,7 +671,9 @@ export const apiService = {
               allowMemberAgentInvoking: true
             },
             humans,
-            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids)
+              ? s.permanent_agent_ids.filter(isExecutableAgent)
+              : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: row.cleared_at || null,
@@ -738,7 +741,9 @@ export const apiService = {
             ownerId: s.owner_id,
             governance: s.governance,
             humans,
-            permanentAgentIds: Array.isArray(s.permanent_agent_ids) ? s.permanent_agent_ids : [],
+            permanentAgentIds: Array.isArray(s.permanent_agent_ids)
+              ? s.permanent_agent_ids.filter(isExecutableAgent)
+              : [],
             connectedTools: Array.isArray(s.connected_tools) ? s.connected_tools : [],
             createdAt: s.created_at,
             clearedAt: currentMember?.cleared_at || null,
@@ -1004,9 +1009,10 @@ export const apiService = {
       const { error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
       if (!squadId) return { data: null, error: 'Squad ID required' };
+      const validAgentIds = Array.isArray(permanentAgentIds) ? permanentAgentIds.filter(isExecutableAgent) : [];
       const { data, error } = await supabase
         .from('squads')
-        .update({ permanent_agent_ids: permanentAgentIds || [] })
+        .update({ permanent_agent_ids: validAgentIds })
         .eq('id', squadId)
         .select()
         .single();
@@ -1304,10 +1310,15 @@ export const apiService = {
         createdAt: backendMsg.created_at || new Date().toISOString()
       };
 
+      const rawReplies = res?.agent_replies || [];
+      const mappedReplies = Array.isArray(rawReplies)
+        ? rawReplies.map((r) => (r && (r.sender_name || r.role_title || r.is_agent !== undefined) ? mapMessageRow(r, authUser.id) : r))
+        : [];
+
       return {
         data: mapped,
         error: null,
-        agentReplies: res?.agent_replies || [],
+        agentReplies: mappedReplies,
         classification: res?.classification || null,
         selected_agent_ids: res?.selected_agent_ids || [],
         selectedAgentIds: res?.selected_agent_ids || [],

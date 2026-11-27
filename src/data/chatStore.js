@@ -1,7 +1,7 @@
 // Shared Chat & Calls Data Store for Synapse Squad Workspace
 // Features background multi-agent orchestration, permanent agent pools, and temporary specialists
 import { useState, useEffect } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
+import { ALL_AGENTS, getAgentVisualIdentity, isExecutableAgent } from './agentRegistry';
 import { apiService, computeCanonicalDirectId, computeLegacyDirectId } from './apiService';
 import { idbStorage } from './indexedDB.js';
 
@@ -66,8 +66,10 @@ let systemHealth = {
 // Helper to hydrate chat with derived agents array
 function hydrateChat(chat) {
   if (!chat) return null;
-  const permanentAgents = (chat.permanentAgentIds || []).filter(Boolean).map((id) => {
-    const base = ALL_AGENTS[id] || { id, name: id, role: 'AI Agent Template', icon: 'smart_toy', status: 'Template' };
+  const rawPermanent = chat.permanentAgentIds || chat.permanent_agent_ids || [];
+  const permanentIds = Array.isArray(rawPermanent) ? rawPermanent.filter(isExecutableAgent) : [];
+  const permanentAgents = permanentIds.map((id) => {
+    const base = ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Specialist', icon: 'smart_toy', status: 'Online' };
     return { ...base, isPermanent: true };
   });
   const tempAgents = (chat.temporaryAgents || []).filter(Boolean).map((t) => {
@@ -550,15 +552,35 @@ export const chatStore = {
     if (!storeChats[chatId]) {
       this.initEmptyChat(chatId);
     }
-    const nowIso = message.createdAt || new Date().toISOString();
+    const nowIso = message.createdAt || message.created_at || new Date().toISOString();
     const clientMsgId = message.clientMsgId || message.id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+    const isAgent = Boolean(
+      message.isAgent ||
+      message.is_agent ||
+      message.agentId ||
+      message.agent_id ||
+      (typeof message.senderId === 'string' && message.senderId.startsWith('agent-')) ||
+      (typeof message.id === 'string' && message.id.startsWith('agent-'))
+    );
+    const sender = message.sender || message.sender_name || (isAgent ? (message.agentId || message.agent_id || 'Agent') : 'Member');
+    const role = message.role || message.role_title || (isAgent ? 'Autonomous Specialist' : 'Member');
+    const agentId = message.agentId || message.agent_id || (isAgent ? (message.senderId || 'qa-agent') : null);
+
     const newMsg = {
       id: message.id || clientMsgId,
       clientMsgId,
       status: message.status || 'sent',
-      time: message.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      time: message.time || new Date(nowIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       createdAt: nowIso,
-      ...message
+      ...message,
+      isAgent,
+      is_agent: isAgent,
+      sender,
+      sender_name: sender,
+      role,
+      role_title: role,
+      agentId,
+      agent_id: agentId
     };
 
     const currentMessages = storeChats[chatId].messages || [];
@@ -1189,18 +1211,23 @@ export const chatStore = {
   // Update the permanent agent pool for a group/workspace
   updatePermanentPool(chatId, newAgentIds) {
     if (!storeChats[chatId]) return;
+    const validIds = Array.isArray(newAgentIds) ? newAgentIds.filter(isExecutableAgent) : [];
     storeChats[chatId] = {
       ...storeChats[chatId],
-      permanentAgentIds: newAgentIds
+      permanentAgentIds: validIds
     };
     emitChange();
-    apiService.squads.updatePermanentAgents(chatId, newAgentIds).catch(console.warn);
+    apiService.squads.updatePermanentAgents(chatId, validIds).catch(console.warn);
   },
 
   // Add a permanent agent to squad
   addPermanentAgent(chatId, agentId) {
     if (!storeChats[chatId] || !agentId) return;
-    const current = storeChats[chatId].permanentAgentIds || [];
+    if (!isExecutableAgent(agentId)) {
+      console.warn(`Cannot add agent ${agentId}: only executable agents (tech-lead, qa-agent, product-mgr) can be added to squad pool.`);
+      return;
+    }
+    const current = (storeChats[chatId].permanentAgentIds || []).filter(isExecutableAgent);
     if (current.includes(agentId)) return;
     const updated = [...current, agentId];
     storeChats[chatId] = {

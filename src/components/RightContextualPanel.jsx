@@ -64,13 +64,17 @@ export default function RightContextualPanel({
 
   if (!isOpen || !chat) return null;
 
-  const assignedAgentIds = chat.permanentAgentIds || [];
+  const assignedAgentIds = (chat.permanentAgentIds || []).filter(isExecutableAgent);
   const permanentAgents = assignedAgentIds.map((id) => {
-    return ALL_AGENTS[id] || { id, name: id, role: 'Agent Template', icon: 'smart_toy', status: 'Template' };
+    return ALL_AGENTS[id] || { id, name: id, role: 'Autonomous Specialist', icon: 'smart_toy', status: 'Online' };
   });
 
-  const candidateAgents = Object.values(ALL_AGENTS).filter(
-    (a) => a && a.id !== 'workspace-router' && !assignedAgentIds.includes(a.id)
+  const candidateAgents = EXECUTABLE_AGENTS.filter(
+    (a) => a && !assignedAgentIds.includes(a.id)
+  );
+
+  const templateOnlyAgents = Object.values(ALL_AGENTS).filter(
+    (a) => a && a.id !== 'workspace-router' && !isExecutableAgent(a.id)
   );
 
   const temporaryAgents = chat.temporaryAgents || [];
@@ -847,25 +851,19 @@ export default function RightContextualPanel({
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                 <span>ONLINE</span>
                               </span>
-                            ) : !isHealthy ? (
+                            ) : sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable' ? (
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-rose-500/15 text-rose-800 border border-rose-500/30">
                                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                                 <span>OFFLINE</span>
                               </span>
                             ) : (
-                              <span
-                                className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1"
-                                style={{
-                                  backgroundColor: identity.badgeBg,
-                                  color: identity.badgeText,
-                                  border: `1px solid ${identity.badgeBorder}`
-                                }}
-                              >
-                                STANDBY
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-amber-500/15 text-amber-800 border border-amber-500/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                <span>STANDBY</span>
                               </span>
                             )}
                             <span className="font-code-sm text-[10px] text-on-surface-variant">
-                              {isLiveOnline ? 'Ready to respond' : !isHealthy ? 'Unavailable' : 'Template'}
+                              {isLiveOnline ? 'Ready to respond' : sysHealth.status === 'unavailable' ? 'Unavailable' : 'Connecting...'}
                             </span>
                           </div>
                           <button
@@ -953,6 +951,51 @@ export default function RightContextualPanel({
                           <span className="material-symbols-outlined text-[13px]">add</span>
                           <span>Add</span>
                         </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 2b: TEMPLATE CATALOG (PREVIEW ONLY) */}
+            {templateOnlyAgents.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-surface-container">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider text-[11px]">
+                    Catalog Templates ({templateOnlyAgents.length})
+                  </h4>
+                  <span className="text-[10px] text-on-surface-variant/80">Preview only</span>
+                </div>
+
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {templateOnlyAgents.map((agent) => {
+                    const identity = getAgentVisualIdentity(agent.id, 'permanent');
+                    return (
+                      <div
+                        key={agent.id}
+                        className="p-2 rounded-xl bg-surface-container-lowest/60 border border-surface-container/40 flex items-center justify-between gap-2 opacity-75"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className="w-7 h-7 rounded-lg glass-icon-badge flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: identity.avatarBg, color: identity.avatarText }}
+                          >
+                            <span className="material-symbols-outlined text-[15px]">{agent.icon}</span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-headline-sm text-xs font-semibold text-on-surface truncate block">
+                              {agent.name}
+                            </span>
+                            <span className="font-code-sm text-[10px] text-on-surface-variant truncate block">
+                              {agent.role}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span className="px-2 py-0.5 rounded text-[9px] font-medium bg-surface-container text-on-surface-variant border border-surface-container-high flex-shrink-0">
+                          Template
+                        </span>
                       </div>
                     );
                   })}

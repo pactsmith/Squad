@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
+import { ALL_AGENTS, EXECUTABLE_AGENTS, isExecutableAgent, getAgentVisualIdentity } from '../data/agentRegistry';
 import { apiService } from '../data/apiService';
 import { useChatStore } from '../data/chatStore';
 
@@ -107,10 +107,8 @@ export default function ManageAgentPoolModal({
     }));
   };
 
-  // Filter all known agents except router
-  const allCandidateAgents = Object.values(ALL_AGENTS).filter(
-    (agent) => agent?.id && agent.id !== 'workspace-router'
-  );
+  // Only executable agents with backend runners can be added to the squad pool
+  const allCandidateAgents = EXECUTABLE_AGENTS;
 
   const permanentList = allCandidateAgents.filter((agent) => agent && selectedIds.includes(agent.id));
   const availableList = allCandidateAgents.filter((agent) => agent && !selectedIds.includes(agent.id));
@@ -132,7 +130,8 @@ export default function ManageAgentPoolModal({
       }
     }
 
-    onSave(selectedIds);
+    const validSelectedIds = selectedIds.filter(isExecutableAgent);
+    onSave(validSelectedIds);
     onClose();
   };
 

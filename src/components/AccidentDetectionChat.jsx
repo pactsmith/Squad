@@ -634,6 +634,9 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         for (const rep of res.agentReplies) {
           store.addMessage(selectedChat, rep);
         }
+        if (res.agentReplies.length > 0) {
+          setTimeout(() => scrollToBottom('smooth'), 50);
+        }
       }
       store.recordRoutingResult?.(selectedChat, {
         classification: res.classification,
@@ -738,6 +741,9 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       if (Array.isArray(res.agentReplies)) {
         for (const rep of res.agentReplies) {
           store.addMessage(selectedChat, rep);
+        }
+        if (res.agentReplies.length > 0) {
+          setTimeout(() => scrollToBottom('smooth'), 50);
         }
       }
       store.recordRoutingResult?.(selectedChat, {
@@ -2294,7 +2300,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             }
 
             // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
-            if (msg.isAgent) {
+            if (msg.isAgent || msg.is_agent || isAgentMessage(msg)) {
               const isSelected = selectedMessageIds.has(msg.id);
               return (
                 <AgentMessageBubble
