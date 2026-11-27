@@ -334,6 +334,13 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
   useEffect(() => {
     const onScroll = () => {
       setIsScrolled(window.scrollY > 40);
+      const el = rootRef.current;
+      if (el) {
+        const maxScroll =
+          document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+        el.style.setProperty('--lp-read', ratio.toFixed(3));
+      }
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -426,10 +433,11 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
         <div
           className={`lp-nav-shell mx-auto flex items-center justify-between border px-4 py-2.5 backdrop-blur-md sm:px-6 ${
             isScrolled
-              ? 'max-w-[920px] rounded-2xl border-[color:var(--lp-sky-nav-line)] bg-[color:var(--lp-sky-nav-bg)] shadow-lg'
+              ? 'is-scrolled max-w-[920px] rounded-2xl border-[color:var(--lp-sky-nav-line)] bg-[color:var(--lp-sky-nav-bg)] shadow-lg'
               : 'max-w-[1180px] rounded-none border-x-0 border-t-0 border-b-[color:var(--lp-sky-nav-line)] bg-transparent sm:rounded-2xl sm:border-transparent'
           }`}
         >
+          <span className="lp-nav-read" aria-hidden="true" />
           <a
             href="#top"
             className="flex items-center gap-2.5 rounded-lg py-1 text-[color:var(--lp-sky-hero-ink)] transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
@@ -450,7 +458,7 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
               <a
                 key={item.href}
                 href={item.href}
-                className="rounded-md px-1.5 py-1 text-[15px] font-normal text-[color:var(--lp-sky-hero-lead)] transition-colors duration-150 hover:text-[color:var(--lp-sky-hero-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
+                className="lp-nav-link rounded-md px-1.5 py-1 text-[15px] font-normal text-[color:var(--lp-sky-hero-lead)] transition-colors duration-150 hover:text-[color:var(--lp-sky-hero-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
               >
                 {item.label}
               </a>
@@ -462,7 +470,7 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
             <button
               type="button"
               onClick={onSignIn}
-              className="min-h-[40px] rounded-lg px-3.5 py-2 text-sm font-medium text-[color:var(--lp-sky-hero-ink)] transition-colors duration-150 hover:bg-[color:var(--lp-sky-btn-bg)] active:bg-[color:var(--lp-sky-btn-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
+              className="lp-nav-link min-h-[40px] rounded-lg px-3.5 py-2 text-sm font-medium text-[color:var(--lp-sky-hero-ink)] transition-colors duration-150 hover:bg-[color:var(--lp-sky-btn-bg)] active:bg-[color:var(--lp-sky-btn-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
             >
               Sign in
             </button>

@@ -536,11 +536,73 @@
 }
 
 .lp-nav-shell {
+  position: relative;
   transition:
     background-color 220ms var(--lp-ease-out),
     border-color 220ms var(--lp-ease-out),
     box-shadow 220ms var(--lp-ease-out),
     border-radius 220ms var(--lp-ease-out);
+}
+
+/* Exact agentes.chat pixel-stepped hover loading line on navbar links */
+.lp-nav-link {
+  position: relative;
+}
+.lp-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 1px;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--lp-sky-hero-ink) 0 2px,
+    transparent 2px 4px
+  );
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 300ms steps(6, end);
+  pointer-events: none;
+}
+.lp-nav-link:hover::after,
+.lp-nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Pixel-dashed scroll progress bar along navbar bottom */
+.lp-nav-read {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--lp-sky-hero-ink) 0 3px,
+    transparent 3px 5px
+  );
+  transform-origin: left center;
+  transform: scaleX(var(--lp-read, 0));
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+/* Subtle 4px pixel checkerboard shadow rim when scrolled */
+.lp-nav-shell.is-scrolled::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 14px;
+  right: 14px;
+  height: 4px;
+  background: conic-gradient(
+    var(--lp-sky-nav-line) 25%,
+    transparent 0 50%,
+    var(--lp-sky-nav-line) 0 75%,
+    transparent 0
+  ) 0 0 / 4px 4px;
+  pointer-events: none;
 }
 
 /* ============================================================
@@ -591,6 +653,7 @@
   .lp-pt-peek,
   .lp-bot-pupil,
   .lp-bot-lean,
+  .lp-nav-link::after,
   .lp-theme-root,
   .lp-theme-root section,
   .lp-theme-root header,
