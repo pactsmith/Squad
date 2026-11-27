@@ -7,29 +7,6 @@ import { apiService } from './apiService';
 import { syncManager } from './syncManager';
 
 function loadInitialAuth() {
-  if (typeof window === 'undefined') {
-    return {
-      user: null,
-      isAuthenticated: false,
-      isInitializing: Boolean(isSupabaseConfigured),
-      accessToken: null
-    };
-  }
-  try {
-    const raw = localStorage.getItem('synapse_auth_session_v1');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const u = parsed?.user || (parsed?.id ? parsed : null);
-      if (u) {
-        return {
-          user: u,
-          isAuthenticated: Boolean(parsed.isAuthenticated !== false),
-          isInitializing: false,
-          accessToken: parsed.token || 'mock-jwt'
-        };
-      }
-    }
-  } catch (e) {}
   return {
     user: null,
     isAuthenticated: false,
@@ -81,6 +58,11 @@ async function hydrateFromSession(session) {
       isInitializing: false,
       accessToken: null
     };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('synapse_auth_session_v1');
+      } catch (e) {}
+    }
     if (hadUser) {
       syncManager.destroy?.({ skipOfflineUpdate: true });
       if (supabase?.removeAllChannels) {
@@ -149,17 +131,13 @@ if (typeof window !== 'undefined' && isSupabaseConfigured && supabase) {
     .then(({ data }) => {
       if (data?.session) {
         hydrateFromSession(data.session);
-      } else if (!authState.user) {
-        hydrateFromSession(null);
       } else {
-        authState = { ...authState, isInitializing: false };
-        emitAuthChange();
+        hydrateFromSession(null);
       }
     })
     .catch((err) => {
       console.warn('Supabase getSession error:', err);
-      authState = { ...authState, isInitializing: false };
-      emitAuthChange();
+      hydrateFromSession(null);
     });
 
   supabase.auth.onAuthStateChange((event, session) => {
@@ -497,6 +475,12 @@ export const authStore = {
       }
     } catch (e) {
       console.warn('Supabase signOut error:', e);
+    }
+
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('synapse_auth_session_v1');
+      } catch (e) {}
     }
 
     authState = {

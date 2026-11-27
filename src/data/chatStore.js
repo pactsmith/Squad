@@ -945,62 +945,18 @@ export const chatStore = {
     if (customActiveUser && customActiveUser.id === activeUserId) {
       return customActiveUser;
     }
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem('synapse_auth_session_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.user) return parsed.user;
-        }
-      } catch { }
-    }
-    if (activeUserId === 'c2222222-2222-2222-2222-222222222222') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Aman Sharma',
-        role: 'Staff Systems Eng',
-        avatar: 'AS',
-        isAdmin: true,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c3333333-3333-3333-3333-333333333333') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Rahul Sharma',
-        role: 'Staff AI Researcher',
-        avatar: 'RS',
-        isAdmin: false,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c1111111-1111-1111-1111-111111111111') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Sachin Varma',
-        role: 'Staff Eng · Systems',
-        avatar: 'SV',
-        isAdmin: true,
-        isOwner: true
-      };
-    }
-    return {
-      id: activeUserId || 'user',
-      name: 'Team Member',
-      role: 'Software Engineer',
-      avatar: 'TM',
-      isAdmin: false,
-      isOwner: false
-    };
+    return null;
   },
 
   resetUser() {
     activeUserId = null;
     customActiveUser = null;
     storeChats = {};
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('synapse_auth_session_v1');
+      } catch { }
+    }
     emitChange();
   },
 
