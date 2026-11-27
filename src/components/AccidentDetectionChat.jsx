@@ -2847,7 +2847,6 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   placeholder={enterToSend ? `Message ${currentChat.title}... (type @ for agents)` : `Message ${currentChat.title}... (Ctrl+Enter to send, @ for agents)`}
                   rows={1}
                 />
-                />
 
                 {/* Voice Input */}
                 <button 
