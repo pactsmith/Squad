@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity, isExecutableAgent } from '../data/agentRegistry';
+import { ALL_AGENTS, EXECUTABLE_AGENTS, getAgentVisualIdentity, isExecutableAgent } from '../data/agentRegistry';
 import { useChatStore } from '../data/chatStore';
 import SquadGovernanceModal from './SquadGovernanceModal';
 import ConnectMcpPlatformModal from './ConnectMcpPlatformModal';
