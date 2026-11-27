@@ -37,6 +37,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const doodleOpacity = userPreferences.doodleOpacity ?? 0.08;
   const fontScale = userPreferences.fontScale ?? 14;
   const enterToSend = userPreferences.toggles?.enterToSend ?? true;
+  const bubbleStyle = userPreferences.bubbleStyle || 'modern';
+  const bubbleRadiusClass = bubbleStyle === 'sharp' ? 'rounded-md' : bubbleStyle === 'glass' ? 'rounded-xl backdrop-blur-md' : 'rounded-[20px]';
   const chatsMap = currentUser?.id ? store.getChats(currentUser.id) : (store.getChats('user') || {});
 
   const [selectedChat, setSelectedChat] = useState(null);
@@ -2365,10 +2367,10 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   }}
                   className={`max-w-xl sm:max-w-2xl ${
                     msg.status === 'failed'
-                      ? 'bg-red-950/85 border-red-500 text-red-100 rounded-[20px] rounded-br-[4px] shadow-[0_4px_20px_rgba(239,68,68,0.3)]'
+                      ? `bg-red-950/85 border-red-500 text-red-100 ${bubbleRadiusClass} rounded-br-[4px] shadow-[0_4px_20px_rgba(239,68,68,0.3)]`
                       : msg.isSelf
-                      ? 'bg-primary text-on-primary border-white/40 rounded-[20px] rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]'
-                      : 'bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface rounded-[20px] rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                      ? `bg-primary text-on-primary border-white/40 ${bubbleRadiusClass} rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]`
+                      : `bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface ${bubbleRadiusClass} rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]`
                   } p-3.5 sm:p-4 border relative group`}
                 >
                   {/* Hover Dropdown Chevron Button */}

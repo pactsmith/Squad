@@ -78,6 +78,169 @@
   --lp-font-mono: "JetBrains Mono", monospace;
 }
 
+/* ==========================================================================
+   MULTI-THEME COLOR TOKENS & SYSTEM PALETTES
+   ========================================================================== */
+
+:root,
+html[data-theme="midnight-slate"],
+html[data-theme="ivory-slate"],
+.theme-midnight-slate,
+.theme-ivory-slate {
+  --color-surface: #0f172a;
+  --color-surface-container: #1d2a48;
+  --color-surface-container-low: #131c35;
+  --color-surface-container-lowest: #16213d;
+  --color-surface-container-high: #243356;
+  --color-surface-container-highest: #29395f;
+  --color-on-surface: #f5ebe0;
+  --color-on-surface-variant: #b8c4d9;
+  --color-primary: #fde6d2;
+  --color-primary-container: #263558;
+  --color-on-primary: #1f1823;
+  --color-on-primary-container: #fde6d2;
+  --color-secondary: #e0a96d;
+  --color-secondary-container: #67400d;
+  --color-tertiary: #a594fd;
+  --color-outline: #8596b3;
+  --color-outline-variant: #334155;
+}
+
+html[data-theme="obsidian"],
+.theme-obsidian {
+  --color-surface: #08090c;
+  --color-surface-container: #12141a;
+  --color-surface-container-low: #0c0e12;
+  --color-surface-container-lowest: #0e1016;
+  --color-surface-container-high: #1a1e28;
+  --color-surface-container-highest: #222736;
+  --color-on-surface: #f8fafc;
+  --color-on-surface-variant: #94a3b8;
+  --color-primary: #38bdf8;
+  --color-primary-container: #1e293b;
+  --color-on-primary: #08090c;
+  --color-on-primary-container: #e0f2fe;
+  --color-secondary: #38bdf8;
+  --color-secondary-container: #0369a1;
+  --color-tertiary: #818cf8;
+  --color-outline: #64748b;
+  --color-outline-variant: #1e293b;
+}
+
+html[data-theme="ivory-light"],
+html[data-theme="light"],
+.theme-ivory-light,
+.theme-light {
+  --color-surface: #f8fafc;
+  --color-surface-container: #ffffff;
+  --color-surface-container-low: #f1f5f9;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-high: #e2e8f0;
+  --color-surface-container-highest: #cbd5e1;
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+  --color-primary: #0f172a;
+  --color-primary-container: #e2e8f0;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #0f172a;
+  --color-secondary: #0284c7;
+  --color-secondary-container: #e0f2fe;
+  --color-tertiary: #7c3aed;
+  --color-outline: #94a3b8;
+  --color-outline-variant: #cbd5e1;
+}
+
+html[data-theme="cyber"],
+.theme-cyber {
+  --color-surface: #03120e;
+  --color-surface-container: #08261e;
+  --color-surface-container-low: #051a14;
+  --color-surface-container-lowest: #072019;
+  --color-surface-container-high: #0d382c;
+  --color-surface-container-highest: #13493a;
+  --color-on-surface: #ecfdf5;
+  --color-on-surface-variant: #6ee7b7;
+  --color-primary: #34d399;
+  --color-primary-container: #064e3b;
+  --color-on-primary: #022c22;
+  --color-on-primary-container: #a7f3d0;
+  --color-secondary: #10b981;
+  --color-secondary-container: #065f46;
+  --color-tertiary: #2dd4bf;
+  --color-outline: #059669;
+  --color-outline-variant: #047857;
+}
+
+html[data-theme="amethyst"],
+.theme-amethyst {
+  --color-surface: #0d091a;
+  --color-surface-container: #191230;
+  --color-surface-container-low: #120d24;
+  --color-surface-container-lowest: #150f29;
+  --color-surface-container-high: #241b44;
+  --color-surface-container-highest: #31255c;
+  --color-on-surface: #faf5ff;
+  --color-on-surface-variant: #c084fc;
+  --color-primary: #c084fc;
+  --color-primary-container: #3b0764;
+  --color-on-primary: #1e053a;
+  --color-on-primary-container: #f3e8ff;
+  --color-secondary: #e879f9;
+  --color-secondary-container: #581c87;
+  --color-tertiary: #f472b6;
+  --color-outline: #9333ea;
+  --color-outline-variant: #6b21a8;
+}
+
+/* Accent Color Variations */
+html[data-accent="blue"] {
+  --color-secondary: #38bdf8 !important;
+  --color-secondary-container: #0369a1 !important;
+}
+html[data-accent="emerald"] {
+  --color-secondary: #34d399 !important;
+  --color-secondary-container: #065f46 !important;
+}
+html[data-accent="violet"] {
+  --color-secondary: #a855f7 !important;
+  --color-secondary-container: #581c87 !important;
+}
+html[data-accent="rose"] {
+  --color-secondary: #f43f5e !important;
+  --color-secondary-container: #881337 !important;
+}
+html[data-accent="amber"] {
+  --color-secondary: #e0a96d !important;
+  --color-secondary-container: #67400d !important;
+}
+
+/* UI Density Modes */
+html[data-density="compact"] {
+  --spacing-density-card: 0.5rem;
+  --spacing-density-gap: 0.5rem;
+}
+html[data-density="comfortable"] {
+  --spacing-density-card: 1rem;
+  --spacing-density-gap: 0.75rem;
+}
+html[data-density="spacious"] {
+  --spacing-density-card: 1.5rem;
+  --spacing-density-gap: 1rem;
+}
+
+/* Chat Message Bubble Style Variants */
+.bubble-modern {
+  border-radius: 1.25rem !important;
+}
+.bubble-sharp {
+  border-radius: 0.375rem !important;
+}
+.bubble-glass {
+  border-radius: 1rem !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
 .lp-dot-grid {
   background-image: radial-gradient(var(--lp-sky-dots) 1.35px, transparent 1.35px);
   background-size: 24px 24px;
@@ -726,6 +889,30 @@
 .chat-wallpaper-dots {
   background-image: radial-gradient(rgba(21, 36, 52, 0.25) 1.5px, transparent 1.5px);
   background-size: 20px 20px;
+}
+
+.chat-wallpaper-circuit {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath d='M20 20 h40 v40 h-20 v40 h60 v-20 h20 M80 80 v40 h40 M10 70 h20 M130 30 v20 h20' fill='none' stroke='%2338bdf8' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round' opacity='0.7'/%3E%3Ccircle cx='20' cy='20' r='3' fill='%2338bdf8'/%3E%3Ccircle cx='60' cy='60' r='3' fill='%2338bdf8'/%3E%3Ccircle cx='120' cy='120' r='3' fill='%2338bdf8'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+}
+
+.chat-wallpaper-stars {
+  background-image: 
+    radial-gradient(1px 1px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 40px 70px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(1.5px 1.5px at 90px 40px, #e0a96d, rgba(0,0,0,0)),
+    radial-gradient(1px 1px at 130px 80px, #a594fd, rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 160px 120px, #ffffff, rgba(0,0,0,0));
+  background-repeat: repeat;
+  background-size: 200px 200px;
+}
+
+.chat-wallpaper-geometric {
+  background-image: 
+    linear-gradient(60deg, rgba(255, 255, 255, 0.05) 25%, transparent 25.5%, transparent 75%, rgba(255, 255, 255, 0.05) 75.5%),
+    linear-gradient(120deg, rgba(255, 255, 255, 0.05) 25%, transparent 25.5%, transparent 75%, rgba(255, 255, 255, 0.05) 75.5%);
+  background-size: 40px 70px;
 }
 
 /* Accessibility Modes */
