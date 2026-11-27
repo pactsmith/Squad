@@ -1197,6 +1197,20 @@ export const chatStore = {
     apiService.squads.updatePermanentAgents(chatId, newAgentIds).catch(console.warn);
   },
 
+  // Add a permanent agent to squad
+  addPermanentAgent(chatId, agentId) {
+    if (!storeChats[chatId] || !agentId) return;
+    const current = storeChats[chatId].permanentAgentIds || [];
+    if (current.includes(agentId)) return;
+    const updated = [...current, agentId];
+    storeChats[chatId] = {
+      ...storeChats[chatId],
+      permanentAgentIds: updated
+    };
+    emitChange();
+    apiService.squads.updatePermanentAgents(chatId, updated).catch(console.warn);
+  },
+
   // Remove a permanent agent from squad (Admin & Owner)
   removePermanentAgent(chatId, agentId) {
     if (!storeChats[chatId]) return;
