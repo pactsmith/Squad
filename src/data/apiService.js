@@ -1,6 +1,11 @@
 // Centralized API Service Layer for Synapse / Squad
 // Integrates frontend state management with Supabase PostgreSQL (Profiles, Squads, Memberships, Messages)
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseConfigured } from './supabaseClient.js';
+import {
+  DEFAULT_SQUAD_AGENT_IDS,
+  SUPPORTED_CHATTINESS_LEVELS,
+  filterExecutableAgentIds
+} from './agentRegistry.js';
 
 export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || 'http://localhost:8000/api/v1';
 
@@ -642,7 +647,9 @@ export const apiService = {
               aiRecordingConsentRequired: true,
               allowMemberAgentInvoking: true
             },
-            permanent_agent_ids: permanentAgentIds || [],
+            permanent_agent_ids: (permanentAgentIds === undefined || permanentAgentIds === null)
+              ? [...DEFAULT_SQUAD_AGENT_IDS]
+              : filterExecutableAgentIds(permanentAgentIds),
             connected_tools: [],
             is_warning: false
           })
@@ -824,7 +831,7 @@ export const apiService = {
       if (!squadId) return { data: null, error: 'Squad ID required' };
       const { data, error } = await supabase
         .from('squads')
-        .update({ permanent_agent_ids: permanentAgentIds || [] })
+        .update({ permanent_agent_ids: filterExecutableAgentIds(permanentAgentIds || []) })
         .eq('id', squadId)
         .select()
         .single();
@@ -985,65 +992,90 @@ export const apiService = {
     },
 
     async sendMessage({ id, squadId, senderId, senderName, roleTitle, text, type = 'message', isAgent = false, agentId = null, toolUsed = null, replyTo = null, forwarded = false }) {
-      const { user: authUser, error: authErr } = await requireAuthenticatedSession();
+      const { session, user: authUser, error: authErr } = await requireAuthenticatedSession();
       if (authErr) return { data: null, error: authErr };
       if (!squadId || (!text && type === 'message')) {
         return { data: null, error: 'Squad ID and message text required' };
       }
 
       const msgId = id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-      const payload = {
-        id: msgId,
-        squad_id: squadId,
-        sender_id: authUser.id,
-        sender_name: senderName || authUser.user_metadata?.full_name || 'Member',
-        role_title: roleTitle || 'Member',
-        text: text || '',
-        type,
-        is_agent: Boolean(isAgent),
-        agent_id: agentId,
-        tool_used: toolUsed,
-        reactions: {},
-        reply_to: replyTo || null,
-        forwarded: Boolean(forwarded),
-        is_pinned: false,
-        is_starred: false,
-        read_by: [],
-        delivered_to: []
+      const mapRow = (row, isSelfRow) => ({
+        id: row.id,
+        time: new Date(row.created_at || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        type: row.type || 'message',
+        sender: row.sender_name,
+        role: row.role_title,
+        text: row.text || '',
+        isSelf: isSelfRow,
+        senderId: row.sender_id,
+        isAgent: Boolean(row.is_agent),
+        agentId: row.agent_id || null,
+        agentType: row.agent_type || null,
+        toolUsed: row.tool_used || null,
+        reactions: row.reactions || {},
+        replyTo: row.reply_to || null,
+        isPinned: Boolean(row.is_pinned),
+        isStarred: Boolean(row.is_starred),
+        forwarded: Boolean(row.forwarded),
+        readBy: Array.isArray(row.read_by) ? row.read_by : [],
+        deliveredTo: Array.isArray(row.delivered_to) ? row.delivered_to : [],
+        createdAt: row.created_at || new Date().toISOString()
+      });
+
+      let envelope = null;
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        const res = await fetch(`${API_BASE_URL}/squads/${encodeURIComponent(squadId)}/messages`, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.access_token}`
+          },
+          body: JSON.stringify({
+            id: msgId,
+            sender_name: senderName || authUser.user_metadata?.full_name || 'Member',
+            text: text || '',
+            type,
+            reply_to: replyTo || null,
+            forwarded: Boolean(forwarded)
+          })
+        });
+        clearTimeout(timeout);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: res.statusText }));
+          const detail = typeof err?.detail === 'object' ? (err.detail.message || err.detail.code) : err?.detail;
+          return { data: null, error: detail || `HTTP ${res.status}` };
+        }
+        envelope = await res.json();
+      } catch (e) {
+        return { data: null, error: e?.message || 'Network error', networkError: true };
+      }
+
+      if (!envelope) {
+        return { data: null, error: 'Failed to send message via backend router' };
+      }
+
+      const userRow = envelope.user_message || envelope.data || envelope;
+      const rawReplies = Array.isArray(envelope.agent_replies) ? envelope.agent_replies : [];
+      const mapped = mapRow(userRow, true);
+      const agentReplies = rawReplies.map((r) => mapRow(r, false));
+
+      return {
+        data: mapped,
+        agentReplies,
+        processingStatus: envelope.processing_status || 'completed',
+        routingStatus: envelope.routing_status || null,
+        silenced: Boolean(envelope.silenced),
+        retryable: Boolean(envelope.retryable),
+        errorClass: envelope.error_class || null,
+        errorCode: envelope.error_code || null,
+        error: null,
+        processingError: envelope.processing_status === 'failed'
+          ? (envelope.error_code || 'agent_processing_failed')
+          : null
       };
-
-      const { data, error } = await supabase
-        .from('messages')
-        .insert(payload)
-        .select()
-        .single();
-
-      if (error) return { data: null, error };
-
-      const mapped = {
-        id: data.id,
-        time: new Date(data.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        type: data.type || 'message',
-        sender: data.sender_name,
-        role: data.role_title,
-        text: data.text || '',
-        isSelf: true,
-        senderId: data.sender_id,
-        isAgent: Boolean(data.is_agent),
-        agentId: data.agent_id || null,
-        agentType: data.agent_type || null,
-        toolUsed: data.tool_used,
-        reactions: data.reactions || {},
-        replyTo: data.reply_to || null,
-        isPinned: Boolean(data.is_pinned),
-        isStarred: Boolean(data.is_starred),
-        forwarded: Boolean(data.forwarded),
-        readBy: [],
-        deliveredTo: [],
-        createdAt: data.created_at
-      };
-
-      return { data: mapped, error: null };
     },
 
     async updateMessage(messageId, updates) {
@@ -1656,7 +1688,11 @@ export const apiService = {
       if (authErr) return { data: null, error: authErr, tableMissing: false };
       if (!squadId) return { data: null, error: 'Squad ID required', tableMissing: false };
 
-      const allowedChattiness = new Set(['silent', 'balanced', 'proactive']);
+      if ((settingsList || []).some((item) => item?.chattiness === 'proactive')) {
+        return { data: null, error: 'Proactive chattiness is unsupported in the current pipeline.', tableMissing: false };
+      }
+
+      const allowedChattiness = new Set(SUPPORTED_CHATTINESS_LEVELS);
       const nowIso = new Date().toISOString();
       const rows = (settingsList || [])
         .filter((item) => item?.agent_id)

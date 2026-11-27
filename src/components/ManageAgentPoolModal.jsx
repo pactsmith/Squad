@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from '../data/agentRegistry';
+import {
+  ALL_AGENTS,
+  EXECUTABLE_PIPELINE_AGENT_IDS,
+  SUPPORTED_CHATTINESS_LEVELS,
+  filterExecutableAgentIds,
+  getAgentVisualIdentity,
+  isExecutablePipelineAgent
+} from '../data/agentRegistry';
 import { apiService } from '../data/apiService';
 import { useChatStore } from '../data/chatStore';
 
-export const LIVE_ORCHESTRATION_AGENT_IDS = ['tech-lead', 'qa-agent', 'product-mgr'];
-export const CHATTINESS_LEVELS = ['silent', 'balanced', 'proactive'];
+export const LIVE_ORCHESTRATION_AGENT_IDS = EXECUTABLE_PIPELINE_AGENT_IDS;
+export const CHATTINESS_LEVELS = SUPPORTED_CHATTINESS_LEVELS;
 
 function buildInitialSettingsMap(rows = []) {
   const map = {};
@@ -13,10 +20,15 @@ function buildInitialSettingsMap(rows = []) {
   }
   for (const row of rows || []) {
     if (row?.agent_id && map[row.agent_id]) {
+      const chattiness = CHATTINESS_LEVELS.includes(row.chattiness)
+        ? row.chattiness
+        : row.chattiness === 'proactive'
+          ? 'proactive'
+          : 'balanced';
       map[row.agent_id] = {
         agent_id: row.agent_id,
         enabled: Boolean(row.enabled),
-        chattiness: CHATTINESS_LEVELS.includes(row.chattiness) ? row.chattiness : 'balanced'
+        chattiness
       };
     }
   }
@@ -84,7 +96,7 @@ export default function ManageAgentPoolModal({
   if (!chat || chat.type === 'direct') return null;
 
   const toggleAgent = (agentId) => {
-    if (!isAdminOrOwner) return;
+    if (!isAdminOrOwner || !isExecutablePipelineAgent(agentId)) return;
     setSelectedIds((prev) =>
       prev.includes(agentId) ? prev.filter((id) => id !== agentId) : [...prev, agentId]
     );
@@ -92,6 +104,10 @@ export default function ManageAgentPoolModal({
 
   const updateOrchestrationSetting = (agentId, patch) => {
     if (!isAdminOrOwner || settingsTableMissing || isSavingSettings) return;
+    if (patch?.chattiness && !CHATTINESS_LEVELS.includes(patch.chattiness)) {
+      setSettingsError('Proactive chattiness is unsupported in the current pipeline.');
+      return;
+    }
     setSettingsDirty(true);
     setSettingsError(null);
     setOrchestrationSettings((prev) => ({
@@ -103,17 +119,22 @@ export default function ManageAgentPoolModal({
     }));
   };
 
-  // Filter all known agents except router
-  const allCandidateAgents = Object.values(ALL_AGENTS).filter(
-    (agent) => agent?.id && agent.id !== 'workspace-router'
+  // Separate executable pipeline agents from display-only templates
+  const executableAgents = LIVE_ORCHESTRATION_AGENT_IDS
+    .map((id) => ALL_AGENTS[id])
+    .filter(Boolean);
+  const displayOnlyTemplates = Object.values(ALL_AGENTS).filter(
+    (agent) => agent?.id && agent.id !== 'workspace-router' && !isExecutablePipelineAgent(agent.id)
   );
 
-  const permanentList = allCandidateAgents.filter((agent) => agent && selectedIds.includes(agent.id));
-  const availableList = allCandidateAgents.filter((agent) => agent && !selectedIds.includes(agent.id));
+  const permanentList = executableAgents.filter((agent) => selectedIds.includes(agent.id));
+  const availableList = executableAgents.filter((agent) => !selectedIds.includes(agent.id));
 
   const handleSave = async () => {
     if (!isAdminOrOwner || isSavingSettings) return;
     setSettingsError(null);
+
+    const executableSelectedIds = filterExecutableAgentIds(selectedIds);
 
     if (!settingsTableMissing && settingsDirty && apiService.agents?.upsertSquadAgentSettings) {
       setIsSavingSettings(true);
@@ -131,7 +152,7 @@ export default function ManageAgentPoolModal({
       }
     }
 
-    onSave(selectedIds);
+    onSave(executableSelectedIds);
     onClose();
   };
 
@@ -267,6 +288,11 @@ export default function ManageAgentPoolModal({
                             {level}
                           </option>
                         ))}
+                        {setting.chattiness === 'proactive' && (
+                          <option value="proactive" disabled>
+                            proactive (unsupported)
+                          </option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -379,6 +405,37 @@ export default function ManageAgentPoolModal({
                         <span className="material-symbols-outlined text-[14px]">add</span>
                       </span>
                     </div>
+                  </div>
+                );
+              })}
+              {displayOnlyTemplates.map((agent) => {
+                const identity = getAgentVisualIdentity(agent.id, 'permanent');
+                return (
+                  <div
+                    key={agent.id}
+                    aria-disabled="true"
+                    className="p-3 rounded-xl bg-surface-container-lowest border border-surface-container flex items-center justify-between gap-3 opacity-60 cursor-not-allowed"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-8 h-8 rounded-xl glass-icon-badge flex items-center justify-center flex-shrink-0"
+                        style={{ backgroundColor: identity.avatarBg, color: identity.avatarText }}
+                      >
+                        <span className="material-symbols-outlined text-[17px]">{agent.icon}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="font-headline-sm text-body-sm font-medium text-on-surface truncate block">
+                          {agent.name}
+                        </span>
+                        <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                          {agent.role}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="px-2 py-0.5 rounded-full bg-surface-container text-[10px] font-code-sm text-on-surface-variant flex-shrink-0">
+                      Template only
+                    </span>
                   </div>
                 );
               })}

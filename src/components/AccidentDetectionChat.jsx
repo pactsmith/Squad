@@ -549,13 +549,75 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       showToastFeedback('Offline · Message queued for delivery');
       setIsSending(false);
     } else {
-      const { error } = await apiService.messages.sendMessage(messagePayload);
+      const {
+        error,
+        agentReplies,
+        processingStatus,
+        retryable,
+        errorClass,
+        processingError
+      } = await apiService.messages.sendMessage(messagePayload);
       setIsSending(false);
 
       if (error) {
-        console.warn('Failed to send message to Supabase, queued for retry:', error);
+        console.warn('Failed to send message to backend router, queued for retry:', error);
         syncManager.queueAction('SEND_MESSAGE', messagePayload);
         showToastFeedback('Network interrupted · Message queued to retry');
+      } else if (processingStatus === 'failed') {
+        store.updateMessage(selectedChat, clientMsgId, {
+          processingError: processingError || 'agent_processing_failed',
+          retryable: Boolean(retryable),
+          errorClass: errorClass || 'transient'
+        });
+      } else if (Array.isArray(agentReplies)) {
+        for (const reply of agentReplies) {
+          store.addMessage(selectedChat, reply);
+        }
+      }
+    }
+  };
+
+  const handleRetryMessage = async (msg) => {
+    if (!msg?.id || !selectedChat || !msg.retryable) return;
+    const retryPayload = {
+      id: msg.id,
+      squadId: selectedChat,
+      senderId: msg.senderId || currentUser.id || currentUser.dbId || 'user',
+      senderName: msg.sender || currentUser.name,
+      roleTitle: msg.role || currentUser.role || 'Member',
+      text: msg.text,
+      type: msg.type || 'message',
+      replyTo: msg.replyTo || null,
+      forwarded: Boolean(msg.forwarded)
+    };
+    const {
+      error,
+      agentReplies,
+      processingStatus,
+      retryable,
+      errorClass,
+      processingError
+    } = await apiService.messages.sendMessage(retryPayload);
+    if (error) {
+      showToastFeedback('Retry failed · Please check connection');
+      return;
+    }
+    if (processingStatus === 'failed') {
+      store.updateMessage(selectedChat, msg.id, {
+        processingError: processingError || 'agent_processing_failed',
+        retryable: Boolean(retryable),
+        errorClass: errorClass || 'transient'
+      });
+      return;
+    }
+    store.updateMessage(selectedChat, msg.id, {
+      processingError: null,
+      retryable: false,
+      errorClass: null
+    });
+    if (Array.isArray(agentReplies)) {
+      for (const reply of agentReplies) {
+        store.addMessage(selectedChat, reply);
       }
     }
   };
@@ -758,7 +820,12 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         isSelf: true
       });
-      await apiService.messages.sendMessage(fwdPayload);
+      const fwdRes = await apiService.messages.sendMessage(fwdPayload);
+      if (Array.isArray(fwdRes?.agentReplies)) {
+        for (const reply of fwdRes.agentReplies) {
+          store.addMessage(targetId, reply);
+        }
+      }
     }
     showToastFeedback(`Forwarded message to ${targetChatIds.length} ${targetChatIds.length === 1 ? 'chat' : 'chats'}`);
   };
@@ -2192,6 +2259,30 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   )}
 
                   <p className={`font-body-md text-body-md leading-relaxed whitespace-pre-line ${msg.isSelf ? 'text-on-primary' : 'text-on-surface'}`}>{msg.text}</p>
+
+                  {msg.isSelf && msg.processingError && (
+                    <div className="mt-1.5 flex items-center gap-2 text-[11px] font-body-sm">
+                      {msg.retryable ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRetryMessage(msg);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-on-primary font-medium transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">refresh</span>
+                          <span>AI reply failed · Retry</span>
+                        </button>
+                      ) : (
+                        <span className="text-on-primary/80">
+                          {msg.errorClass === 'configuration'
+                            ? 'Agent configuration error — update squad agent settings'
+                            : 'AI reply unavailable (non-retryable)'}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Message Reactions Pills */}
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (

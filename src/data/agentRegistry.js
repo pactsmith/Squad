@@ -511,3 +511,28 @@ export function getAgentVisualIdentity(agentId, fallbackType = 'permanent') {
 export function getAgent(agentId) {
   return ALL_AGENTS[agentId] || null;
 }
+
+/**
+ * Canonical executable pipeline agent IDs supported by AgentServicePipeline.
+ * Display templates in ALL_AGENTS outside this list are non-executable.
+ */
+export const EXECUTABLE_PIPELINE_AGENT_IDS = ['tech-lead', 'qa-agent', 'product-mgr'];
+export const DEFAULT_SQUAD_AGENT_IDS = ['tech-lead', 'qa-agent'];
+export const SUPPORTED_CHATTINESS_LEVELS = ['silent', 'balanced'];
+
+export function isExecutablePipelineAgent(agentId) {
+  return EXECUTABLE_PIPELINE_AGENT_IDS.includes(agentId);
+}
+
+export function filterExecutableAgentIds(agentIds = []) {
+  if (!Array.isArray(agentIds)) return [];
+  const seen = new Set();
+  const filtered = [];
+  for (const id of agentIds) {
+    if (typeof id === 'string' && isExecutablePipelineAgent(id) && !seen.has(id)) {
+      seen.add(id);
+      filtered.push(id);
+    }
+  }
+  return filtered;
+}

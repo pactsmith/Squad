@@ -1,7 +1,12 @@
 // Shared Chat & Calls Data Store for Synapse Squad Workspace
 // Features background multi-agent orchestration, permanent agent pools, and temporary specialists
 import { useState, useEffect } from 'react';
-import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
+import {
+  ALL_AGENTS,
+  DEFAULT_SQUAD_AGENT_IDS,
+  filterExecutableAgentIds,
+  getAgentVisualIdentity
+} from './agentRegistry';
 import { apiService } from './apiService';
 import { idbStorage } from './indexedDB.js';
 
@@ -228,7 +233,9 @@ export const chatStore = {
             },
             permanentAgentIds: Array.isArray(s.permanent_agent_ids)
               ? s.permanent_agent_ids
-              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'])),
+              : (Array.isArray(s.permanentAgentIds)
+                ? s.permanentAgentIds
+                : (Array.isArray(existingSquad.permanentAgentIds) ? existingSquad.permanentAgentIds : [])),
             temporaryAgents: existingSquad.temporaryAgents || [],
             connectedTools: Array.isArray(s.connectedTools)
               ? s.connectedTools
@@ -806,12 +813,13 @@ export const chatStore = {
   // Update the permanent agent pool for a group/workspace
   updatePermanentPool(chatId, newAgentIds) {
     if (!storeChats[chatId]) return;
+    const cleanIds = filterExecutableAgentIds(newAgentIds);
     storeChats[chatId] = {
       ...storeChats[chatId],
-      permanentAgentIds: newAgentIds
+      permanentAgentIds: cleanIds
     };
     emitChange();
-    apiService.squads.updatePermanentAgents(chatId, newAgentIds).catch(console.warn);
+    apiService.squads.updatePermanentAgents(chatId, cleanIds).catch(console.warn);
   },
 
   // Remove a permanent agent from squad (Admin & Owner)
@@ -1005,9 +1013,12 @@ export const chatStore = {
   },
 
   // Create a brand new Squad (Persisted to Supabase via apiService)
-  createSquad({ title, description, icon = 'hub', tags = [], permanentAgentIds = [], governance = {} }, creator = null) {
+  createSquad({ title, description, icon = 'hub', tags = [], permanentAgentIds, governance = {} }, creator = null) {
     const user = creator || this.getActiveUser();
     if (!user || !user.id) return null;
+    const resolvedAgentIds = (permanentAgentIds === undefined || permanentAgentIds === null)
+      ? [...DEFAULT_SQUAD_AGENT_IDS]
+      : filterExecutableAgentIds(permanentAgentIds);
     const id = (title || 'squad')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -1051,7 +1062,7 @@ export const chatStore = {
         role: 'Not connected',
         status: 'Not connected'
       },
-      permanentAgentIds: Array.isArray(permanentAgentIds) ? permanentAgentIds : [],
+      permanentAgentIds: resolvedAgentIds,
       temporaryAgents: [],
       connectedTools: [],
       activities: [],
@@ -1429,7 +1440,7 @@ export const chatStore = {
         icon: newRecord.icon || existing.icon,
         tags: newRecord.tags || existing.tags,
         governance: newRecord.governance || existing.governance,
-        permanentAgentIds: newRecord.permanent_agent_ids || existing.permanentAgentIds,
+        permanentAgentIds: Array.isArray(newRecord.permanent_agent_ids) ? newRecord.permanent_agent_ids : existing.permanentAgentIds,
         connectedTools: Array.isArray(newRecord.connected_tools) ? newRecord.connected_tools : existing.connectedTools
       };
       emitChange();

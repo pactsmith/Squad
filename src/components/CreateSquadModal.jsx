@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { useChatStore } from '../data/chatStore';
-import { ALL_AGENTS } from '../data/agentRegistry';
+import {
+  ALL_AGENTS,
+  DEFAULT_SQUAD_AGENT_IDS,
+  EXECUTABLE_PIPELINE_AGENT_IDS,
+  filterExecutableAgentIds,
+  isExecutablePipelineAgent
+} from '../data/agentRegistry';
 
 export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
   const store = useChatStore();
@@ -11,7 +17,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
   const [icon, setIcon] = useState('hub');
   const [tags, setTags] = useState(['Engineering']);
   const [tagInput, setTagInput] = useState('');
-  const [selectedAgentIds, setSelectedAgentIds] = useState([]);
+  const [selectedAgentIds, setSelectedAgentIds] = useState(() => [...DEFAULT_SQUAD_AGENT_IDS]);
   const [governance, setGovernance] = useState({
     membersCanInvite: true,
     adminOnlyMessaging: false,
@@ -39,9 +45,12 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
     { id: 'memory', label: 'Compute' }
   ];
 
-  const candidateAgents = Object.values(ALL_AGENTS)
-    .filter((a) => a && a.id !== 'workspace-router')
-    .slice(0, 6);
+  const candidateAgents = EXECUTABLE_PIPELINE_AGENT_IDS
+    .map((id) => ALL_AGENTS[id])
+    .filter(Boolean);
+  const displayTemplates = Object.values(ALL_AGENTS)
+    .filter((a) => a && a.id !== 'workspace-router' && !isExecutablePipelineAgent(a.id))
+    .slice(0, 3);
 
   const handleAddTag = (e) => {
     e?.preventDefault();
@@ -57,6 +66,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
   };
 
   const toggleAgent = (id) => {
+    if (!isExecutablePipelineAgent(id)) return;
     setSelectedAgentIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
@@ -75,7 +85,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
       description: description.trim() || 'Collaborative engineering squad.',
       icon,
       tags,
-      permanentAgentIds: selectedAgentIds,
+      permanentAgentIds: filterExecutableAgentIds(selectedAgentIds),
       governance
     });
 
@@ -219,7 +229,7 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
           {/* Permanent Squad Agents Selection */}
           <div>
             <label className="block text-xs font-semibold text-on-surface mb-1.5">
-              Optional Agent Templates ({selectedAgentIds.length} Selected · Not connected yet)
+              Pipeline Agents ({selectedAgentIds.length} Selected)
             </label>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
               {candidateAgents.map((ag) => {
@@ -246,6 +256,11 @@ export default function CreateSquadModal({ isOpen, onClose, onSquadCreated }) {
                 );
               })}
             </div>
+            {displayTemplates.length > 0 && (
+              <p className="mt-1.5 text-[10px] text-on-surface-variant">
+                Display-only templates ({displayTemplates.map((t) => t.name).join(', ')}) are not executable in the current pipeline.
+              </p>
+            )}
           </div>
 
           {/* Initial Governance Toggles */}
