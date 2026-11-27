@@ -505,20 +505,49 @@ export default function RightContextualPanel({
         {activeTab === 'activity' && (
           <div className="p-space-md space-y-space-md flex-1">
             {/* Orchestration Status Banner */}
-            <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-slate-400" />
-                  <span>Workspace Router</span>
-                </span>
-                <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full font-medium">
-                  Not connected yet
-                </span>
-              </div>
-              <p className="text-body-sm text-on-surface-variant text-[11px] leading-relaxed">
-                AI agent orchestration backend is not connected yet. Live routing and tool activity will appear here once configured.
-              </p>
-            </div>
+            {(() => {
+              const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
+              const lastRouting = chat?.lastRoutingResult;
+
+              let dotClass = 'bg-slate-400';
+              let badgeText = 'Checking...';
+              let descText = 'Checking AI agent orchestration connectivity...';
+
+              if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
+                dotClass = 'bg-rose-500';
+                badgeText = 'Unavailable';
+                descText = 'AI agent orchestration backend is currently unreachable. Autonomous agent responses and routing are temporarily unavailable.';
+              } else if (sysHealth.status === 'healthy') {
+                dotClass = 'bg-emerald-500';
+                badgeText = 'Online · Active';
+                if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
+                  descText = `Last message routed to ${lastRouting.selectedAgentIds.join(', ')}. Intent: ${lastRouting.classification?.intent || 'query'}.`;
+                } else if (lastRouting?.routingStatus === 'silenced' || lastRouting?.silenced) {
+                  descText = 'Last message evaluated and silenced (reason: human conversation or no agent trigger).';
+                } else if (lastRouting?.routingStatus === 'error' || lastRouting?.processingStatus === 'failed') {
+                  descText = `Last routing encountered an error: ${lastRouting.errorCode || 'pipeline error'}.`;
+                } else {
+                  descText = `AI agent orchestration backend is connected and ready. Supported agents: ${(sysHealth.supportedAgents || ['tech-lead', 'qa-agent', 'product-mgr']).join(', ')}.`;
+                }
+              }
+
+              return (
+                <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="font-headline-sm text-body-sm font-semibold text-on-surface flex items-center gap-1.5">
+                      <span className={`w-2 h-2 rounded-full ${dotClass}`} />
+                      <span>Workspace Router</span>
+                    </span>
+                    <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full font-medium">
+                      {badgeText}
+                    </span>
+                  </div>
+                  <p className="text-body-sm text-on-surface-variant text-[11px] leading-relaxed">
+                    {descText}
+                  </p>
+                </div>
+              );
+            })()}
 
             {/* Activity Timeline */}
             <div>
@@ -526,14 +555,29 @@ export default function RightContextualPanel({
                 <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
                   AI Activity Timeline
                 </h4>
-                <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
-                  Not Connected
-                </span>
+                {(() => {
+                  const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown' };
+                  const badge = sysHealth.status === 'healthy' ? 'Online' : sysHealth.status === 'unavailable' ? 'Unavailable' : 'Checking...';
+                  return (
+                    <span className="font-code-sm text-[10px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
+                      {badge}
+                    </span>
+                  );
+                })()}
               </div>
 
               {activities.length === 0 ? (
                 <div className="p-4 rounded-xl bg-surface-container-low text-center text-body-sm text-on-surface-variant text-[12px]">
-                  AI agents are not connected yet. No orchestration activity recorded.
+                  {(() => {
+                    const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown' };
+                    if (sysHealth.status === 'unavailable') {
+                      return 'AI orchestrator backend is unavailable. No orchestration activity can be recorded.';
+                    }
+                    if (sysHealth.status === 'healthy') {
+                      return 'No orchestration activity recorded yet in this channel. Send a message or @mention an agent to see live deliberation events.';
+                    }
+                    return 'Checking AI orchestration status...';
+                  })()}
                 </div>
               ) : (
                 <div className="space-y-2 relative before:absolute before:top-2 before:bottom-2 before:left-3.5 before:w-0.5 before:bg-surface-container">

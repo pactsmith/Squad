@@ -318,6 +318,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     };
   }, [selectedChat, currentUser?.id]);
 
+  // Check system health on mount
+  useEffect(() => {
+    store.checkSystemHealth?.();
+  }, []);
+
   // Squad-scoped Realtime subscription for active agent_runs ("<agent> is thinking...")
   useEffect(() => {
     const activeUid = currentUser?.id || currentUser?.dbId;
@@ -622,10 +627,33 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           store.addMessage(selectedChat, rep);
         }
       }
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res.classification,
+        selectedAgentIds: res.selectedAgentIds || res.selected_agent_ids || [],
+        routingStatus: res.routingStatus || res.routing_status,
+        processingStatus: res.processingStatus || res.processing_status,
+        silenced: res.silenced,
+        retryable: res.retryable,
+        errorCode: res.errorCode || res.error_code,
+        errorClass: res.errorClass || res.error_class,
+        triggerMessageId: clientMsgId
+      });
     } else {
       const err = res || {};
       const errorMsg = err.error || 'Failed to send message';
       const errorType = err.errorType || 'server_error';
+
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res?.classification,
+        selectedAgentIds: res?.selectedAgentIds || res?.selected_agent_ids || [],
+        routingStatus: res?.routingStatus || res?.routing_status || 'error',
+        processingStatus: res?.processingStatus || res?.processing_status || 'failed',
+        silenced: res?.silenced,
+        retryable: res?.retryable,
+        errorCode: res?.errorCode || res?.error_code || errorMsg,
+        errorClass: res?.errorClass || res?.error_class || errorType,
+        triggerMessageId: clientMsgId
+      });
 
       if (errorType === 'network') {
         syncManager.queueAction('SEND_MESSAGE', messagePayload);
@@ -704,10 +732,32 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           store.addMessage(selectedChat, rep);
         }
       }
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res.classification,
+        selectedAgentIds: res.selectedAgentIds || res.selected_agent_ids || [],
+        routingStatus: res.routingStatus || res.routing_status,
+        processingStatus: res.processingStatus || res.processing_status,
+        silenced: res.silenced,
+        retryable: res.retryable,
+        errorCode: res.errorCode || res.error_code,
+        errorClass: res.errorClass || res.error_class,
+        triggerMessageId: clientMsgId
+      });
     } else {
       const err = res || {};
       const errorMsg = err.error || 'Retry failed';
       const errorType = err.errorType || 'server_error';
+      store.recordRoutingResult?.(selectedChat, {
+        classification: res?.classification,
+        selectedAgentIds: res?.selectedAgentIds || res?.selected_agent_ids || [],
+        routingStatus: res?.routingStatus || res?.routing_status || 'error',
+        processingStatus: res?.processingStatus || res?.processing_status || 'failed',
+        silenced: res?.silenced,
+        retryable: res?.retryable,
+        errorCode: res?.errorCode || res?.error_code || errorMsg,
+        errorClass: res?.errorClass || res?.error_class || errorType,
+        triggerMessageId: clientMsgId
+      });
       store.markMessageFailed(selectedChat, clientMsgId, {
         error: errorMsg,
         errorType,
@@ -1629,24 +1679,61 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                       ))
                     : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
                 </span>
-                {(currentChat?.agents || []).length > 0 && (
-                  <>
-                    <span>·</span>
-                    <button
-                      onClick={() => {
-                        setDrawerTab('activity');
-                        setIsDrawerOpen(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
-                      title="AI agent orchestration is not connected yet"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
-                      <span className="group-hover:underline text-[12px]">
-                        AI Not Connected
-                      </span>
-                    </button>
-                  </>
-                )}
+                {(currentChat?.agents || []).length > 0 && (() => {
+                  const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
+                  const lastRouting = currentChat?.lastRoutingResult;
+
+                  let aiBadgeDotClass = 'bg-slate-400';
+                  let aiBadgeText = 'AI Status Unknown';
+                  let aiBadgeTitle = 'Checking AI backend and orchestration status...';
+
+                  if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
+                    aiBadgeDotClass = 'bg-rose-500';
+                    aiBadgeText = 'AI Unavailable';
+                    aiBadgeTitle = 'AI orchestrator backend is currently unreachable';
+                  } else if (sysHealth.status === 'healthy') {
+                    if (isSending) {
+                      aiBadgeDotClass = 'bg-amber-400 animate-pulse';
+                      aiBadgeText = 'AI Processing...';
+                      aiBadgeTitle = 'Evaluating message against agent triggers and routing policies';
+                    } else if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
+                      aiBadgeDotClass = 'bg-emerald-500';
+                      aiBadgeText = `AI Active · ${lastRouting.selectedAgentIds.join(', ')}`;
+                      aiBadgeTitle = `Active agents responded: ${lastRouting.selectedAgentIds.join(', ')}`;
+                    } else if (lastRouting?.routingStatus === 'silenced' || lastRouting?.silenced) {
+                      aiBadgeDotClass = 'bg-slate-400';
+                      aiBadgeText = 'AI Standby (Silenced)';
+                      aiBadgeTitle = 'Last message evaluated: human-to-human / no agent trigger';
+                    } else if (lastRouting?.routingStatus === 'error' || lastRouting?.processingStatus === 'failed') {
+                      aiBadgeDotClass = 'bg-rose-500';
+                      aiBadgeText = 'AI Routing Error';
+                      aiBadgeTitle = `Routing failed: ${lastRouting?.errorCode || 'pipeline error'}`;
+                    } else {
+                      aiBadgeDotClass = 'bg-emerald-500';
+                      aiBadgeText = 'AI Online · Ready';
+                      aiBadgeTitle = 'AI orchestrator is online and ready for mentions and deliberation';
+                    }
+                  }
+
+                  return (
+                    <>
+                      <span>·</span>
+                      <button
+                        onClick={() => {
+                          setDrawerTab('activity');
+                          setIsDrawerOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
+                        title={aiBadgeTitle}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${aiBadgeDotClass}`} />
+                        <span className="group-hover:underline text-[12px]">
+                          {aiBadgeText}
+                        </span>
+                      </button>
+                    </>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -3197,9 +3284,23 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <p className="font-semibold text-amber-900">End-to-End Encryption (E2EE) · Not Connected</p>
                 <p className="text-on-surface-variant text-[12px]">Client-side E2EE key exchange is not implemented yet. Messages are stored server-side in PostgreSQL.</p>
               </div>
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
-                <p className="font-semibold text-amber-900">AI Enclave · Not Connected</p>
-                <p className="text-on-surface-variant text-[12px]">AI orchestration and enclave processing are not connected yet.</p>
+              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
+                <p className="font-semibold text-primary">
+                  AI Orchestration Service · {(() => {
+                    const h = store.getSystemHealth ? store.getSystemHealth() : null;
+                    if (h?.orchestratorStatus === 'online') return 'Online';
+                    if (h?.orchestratorStatus === 'unavailable') return 'Unavailable';
+                    return 'Checking...';
+                  })()}
+                </p>
+                <p className="text-on-surface-variant text-[12px]">
+                  {(() => {
+                    const h = store.getSystemHealth ? store.getSystemHealth() : null;
+                    if (h?.orchestratorStatus === 'online') return 'Server-side AI orchestration pipeline is active with autonomous agent deliberation.';
+                    if (h?.orchestratorStatus === 'unavailable') return 'AI agent orchestration backend is currently unreachable.';
+                    return 'Checking AI orchestration backend connectivity...';
+                  })()}
+                </p>
               </div>
             </div>
             <div className="flex justify-end pt-1">

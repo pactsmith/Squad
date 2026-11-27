@@ -201,6 +201,77 @@ function isMessageDeletedForUser(rawMsg, userId) {
   return parseJsonArray(rawMsg.deleted_for).includes(userId);
 }
 
+// ==========================================
+// CANONICAL DIRECT CHAT IDENTITY HELPERS
+// ==========================================
+
+export function sha256Hex(ascii) {
+  function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+  const mathPow = Math.pow;
+  const maxWord = mathPow(2, 32);
+  let lengthProperty = 'length';
+  let i, j;
+  let result = '';
+  const words = [];
+  const asciiBitLength = (ascii || '')[lengthProperty] * 8;
+  let hash = [];
+  const k = [];
+  let primeCounter = 0;
+  const isComposite = {};
+  for (let candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = candidate * candidate; i < 313; i += candidate) isComposite[i] = true;
+      hash[primeCounter] = (mathPow(candidate, .5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1/3) * maxWord) | 0;
+    }
+  }
+  let str = (ascii || '') + '\x80';
+  while (str[lengthProperty] % 64 - 56) str += '\x00';
+  for (i = 0; i < str[lengthProperty]; i++) {
+    j = str.charCodeAt(i);
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words[lengthProperty]] = ((asciiBitLength / maxWord) | 0);
+  words[words[lengthProperty]] = (asciiBitLength | 0);
+  for (j = 0; j < words[lengthProperty];) {
+    const w = words.slice(j, j += 16);
+    const oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2];
+      const s0 = rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3);
+      const s1 = rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10);
+      w[i] = (i < 16) ? w[i] : (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      const s1h = rightRotate(hash[4], 6) ^ rightRotate(hash[4], 11) ^ rightRotate(hash[4], 25);
+      const ch = (hash[4] & hash[5]) ^ ((~hash[4]) & hash[6]);
+      const temp1 = (hash[7] + s1h + ch + k[i] + w[i]) | 0;
+      const s0h = rightRotate(hash[0], 2) ^ rightRotate(hash[0], 13) ^ rightRotate(hash[0], 22);
+      const maj = (hash[0] & hash[1]) ^ (hash[0] & hash[2]) ^ (hash[1] & hash[2]);
+      const temp2 = (s0h + maj) | 0;
+      hash = [(temp1 + temp2) | 0, hash[0], hash[1], hash[2], (hash[3] + temp1) | 0, hash[4], hash[5], hash[6]];
+    }
+    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) {
+    for (let i2 = 3; i2 >= 0; i2--) {
+      const b = (hash[i] >> (8 * i2)) & 255;
+      result += ((b < 16) ? '0' : '') + b.toString(16);
+    }
+  }
+  return result;
+}
+
+export function computeCanonicalDirectId(uid1, uid2) {
+  const sorted = [String(uid1 || '').trim(), String(uid2 || '').trim()].sort();
+  const digest = sha256Hex(`${sorted[0]}:${sorted[1]}`).substring(0, 24);
+  return `dm-${digest}`;
+}
+
+export function computeLegacyDirectId(uid1, uid2) {
+  const sorted = [String(uid1 || '').trim(), String(uid2 || '').trim()].sort();
+  return `dm-${sorted[0].substring(0, 8)}-${sorted[1].substring(0, 8)}`;
+}
+
 function mapMessageRow(raw, currentUserId = null) {
   return {
     id: raw.id,
@@ -777,7 +848,7 @@ export const apiService = {
         return { data: null, error: 'Both users required to start a direct chat' };
       }
 
-      // Try server-side direct chat creation first
+      // Try server-side direct chat creation first (authoritative server-returned ID)
       try {
         const res = await backendRequest('/squads/direct', {
           method: 'POST',
@@ -790,29 +861,44 @@ export const apiService = {
         console.warn('Backend direct chat route unavailable, falling back to direct Supabase query:', backendErr);
       }
 
-      // Consistent deterministic ID for direct conversation between two users
-      const sortedIds = [currentUid, targetUid].sort();
-      const directId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
+      // Consistent deterministic canonical ID matching backend SHA-256
+      const directId = computeCanonicalDirectId(currentUid, targetUid);
+      const legacyId = computeLegacyDirectId(currentUid, targetUid);
 
       try {
-        // 1. Check if direct chat already exists
-        const { data: existing, error: findErr } = await supabase
+        // 1. Check if canonical direct chat already exists
+        const { data: existingCanonical } = await supabase
           .from('squads')
           .select('*')
           .eq('id', directId)
           .maybeSingle();
 
-        if (existing) {
-          // Ensure both users are members
+        if (existingCanonical) {
           await supabase.from('squad_members').upsert([
             { squad_id: directId, user_id: currentUid, role: 'member' },
             { squad_id: directId, user_id: targetUid, role: 'member' }
           ], { onConflict: 'squad_id,user_id' });
 
-          return { data: existing, error: null };
+          return { data: existingCanonical, error: null };
         }
 
-        // 2. Create new direct chat squad
+        // 2. Check if legacy direct chat already exists between these users (preserve message history!)
+        const { data: existingLegacy } = await supabase
+          .from('squads')
+          .select('*')
+          .eq('id', legacyId)
+          .maybeSingle();
+
+        if (existingLegacy) {
+          await supabase.from('squad_members').upsert([
+            { squad_id: legacyId, user_id: currentUid, role: 'member' },
+            { squad_id: legacyId, user_id: targetUid, role: 'member' }
+          ], { onConflict: 'squad_id,user_id' });
+
+          return { data: existingLegacy, error: null };
+        }
+
+        // 3. Create new direct chat squad using canonical ID
         const targetName = targetUser.full_name || targetUser.name || 'Personal Chat';
         const { data: createdSquad, error: createErr } = await supabase
           .from('squads')
@@ -835,7 +921,7 @@ export const apiService = {
           console.warn('Error inserting direct squad:', createErr);
         }
 
-        // 3. Insert both users into squad_members
+        // 4. Insert both users into squad_members
         await supabase.from('squad_members').upsert([
           { squad_id: directId, user_id: currentUid, role: 'member' },
           { squad_id: directId, user_id: targetUid, role: 'member' }
@@ -1148,7 +1234,21 @@ export const apiService = {
           errorType: res.errorType || 'server_error',
           isNetworkError: Boolean(res.isNetworkError),
           isTimeout: Boolean(res.isTimeout),
-          isRetryable: Boolean(res.isRetryable)
+          isRetryable: Boolean(res.isRetryable),
+          classification: res.classification || res.rawDetail?.classification || null,
+          selected_agent_ids: res.selected_agent_ids || res.rawDetail?.selected_agent_ids || [],
+          selectedAgentIds: res.selected_agent_ids || res.rawDetail?.selected_agent_ids || [],
+          routing_status: res.routing_status || res.rawDetail?.routing_status || 'error',
+          routingStatus: res.routing_status || res.rawDetail?.routing_status || 'error',
+          processing_status: res.processing_status || res.rawDetail?.processing_status || 'failed',
+          processingStatus: res.processing_status || res.rawDetail?.processing_status || 'failed',
+          silenced: Boolean(res.silenced ?? res.rawDetail?.silenced ?? false),
+          retryable: Boolean(res.retryable ?? res.rawDetail?.retryable ?? res.isRetryable ?? false),
+          error_code: res.error_code || res.rawDetail?.error_code || res.rawDetail?.code || null,
+          errorCode: res.error_code || res.rawDetail?.error_code || res.rawDetail?.code || null,
+          error_class: res.error_class || res.rawDetail?.error_class || null,
+          errorClass: res.error_class || res.rawDetail?.error_class || null,
+          agentReplies: []
         };
       }
 
@@ -1161,7 +1261,21 @@ export const apiService = {
           errorType: 'server_error',
           isNetworkError: false,
           isTimeout: false,
-          isRetryable: true
+          isRetryable: true,
+          classification: null,
+          selected_agent_ids: [],
+          selectedAgentIds: [],
+          routing_status: 'error',
+          routingStatus: 'error',
+          processing_status: 'failed',
+          processingStatus: 'failed',
+          silenced: false,
+          retryable: true,
+          error_code: 'empty_response',
+          errorCode: 'empty_response',
+          error_class: 'transient',
+          errorClass: 'transient',
+          agentReplies: []
         };
       }
 
@@ -1193,7 +1307,21 @@ export const apiService = {
       return {
         data: mapped,
         error: null,
-        agentReplies: res?.agent_replies || []
+        agentReplies: res?.agent_replies || [],
+        classification: res?.classification || null,
+        selected_agent_ids: res?.selected_agent_ids || [],
+        selectedAgentIds: res?.selected_agent_ids || [],
+        routing_status: res?.routing_status || (res?.agent_replies?.length ? 'routed' : 'silenced'),
+        routingStatus: res?.routing_status || (res?.agent_replies?.length ? 'routed' : 'silenced'),
+        processing_status: res?.processing_status || 'completed',
+        processingStatus: res?.processing_status || 'completed',
+        silenced: Boolean(res?.silenced),
+        retryable: Boolean(res?.retryable),
+        error_code: res?.error_code || null,
+        errorCode: res?.error_code || null,
+        error_class: res?.error_class || null,
+        errorClass: res?.error_class || null,
+        idempotent_replay: Boolean(res?.idempotent_replay)
       };
     },
 
@@ -1935,6 +2063,43 @@ export const apiService = {
         method: 'POST',
         body: JSON.stringify(payload)
       });
+    }
+  },
+
+  // ==========================================
+  // SYSTEM & ORCHESTRATION HEALTH
+  // ==========================================
+  system: {
+    async getHealth() {
+      try {
+        const res = await backendRequest('/health', { method: 'GET' });
+        if (res && !res.error) {
+          return {
+            data: {
+              status: res.status || 'healthy',
+              version: res.version || '1.0.0',
+              agentEngine: res.agent_engine || 'rule_based',
+              supabaseConnected: Boolean(res.supabase_connected),
+              orchestratorStatus: res.orchestrator_status || (res.status === 'healthy' ? 'online' : 'unavailable'),
+              supportedAgents: res.supported_agents || ['tech-lead', 'qa-agent', 'product-mgr']
+            },
+            error: null
+          };
+        }
+        return {
+          data: null,
+          error: res?.error || 'Backend health check failed',
+          status: res?.status || 500,
+          orchestratorStatus: 'unavailable'
+        };
+      } catch (err) {
+        return {
+          data: null,
+          error: err.message || 'Network error reaching health endpoint',
+          status: 0,
+          orchestratorStatus: 'unavailable'
+        };
+      }
     }
   }
 };

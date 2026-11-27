@@ -2,8 +2,10 @@
 // Features background multi-agent orchestration, permanent agent pools, and temporary specialists
 import { useState, useEffect } from 'react';
 import { ALL_AGENTS, getAgentVisualIdentity } from './agentRegistry';
-import { apiService } from './apiService';
+import { apiService, computeCanonicalDirectId, computeLegacyDirectId } from './apiService';
 import { idbStorage } from './indexedDB.js';
+
+export { computeCanonicalDirectId, computeLegacyDirectId };
 
 export const FAILED_MESSAGES_STORAGE_KEY = 'synapse_failed_messages_v1';
 
@@ -52,6 +54,14 @@ const INITIAL_CHATS = {};
 
 // Global consolidated call records
 let globalCalls = [];
+
+// Live AI and orchestrator system health
+let systemHealth = {
+  status: 'unknown', // 'unknown' | 'healthy' | 'unavailable'
+  orchestratorStatus: 'unknown', // 'unknown' | 'online' | 'unavailable'
+  supportedAgents: ['tech-lead', 'qa-agent', 'product-mgr'],
+  checkedAt: null
+};
 
 // Helper to hydrate chat with derived agents array
 function hydrateChat(chat) {
@@ -518,8 +528,8 @@ export const chatStore = {
     return globalCalls;
   },
 
-  // Add message or event to chat (With duplicate prevention, lifecycle status, and lastActivity update)
-  addMessage(chatId, message) {
+  initEmptyChat(chatId) {
+    if (!chatId) return null;
     if (!storeChats[chatId]) {
       storeChats[chatId] = {
         id: chatId,
@@ -527,8 +537,18 @@ export const chatStore = {
         type: 'group',
         ownerId: activeUserId,
         messages: [],
+        activities: [],
         humans: activeUserId ? [{ id: activeUserId, dbId: activeUserId, role: 'owner', isSelf: true }] : []
       };
+      emitChange();
+    }
+    return storeChats[chatId];
+  },
+
+  // Add message or event to chat (With duplicate prevention, lifecycle status, and lastActivity update)
+  addMessage(chatId, message) {
+    if (!storeChats[chatId]) {
+      this.initEmptyChat(chatId);
     }
     const nowIso = message.createdAt || new Date().toISOString();
     const clientMsgId = message.clientMsgId || message.id || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
@@ -1059,6 +1079,113 @@ export const chatStore = {
     return newAct;
   },
 
+  // Record live routing metadata and create corresponding activity entry
+  recordRoutingResult(chatId, routingData) {
+    if (!chatId || !routingData) return;
+    if (!storeChats[chatId]) {
+      this.initEmptyChat(chatId);
+    }
+    const current = storeChats[chatId];
+    const prevActivities = current.activities || [];
+    const routingStatus = routingData.routingStatus || routingData.routing_status;
+    const selectedAgentIds = routingData.selectedAgentIds || routingData.selected_agent_ids || [];
+    const classification = routingData.classification;
+    const errorCode = routingData.errorCode || routingData.error_code;
+    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    let newAct = null;
+    if (routingStatus === 'routed' && selectedAgentIds.length > 0) {
+      newAct = {
+        id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        type: 'router_analyze',
+        agentId: 'workspace-router',
+        agentName: 'Workspace Router',
+        summary: `Routed to ${selectedAgentIds.join(', ')}`,
+        time: timeStr
+      };
+    } else if (routingStatus === 'silenced' || routingData.silenced) {
+      newAct = {
+        id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        type: 'router_analyze',
+        agentId: 'workspace-router',
+        agentName: 'Workspace Router',
+        summary: 'Message evaluated — silenced (no agent response needed)',
+        time: timeStr
+      };
+    } else if (routingStatus === 'error' || routingData.processingStatus === 'failed') {
+      newAct = {
+        id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        type: 'router_analyze',
+        agentId: 'workspace-router',
+        agentName: 'Workspace Router',
+        summary: `Routing failed (${errorCode || 'pipeline error'})`,
+        time: timeStr
+      };
+    }
+
+    const nextActivities = newAct ? [...prevActivities, newAct] : prevActivities;
+
+    storeChats[chatId] = {
+      ...current,
+      lastRoutingResult: {
+        classification,
+        selectedAgentIds,
+        routingStatus,
+        processingStatus: routingData.processingStatus || routingData.processing_status,
+        silenced: Boolean(routingData.silenced),
+        retryable: Boolean(routingData.retryable),
+        errorCode,
+        errorClass: routingData.errorClass || routingData.error_class,
+        recordedAt: new Date().toISOString()
+      },
+      activities: nextActivities
+    };
+    emitChange();
+  },
+
+  getSystemHealth() {
+    return { ...systemHealth };
+  },
+
+  setSystemHealth(newHealth) {
+    systemHealth = {
+      ...systemHealth,
+      ...newHealth,
+      checkedAt: new Date().toISOString()
+    };
+    emitChange();
+  },
+
+  async checkSystemHealth() {
+    try {
+      const res = await apiService.system.getHealth();
+      if (res?.data && !res.error) {
+        systemHealth = {
+          status: 'healthy',
+          orchestratorStatus: res.data.orchestratorStatus || 'online',
+          supportedAgents: res.data.supportedAgents || ['tech-lead', 'qa-agent', 'product-mgr'],
+          checkedAt: new Date().toISOString()
+        };
+      } else {
+        systemHealth = {
+          status: 'unavailable',
+          orchestratorStatus: 'unavailable',
+          supportedAgents: systemHealth.supportedAgents,
+          checkedAt: new Date().toISOString()
+        };
+      }
+    } catch {
+      systemHealth = {
+        status: 'unavailable',
+        orchestratorStatus: 'unavailable',
+        supportedAgents: systemHealth.supportedAgents,
+        checkedAt: new Date().toISOString()
+      };
+    }
+    emitChange();
+    return systemHealth;
+  },
+
   // Update the permanent agent pool for a group/workspace
   updatePermanentPool(chatId, newAgentIds) {
     if (!storeChats[chatId]) return;
@@ -1292,19 +1419,18 @@ export const chatStore = {
     const targetUid = targetUser?.id || targetUser?.dbId;
     if (!currentUid || !targetUid) return null;
 
-    const sortedIds = [currentUid, targetUid].sort();
-    const directChatId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
+    const canonicalId = computeCanonicalDirectId(currentUid, targetUid);
+    const legacyId = computeLegacyDirectId(currentUid, targetUid);
 
-    const contactName = targetUser.full_name || targetUser.name || 'Team Member';
-    const contactAvatar = targetUser.avatar_initials || targetUser.avatar || (contactName || 'TM').slice(0, 2).toUpperCase();
-    const contactAvatarUrl = targetUser.avatar_url || targetUser.avatarUrl || null;
-
-    // Check if already in storeChats
-    if (storeChats[directChatId]) {
-      return storeChats[directChatId];
+    // 1. Check if canonical or legacy direct chat is already in storeChats
+    if (storeChats[canonicalId]) {
+      return storeChats[canonicalId];
+    }
+    if (storeChats[legacyId]) {
+      return storeChats[legacyId];
     }
 
-    // Check if any existing direct chat between these two users exists
+    // 2. Check if any existing direct chat between these two users exists
     for (const [id, c] of Object.entries(storeChats)) {
       if (c && c.type === 'direct') {
         const hasSelf = (c.humans || []).some((h) => h && (h.id === currentUid || h.dbId === currentUid));
@@ -1315,16 +1441,38 @@ export const chatStore = {
       }
     }
 
+    // 3. Resolve or create via authoritative backend / Supabase
+    let serverChat = null;
+    try {
+      const res = await apiService.squads.getOrCreateDirectChat(user, targetUser);
+      if (res?.data && !res.error) {
+        serverChat = res.data;
+      }
+    } catch (e) {
+      console.warn('Could not resolve direct chat via backend/Supabase:', e);
+    }
+
+    // 4. Use server-returned squad ID as authoritative identifier (fallback to canonicalId)
+    const directChatId = serverChat?.id || canonicalId;
+
+    if (storeChats[directChatId]) {
+      return storeChats[directChatId];
+    }
+
+    const contactName = targetUser.full_name || targetUser.name || 'Team Member';
+    const contactAvatar = targetUser.avatar_initials || targetUser.avatar || (contactName || 'TM').slice(0, 2).toUpperCase();
+    const contactAvatarUrl = targetUser.avatar_url || targetUser.avatarUrl || null;
+
     const newDirectChat = {
       id: directChatId,
-      title: contactName,
+      title: serverChat?.title || contactName,
       type: 'direct',
       icon: 'person',
       isWarning: false,
       description: `Direct conversation with ${contactName}`,
       tags: ['Direct'],
-      createdBy: user.name,
-      createdAt: new Date().toISOString(),
+      createdBy: user.name || 'You',
+      createdAt: serverChat?.created_at || new Date().toISOString(),
       ownerId: currentUid,
       governance: null,
       humans: [
@@ -1376,13 +1524,6 @@ export const chatStore = {
       [directChatId]: newDirectChat
     };
     emitChange();
-
-    // Persist to Supabase
-    try {
-      await apiService.squads.getOrCreateDirectChat(user, targetUser);
-    } catch (e) {
-      console.warn('Could not persist direct chat to Supabase:', e);
-    }
 
     return newDirectChat;
   },
