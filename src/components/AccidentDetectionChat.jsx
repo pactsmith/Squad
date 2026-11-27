@@ -21,7 +21,7 @@ import { authStore, useAuthStore } from '../data/authStore';
 import { apiService } from '../data/apiService';
 import { syncManager } from '../data/syncManager';
 import { formatLastSeen } from '../data/timeUtils';
-import { filterVisibleChatMessages, isAgentStatusOnlyMessage } from '../data/messageUtils';
+import { filterVisibleChatMessages, isAgentStatusOnlyMessage, isAgentMessage } from '../data/messageUtils';
 
 export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId }) {
   const store = useChatStore();
