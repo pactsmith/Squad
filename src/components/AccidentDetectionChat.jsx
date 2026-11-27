@@ -1048,7 +1048,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     });
 
   return (
-    <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden p-2 sm:p-3 gap-3">
+    <div className="flex h-screen w-full bg-surface overflow-hidden py-2 pr-2 sm:py-3 sm:pr-3 pl-[76px] sm:pl-[80px] gap-3">
       {/* 1. CHATS SIDEBAR (RESIZABLE) */}
       <aside
         style={{ width: `${leftSidebarWidth}px` }}

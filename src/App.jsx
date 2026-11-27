@@ -20,7 +20,7 @@ const WorkspacesWorkspace = lazy(() => import('./components/WorkspacesWorkspace'
 
 function WorkspaceLoadingFallback() {
   return (
-    <div className="flex-1 h-full pl-[68px] flex flex-col items-center justify-center p-space-lg text-center bg-surface">
+    <div className="flex-1 h-full pl-[92px] pr-space-lg py-space-lg flex flex-col items-center justify-center text-center bg-surface">
       <div className="p-space-lg max-w-sm w-full plum-pod rounded-3xl flex flex-col items-center gap-3">
         <div className="w-12 h-12 rounded-2xl glass-icon-badge flex items-center justify-center">
           <SquadMascot size={32} />
