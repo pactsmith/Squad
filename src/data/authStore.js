@@ -5,31 +5,9 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { chatStore } from './chatStore';
 import { apiService } from './apiService';
 import { syncManager } from './syncManager';
+import { idbStorage } from './indexedDB';
 
 function loadInitialAuth() {
-  if (typeof window === 'undefined') {
-    return {
-      user: null,
-      isAuthenticated: false,
-      isInitializing: Boolean(isSupabaseConfigured),
-      accessToken: null
-    };
-  }
-  try {
-    const raw = localStorage.getItem('synapse_auth_session_v1');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const u = parsed?.user || (parsed?.id ? parsed : null);
-      if (u) {
-        return {
-          user: u,
-          isAuthenticated: Boolean(parsed.isAuthenticated !== false),
-          isInitializing: false,
-          accessToken: parsed.token || 'mock-jwt'
-        };
-      }
-    }
-  } catch (e) {}
   return {
     user: null,
     isAuthenticated: false,
@@ -96,6 +74,22 @@ async function hydrateFromSession(session) {
 
   const authUser = session.user;
   const previousUserId = authState.user?.id;
+  if (previousUserId && previousUserId !== authUser.id) {
+    syncManager.destroy?.({ skipOfflineUpdate: true });
+    if (supabase?.removeAllChannels) {
+      await supabase.removeAllChannels().catch(() => {});
+    }
+    if (chatStore.resetUser) {
+      chatStore.resetUser();
+    }
+    await idbStorage.clearUserCache?.().catch(() => {});
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.removeItem('synapse_auth_session_v1');
+      } catch {}
+    }
+    await idbStorage.clearUserCache?.().catch(() => {});
+  }
   let profile = null;
 
   try {
@@ -489,6 +483,12 @@ export const authStore = {
     }
     if (chatStore.resetUser) {
       chatStore.resetUser();
+    }
+    await idbStorage.clearUserCache?.().catch(() => {});
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.removeItem('synapse_auth_session_v1');
+      } catch {}
     }
 
     try {

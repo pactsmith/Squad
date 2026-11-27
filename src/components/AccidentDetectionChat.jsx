@@ -3092,6 +3092,19 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       {askAiModal && (
         <AskAiModal
           message={askAiModal}
+          squadId={selectedChat}
+          currentUser={currentUser}
+          isDirectChat={currentChat?.type === 'direct'}
+          onSuccess={({ userMessage, agentReplies }) => {
+            if (selectedChat && userMessage) {
+              store.addMessage(selectedChat, userMessage);
+            }
+            if (selectedChat && Array.isArray(agentReplies)) {
+              for (const reply of agentReplies) {
+                store.addMessage(selectedChat, reply);
+              }
+            }
+          }}
           onClose={() => setAskAiModal(null)}
         />
       )}

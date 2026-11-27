@@ -11,20 +11,32 @@ export const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.e
 
 export async function backendRequest(endpoint, options = {}) {
   try {
+    const requireAuth = options.requireAuth !== false;
+    const extraHeaders = { ...(options.headers || {}) };
+    if (requireAuth && !extraHeaders.Authorization && !extraHeaders.authorization) {
+      const { session, error: authErr } = await requireAuthenticatedSession();
+      if (authErr || !session?.access_token) {
+        return { data: null, error: authErr || AUTH_REQUIRED_ERR };
+      }
+      extraHeaders.Authorization = `Bearer ${session.access_token}`;
+    }
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
+    const { requireAuth: _omitRequireAuth, headers: _omitHeaders, ...fetchOptions } = options;
     const res = await fetch(`${API_BASE_URL}${endpoint}`, {
       signal: controller.signal,
-      ...options,
+      ...fetchOptions,
       headers: {
         'Content-Type': 'application/json',
-        ...(options.headers || {})
+        ...extraHeaders
       }
     });
     clearTimeout(timeout);
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
-      return { data: null, error: err.detail || `HTTP ${res.status}` };
+      const detail = typeof err?.detail === 'object' ? (err.detail.message || err.detail.code) : err?.detail;
+      return { data: null, error: detail || `HTTP ${res.status}` };
     }
     const json = await res.json();
     return { data: json.data !== undefined ? json.data : json, error: null };
@@ -700,62 +712,14 @@ export const apiService = {
       if (!currentUid || !targetUid) {
         return { data: null, error: 'Both users required to start a direct chat' };
       }
-
-      // Consistent deterministic ID for direct conversation between two users
-      const sortedIds = [currentUid, targetUid].sort();
-      const directId = `dm-${sortedIds[0].substring(0, 8)}-${sortedIds[1].substring(0, 8)}`;
-
-      try {
-        // 1. Check if direct chat already exists
-        const { data: existing, error: findErr } = await supabase
-          .from('squads')
-          .select('*')
-          .eq('id', directId)
-          .maybeSingle();
-
-        if (existing) {
-          // Ensure both users are members
-          await supabase.from('squad_members').upsert([
-            { squad_id: directId, user_id: currentUid, role: 'member' },
-            { squad_id: directId, user_id: targetUid, role: 'member' }
-          ], { onConflict: 'squad_id,user_id' });
-
-          return { data: existing, error: null };
-        }
-
-        // 2. Create new direct chat squad
-        const targetName = targetUser.full_name || targetUser.name || 'Personal Chat';
-        const { data: createdSquad, error: createErr } = await supabase
-          .from('squads')
-          .insert({
-            id: directId,
-            title: targetName,
-            type: 'direct',
-            description: `Direct conversation`,
-            icon: 'person',
-            tags: ['Direct'],
-            owner_id: currentUid,
-            permanent_agent_ids: [],
-            connected_tools: [],
-            is_warning: false
-          })
-          .select()
-          .maybeSingle();
-
-        if (createErr && createErr.code !== '23505') {
-          console.warn('Error inserting direct squad:', createErr);
-        }
-
-        // 3. Insert both users into squad_members
-        await supabase.from('squad_members').upsert([
-          { squad_id: directId, user_id: currentUid, role: 'member' },
-          { squad_id: directId, user_id: targetUid, role: 'member' }
-        ], { onConflict: 'squad_id,user_id' });
-
-        return { data: createdSquad || { id: directId, type: 'direct', title: targetName }, error: null };
-      } catch (err) {
-        return { data: null, error: err.message };
+      if (currentUid === targetUid) {
+        return { data: null, error: 'Cannot start a direct chat with yourself' };
       }
+
+      return backendRequest('/squads/direct', {
+        method: 'POST',
+        body: JSON.stringify({ target_user_id: targetUid })
+      });
     },
 
     async updateSquadGovernance(squadId, governance) {
@@ -1364,23 +1328,6 @@ export const apiService = {
       return () => { try { supabase.removeChannel(channel); } catch (e) {} };
     },
 
-    subscribeToSquadChanges({ onInsert, onUpdate, onDelete }) {
-      if (!isSupabaseConfigured || !supabase) return () => {};
-      const channel = supabase
-        .channel('all-squads-changes')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'squads' },
-          (payload) => {
-            if (payload.eventType === 'INSERT' && onInsert) onInsert(payload.new);
-            else if (payload.eventType === 'UPDATE' && onUpdate) onUpdate(payload.new);
-            else if (payload.eventType === 'DELETE' && onDelete) onDelete(payload.old);
-          }
-        )
-        .subscribe();
-      return () => { try { supabase.removeChannel(channel); } catch (e) {} };
-    },
-
     subscribeToAccountSync(userId, {
       onMemberChange,
       onProfileChange,
@@ -1565,6 +1512,31 @@ export const apiService = {
       }
     },
 
+    async getRecentRuns(squadId, limit = 25) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_runs')
+          .select('id, squad_id, agent_id, status, mode, created_at')
+          .eq('squad_id', squadId)
+          .order('created_at', { ascending: false })
+          .limit(limit);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load recent agent runs', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
     subscribeToAgentRuns(squadId, { onRunChange, onStatusChange } = {}) {
       if (!squadId || !supabase) return () => {};
 
@@ -1615,6 +1587,31 @@ export const apiService = {
             return { data: [], error: null, tableMissing: true };
           }
           return { data: [], error: error.message || 'Could not load agent feedback', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    async getRecentRuns(squadId, limit = 25) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_runs')
+          .select('id, squad_id, agent_id, status, mode, created_at')
+          .eq('squad_id', squadId)
+          .order('created_at', { ascending: false })
+          .limit(limit);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load recent agent runs', tableMissing: false };
         }
         return { data: data || [], error: null, tableMissing: false };
       } catch (err) {
@@ -1676,6 +1673,31 @@ export const apiService = {
             return { data: [], error: null, tableMissing: true };
           }
           return { data: [], error: error.message || 'Could not load squad agent settings', tableMissing: false };
+        }
+        return { data: data || [], error: null, tableMissing: false };
+      } catch (err) {
+        return { data: [], error: err.message, tableMissing: false };
+      }
+    },
+
+    async getRecentRuns(squadId, limit = 25) {
+      const { error: authErr } = await requireAuthenticatedSession();
+      if (authErr) return { data: [], error: authErr, tableMissing: false };
+      if (!squadId) return { data: [], error: 'Squad ID required', tableMissing: false };
+
+      try {
+        const { data, error } = await supabase
+          .from('agent_runs')
+          .select('id, squad_id, agent_id, status, mode, created_at')
+          .eq('squad_id', squadId)
+          .order('created_at', { ascending: false })
+          .limit(limit);
+
+        if (error) {
+          if (isMissingTableError(error)) {
+            return { data: [], error: null, tableMissing: true };
+          }
+          return { data: [], error: error.message || 'Could not load recent agent runs', tableMissing: false };
         }
         return { data: data || [], error: null, tableMissing: false };
       } catch (err) {

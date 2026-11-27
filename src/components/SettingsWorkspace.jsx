@@ -502,18 +502,59 @@ export default function SettingsWorkspace() {
     triggerToast('MCP Server removed from registry.');
   };
 
-  const handlePingMcpServer = (serverId) => {
+  const handlePingMcpServer = async (serverId) => {
+    const server = mcpServers.find(s => s.id === serverId);
+    if (!server) return;
     setMcpPingStatus(prev => ({ ...prev, [serverId]: 'pinging' }));
-    setTimeout(() => {
-      const lat = Math.floor(Math.random() * 14) + 8;
-      setMcpPingStatus(prev => ({ ...prev, [serverId]: `${lat}ms · Healthy` }));
-      setMcpServers(prev => {
-        const updated = prev.map(s => s.id === serverId ? { ...s, active: true, status: 'Connected', latency: `${lat}ms` } : s);
-        authStore.updatePreferences({ mcpServers: updated });
-        return updated;
-      });
-      triggerToast(`Gateway responded in ${lat}ms (Operational)`);
-    }, 400);
+    try {
+      const endpointUrl = server.endpoint_url || (typeof server.desc === 'string' && /^https?:\/\//i.test(server.desc) ? server.desc : null);
+      if (endpointUrl) {
+        const res = await apiService.integrations.pingEndpoint(endpointUrl);
+        const ping = res.data?.ping;
+        if (ping?.reachable) {
+          const lat = `${ping.latency_ms ?? 0}ms`;
+          setMcpPingStatus(prev => ({ ...prev, [serverId]: `${lat} · Healthy` }));
+          setMcpServers(prev => {
+            const updated = prev.map(s => s.id === serverId ? { ...s, active: true, status: 'Connected', latency: lat } : s);
+            authStore.updatePreferences({ mcpServers: updated });
+            return updated;
+          });
+          triggerToast(`Gateway responded in ${lat} (Operational)`);
+        } else {
+          setMcpPingStatus(prev => ({ ...prev, [serverId]: 'Unreachable' }));
+          triggerToast(`Gateway unreachable${ping?.error ? `: ${ping.error}` : ''}`);
+        }
+        return;
+      }
+
+      const uId = currentUser?.id || currentUser?.dbId;
+      if (!uId) {
+        setMcpPingStatus(prev => ({ ...prev, [serverId]: 'Not Connected' }));
+        triggerToast('Sign in required to verify MCP gateway status.');
+        return;
+      }
+      const res = await apiService.integrations.getConnections(uId);
+      const activeConns = res.data?.connections || [];
+      const providerKey = (server.provider || server.id).replace('mcp-', '');
+      const matchingConn = activeConns.find(
+        c => c.id === server.id || c.provider === providerKey || (providerKey === 'search' && c.provider === 'brave_search')
+      );
+      if (matchingConn && matchingConn.status === 'connected') {
+        setMcpPingStatus(prev => ({ ...prev, [serverId]: 'Verified · Connected' }));
+        triggerToast(`${server.name} verified active on backend.`);
+      } else {
+        setMcpPingStatus(prev => ({ ...prev, [serverId]: 'Not Connected' }));
+        setMcpServers(prev => {
+          const updated = prev.map(s => s.id === serverId ? { ...s, active: false, status: 'Not Connected', latency: null } : s);
+          authStore.updatePreferences({ mcpServers: updated });
+          return updated;
+        });
+        triggerToast(`${server.name} is not connected on backend.`);
+      }
+    } catch (err) {
+      setMcpPingStatus(prev => ({ ...prev, [serverId]: 'Check failed' }));
+      triggerToast(`Gateway check failed: ${err.message}`);
+    }
   };
 
   // Storage & Cache Actions
@@ -2065,25 +2106,52 @@ export default function SettingsWorkspace() {
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button onClick={() => setShowAddMcpModal(false)} className="px-3 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">Cancel</button>
-              <button onClick={() => {
-                if (newMcpName.trim()) {
-                  const newServer = {
-                    id: `mcp-${Date.now()}`,
+              <button onClick={async () => {
+                if (!newMcpName.trim() || !newMcpUrl.trim()) {
+                  triggerToast('Server name and endpoint URL are required.');
+                  return;
+                }
+                const uId = currentUser?.id || currentUser?.dbId;
+                if (!uId) {
+                  triggerToast('Sign in required to connect a custom MCP server.');
+                  return;
+                }
+                try {
+                  const res = await apiService.integrations.connect({
+                    user_id: uId,
+                    provider: 'custom',
                     name: newMcpName.trim(),
-                    status: 'Connected',
-                    badge: newMcpScope,
-                    desc: newMcpUrl.trim() || 'Custom MCP stdio endpoint',
-                    icon: 'hub',
-                    active: true,
-                    latency: '15ms'
-                  };
-                  const updated = [...mcpServers, newServer];
-                  setMcpServers(updated);
-                  authStore.updatePreferences({ mcpServers: updated });
-                  setNewMcpName('');
-                  setNewMcpUrl('');
-                  setShowAddMcpModal(false);
-                  triggerToast(`Custom MCP server "${newServer.name}" added and synchronized!`);
+                    endpoint_url: newMcpUrl.trim(),
+                    auth_type: 'none',
+                    credentials: {},
+                    metadata: { custom_server: true, scope: newMcpScope }
+                  });
+                  if (res.data?.status === 'success') {
+                    const conn = res.data.connection || {};
+                    const newServer = {
+                      id: conn.id || `mcp-${Date.now()}`,
+                      provider: 'custom',
+                      name: conn.name || newMcpName.trim(),
+                      endpoint_url: newMcpUrl.trim(),
+                      status: 'Connected',
+                      badge: newMcpScope,
+                      desc: newMcpUrl.trim(),
+                      icon: 'hub',
+                      active: true,
+                      latency: null
+                    };
+                    const updated = [...mcpServers, newServer];
+                    setMcpServers(updated);
+                    authStore.updatePreferences({ mcpServers: updated });
+                    setNewMcpName('');
+                    setNewMcpUrl('');
+                    setShowAddMcpModal(false);
+                    triggerToast(`Custom MCP server "${newServer.name}" connected via backend!`);
+                  } else {
+                    triggerToast(`Failed to connect server: ${res.error || 'Backend rejected connection'}`);
+                  }
+                } catch (err) {
+                  triggerToast(`Failed to connect server: ${err.message}`);
                 }
               }} className="px-4 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs">Add Endpoint</button>
             </div>

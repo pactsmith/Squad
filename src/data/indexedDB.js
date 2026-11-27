@@ -78,6 +78,30 @@ class IndexedDBStorage {
     return this.initPromise;
   }
 
+  async clearUserCache() {
+    this.memoryFallback.squads.clear();
+    this.memoryFallback.messages.clear();
+    this.memoryFallback.queue = [];
+    this.memoryFallback.meta.clear();
+
+    const db = await this.getDB();
+    if (!db) return true;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(['squads', 'messages', 'offline_queue', 'sync_meta'], 'readwrite');
+        tx.objectStore('squads').clear();
+        tx.objectStore('messages').clear();
+        tx.objectStore('offline_queue').clear();
+        tx.objectStore('sync_meta').clear();
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
   // ==========================================
   // SQUADS CRUD
   // ==========================================

@@ -86,29 +86,6 @@ let storeChats = {};
 let listeners = new Set();
 const hasOlderMessagesMap = {};
 
-// Asynchronous background hydration from IndexedDB (restores older history without blocking initial mount)
-if (typeof window !== 'undefined') {
-  setTimeout(async () => {
-    try {
-      const cached = await idbStorage.getAllSquads();
-      if (Array.isArray(cached) && cached.length > 0) {
-        let changed = false;
-        for (const s of cached) {
-          if (s && s.id && !storeChats[s.id]) {
-            storeChats[s.id] = s;
-            changed = true;
-          }
-        }
-        if (changed) {
-          emitChange();
-        }
-      }
-    } catch (e) {
-      console.warn('Could not hydrate from IndexedDB:', e);
-    }
-  }, 10);
-}
-
 function isUserMemberOfChat(chat, userId) {
   if (!chat || !userId) return false;
   const isHumanMember = (chat.humans || []).some((h) => h && (h.id === userId || h.dbId === userId));
@@ -864,88 +841,24 @@ export const chatStore = {
     emitChange();
   },
 
-  // Record an orchestration activity for the observability drawer & trigger backend agent runner
-  triggerBackgroundOrchestration(chatId, userText) {
-    const chat = storeChats[chatId];
-    if (!chat || chat.type === 'direct') return;
-
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    this.addActivity(chatId, {
-      time: timeStr,
-      agentId: 'workspace-router',
-      agentName: 'Workspace Router',
-      type: 'router_analyze',
-      summary: `Analyzed requirement: "${userText.slice(0, 45)}${userText.length > 45 ? '...' : ''}"`
-    });
-
-    // Asynchronously call backend agent runner (Mock or LangGraph)
-    if (apiService.agents?.deliberate) {
-      apiService.agents.deliberate(chatId, {
-        userId: activeUserId,
-        prompt: userText,
-        agentId: 'workspace-router',
-        context: { squadName: chat.title, tools: chat.connectedTools || [] }
-      }).then((res) => {
-        if (res.data?.reply) {
-          const resTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          this.addActivity(chatId, {
-            time: resTime,
-            agentId: res.data.agent_id || 'workspace-router',
-            agentName: res.data.agent_name || 'Workspace Router',
-            type: 'agent_deliberation',
-            summary: res.data.reply.slice(0, 80) + (res.data.reply.length > 80 ? '...' : '')
-          });
-
-          // If an MCP tool was executed or a sensitive action confirmation is needed, post agent response to squad chat
-          const isToolOrAiPrompt = res.data.tool_used || res.data.action_required === 'confirmation' ||
-            /\b(@ai|ai|github|gmail|email|mail|drive|slack|notion|postgres|database|query|search)\b/i.test(userText);
-
-          if (isToolOrAiPrompt) {
-            const agentMsgId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-            const agentMsg = {
-              id: agentMsgId,
-              time: resTime,
-              type: 'message',
-              sender: res.data.agent_name || 'Workspace Router',
-              role: 'Autonomous Specialist',
-              text: res.data.reply,
-              isAgent: true,
-              agentId: res.data.agent_id || 'workspace-router',
-              toolUsed: res.data.tool_used,
-              toolResult: res.data.tool_result,
-              actionRequired: res.data.action_required,
-              pendingAction: res.data.pending_action,
-              createdAt: new Date().toISOString(),
-              readBy: [],
-              deliveredTo: []
-            };
-            this.addMessage(chatId, agentMsg);
-            apiService.messages.sendMessage({
-              id: agentMsgId,
-              squadId: chatId,
-              senderId: res.data.agent_id || 'workspace-router',
-              senderName: res.data.agent_name || 'Workspace Router',
-              roleTitle: 'Autonomous Specialist',
-              text: res.data.reply,
-              type: 'message',
-              is_agent: true,
-              agent_id: res.data.agent_id || 'workspace-router',
-              tool_used: res.data.tool_used
-            }).catch(() => {});
-          }
-        }
-      }).catch(() => { });
-    }
-  },
   setActiveUserId(userId) {
     activeUserId = userId;
     emitChange();
   },
 
   setActiveUser(userId, customUser = null) {
+    if (activeUserId && activeUserId !== userId) {
+      storeChats = {};
+      for (const k of Object.keys(hasOlderMessagesMap)) {
+        delete hasOlderMessagesMap[k];
+      }
+      idbStorage.clearUserCache?.().catch(() => {});
+    }
     activeUserId = userId;
     customActiveUser = customUser || null;
-    storeChats = {};
+    if (!userId) {
+      storeChats = {};
+    }
     emitChange();
   },
 
@@ -953,50 +866,8 @@ export const chatStore = {
     if (customActiveUser && customActiveUser.id === activeUserId) {
       return customActiveUser;
     }
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem('synapse_auth_session_v1');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.user) return parsed.user;
-        }
-      } catch { }
-    }
-    if (activeUserId === 'c2222222-2222-2222-2222-222222222222') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Aman Sharma',
-        role: 'Staff Systems Eng',
-        avatar: 'AS',
-        isAdmin: true,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c3333333-3333-3333-3333-333333333333') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Rahul Sharma',
-        role: 'Staff AI Researcher',
-        avatar: 'RS',
-        isAdmin: false,
-        isOwner: false
-      };
-    }
-    if (activeUserId === 'c1111111-1111-1111-1111-111111111111') {
-      return {
-        id: activeUserId,
-        dbId: activeUserId,
-        name: 'Sachin Varma',
-        role: 'Staff Eng · Systems',
-        avatar: 'SV',
-        isAdmin: true,
-        isOwner: true
-      };
-    }
     return {
-      id: activeUserId || 'user',
+      id: activeUserId || null,
       name: 'Team Member',
       role: 'Software Engineer',
       avatar: 'TM',
@@ -1009,6 +880,10 @@ export const chatStore = {
     activeUserId = null;
     customActiveUser = null;
     storeChats = {};
+    for (const k of Object.keys(hasOlderMessagesMap)) {
+      delete hasOlderMessagesMap[k];
+    }
+    idbStorage.clearUserCache?.().catch(() => {});
     emitChange();
   },
 
