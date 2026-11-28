@@ -90,7 +90,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       toastTimerRef.current = null;
     }, 6500);
   };
-  
+
   // Message input & state
   const [messageInput, setMessageInput] = useState('');
   const [mentionQuery, setMentionQuery] = useState(null);
@@ -99,11 +99,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
   const filteredMentionAgents = mentionQuery === null
     ? []
     : EXECUTABLE_AGENTS.filter((a) =>
-        a.id.toLowerCase().includes(mentionQuery) ||
-        a.name.toLowerCase().includes(mentionQuery) ||
-        a.role.toLowerCase().includes(mentionQuery) ||
-        (mentionQuery === 'ai' && a.id === 'tech-lead')
-      );
+      a.id.toLowerCase().includes(mentionQuery) ||
+      a.name.toLowerCase().includes(mentionQuery) ||
+      a.role.toLowerCase().includes(mentionQuery) ||
+      (mentionQuery === 'ai' && a.id === 'tech-lead')
+    );
 
   const handleMessageInputChange = (e) => {
     const val = e.target.value;
@@ -195,8 +195,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     if (!isDraggingLeft) return;
 
     const handleMouseMove = (e) => {
-      // 68px offset for NavigationRail
-      const newWidth = Math.min(Math.max(e.clientX - 68, 220), 520);
+      const newWidth = Math.min(Math.max(e.clientX - 12, 220), 520);
       setLeftSidebarWidth(newWidth);
     };
 
@@ -419,7 +418,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         }
         setFeedbackByMessage(mapped);
       })
-      ?.catch(() => {});
+      ?.catch(() => { });
 
     return () => {
       isMounted = false;
@@ -1272,11 +1271,11 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
     });
 
   return (
-    <div className="flex h-screen w-full bg-surface overflow-hidden py-2 pr-2 sm:py-3 sm:pr-3 pl-[76px] sm:pl-[80px] gap-3">
+    <div className="flex h-full w-full bg-transparent overflow-hidden p-2 sm:p-3 gap-3">
       {/* 1. CHATS SIDEBAR (RESIZABLE) */}
       <aside
         style={{ width: `${leftSidebarWidth}px` }}
-        className="relative max-w-[calc(100vw-88px)] flex-shrink-0 plum-pod rounded-3xl h-full flex flex-col z-30 select-none overflow-hidden"
+        className="relative max-w-[calc(100vw-88px)] flex-shrink-0 bg-[var(--lp-sunken)] border border-[var(--lp-line)] rounded-3xl h-full flex flex-col z-30 select-none overflow-hidden"
       >
         {/* Resize Handle (Right Border) */}
         <div
@@ -1294,17 +1293,17 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           <div className="flex items-center justify-between">
             <span className="font-headline-sm text-base text-on-surface font-bold tracking-tight">Messages</span>
             <div className="flex items-center gap-1.5">
-              <button 
+              <button
                 onClick={() => setShowDirectChatModal(true)}
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-on-surface" 
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-primary hover:text-on-surface"
                 title="Start Personal Chat (Direct Message)"
               >
                 <span className="material-symbols-outlined text-[18px]">chat</span>
               </button>
-              <button 
+              <button
                 type="button"
                 onClick={() => setShowCreateSquadModal(true)}
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface" 
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
                 title="Create New Squad (Group)"
               >
                 <span className="material-symbols-outlined text-[18px]">group_add</span>
@@ -1315,14 +1314,14 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           <button
             type="button"
             onClick={() => setShowDirectChatModal(true)}
-            className="w-full py-2 px-4 rounded-full bg-primary hover:bg-white text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            className="w-full py-2 px-4 rounded-full bg-primary hover:bg-white text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors duration-150 cursor-pointer"
           >
             <span className="material-symbols-outlined text-[16px]">add</span>
             <span>New chat</span>
           </button>
 
           {/* Search Bar */}
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/25 border border-white/[0.08] focus-within:border-primary/40 transition-all">
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/25 border border-white/[0.08] focus-within:border-primary/40 transition-colors duration-150">
             <span className="material-symbols-outlined text-outline text-[17px]">search</span>
             <input
               value={chatSearchQuery}
@@ -1355,17 +1354,15 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap capitalize transition-all flex items-center gap-1.5 ${
-                    activeTab === tab
-                      ? 'bg-primary text-on-primary font-medium shadow-xs'
-                      : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
-                  }`}
+                  className={`px-3 py-1 rounded-full font-label-sm text-label-sm whitespace-nowrap capitalize transition-colors duration-150 flex items-center gap-1.5 ${activeTab === tab
+                    ? 'bg-primary text-on-primary font-medium shadow-xs'
+                    : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                    }`}
                 >
                   <span>{displayLabel}</span>
                   {countBadge > 0 && (
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      activeTab === tab ? 'bg-black/15 text-on-primary' : 'bg-white/[0.1] text-primary'
-                    }`}>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${activeTab === tab ? 'bg-black/15 text-on-primary' : 'bg-white/[0.1] text-primary'
+                      }`}>
                       {countBadge}
                     </span>
                   )}
@@ -1378,7 +1375,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           {archivedCount > 0 && activeTab !== 'archived' && (
             <button
               onClick={() => setActiveTab('archived')}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high/40 text-on-surface transition-all group"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container border border-surface-container-high/40 text-on-surface transition-colors duration-150 group"
             >
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-lg glass-icon-badge text-primary flex items-center justify-center">
@@ -1437,7 +1434,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <button
                   type="button"
                   onClick={() => setChatSearchQuery('')}
-                  className="px-3 py-1.5 rounded-xl glass-icon-btn text-primary text-xs font-medium hover:bg-surface-container transition-all"
+                  className="px-3 py-1.5 rounded-xl glass-icon-btn text-primary text-xs font-medium hover:bg-surface-container transition-colors duration-150"
                 >
                   Clear search
                 </button>
@@ -1446,7 +1443,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   <button
                     type="button"
                     onClick={() => setShowDirectChatModal(true)}
-                    className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-white transition-all flex items-center gap-1"
+                    className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-white transition-colors duration-150 flex items-center gap-1"
                   >
                     <span className="material-symbols-outlined text-[15px]">chat</span>
                     <span>Start Personal Chat</span>
@@ -1454,7 +1451,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   <button
                     type="button"
                     onClick={() => setShowCreateSquadModal(true)}
-                    className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface text-xs font-medium hover:text-primary transition-all"
+                    className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface text-xs font-medium hover:text-primary transition-colors duration-150"
                   >
                     + Create Squad
                   </button>
@@ -1463,137 +1460,135 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             </div>
           ) : (
             filteredChats.filter((c) => c && c.id).map((chat) => {
-            const isSelected = selectedChat === chat.id;
-            const visibleChatMsgs = filterVisibleChatMessages(chat.messages || []);
-            const lastMsg = visibleChatMsgs[visibleChatMsgs.length - 1];
-            const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
+              const isSelected = selectedChat === chat.id;
+              const visibleChatMsgs = filterVisibleChatMessages(chat.messages || []);
+              const lastMsg = visibleChatMsgs[visibleChatMsgs.length - 1];
+              const previewText = lastMsg?.text || (lastMsg?.title ? `Call: ${lastMsg.title}` : chat.description);
 
-            return (
-              <div
-                key={chat.id}
-                data-chat-id={chat.id}
-                onClick={() => {
-                  setSelectedChat(chat.id);
-                  if (chat.isUnread || (chat.unreadCount > 0)) {
-                    store.markChatAsRead(chat.id);
-                    const uid = currentUser?.id || currentUser?.dbId;
-                    if (uid) store.markMessagesRead(chat.id, uid, currentUser?.name || 'Member');
-                  }
-                }}
-                onContextMenu={(e) => handleOpenChatContextMenu(chat, e)}
-                className={`group relative flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-all ${
-                  isSelected
+              return (
+                <div
+                  key={chat.id}
+                  data-chat-id={chat.id}
+                  onClick={() => {
+                    setSelectedChat(chat.id);
+                    if (chat.isUnread || (chat.unreadCount > 0)) {
+                      store.markChatAsRead(chat.id);
+                      const uid = currentUser?.id || currentUser?.dbId;
+                      if (uid) store.markMessagesRead(chat.id, uid, currentUser?.name || 'Member');
+                    }
+                  }}
+                  onContextMenu={(e) => handleOpenChatContextMenu(chat, e)}
+                  className={`group relative flex items-start gap-3 p-2.5 rounded-2xl cursor-pointer transition-colors duration-150 ${isSelected
                     ? 'bg-surface-container text-on-surface border-l-2 border-primary shadow-xs'
                     : 'hover:bg-surface-container-low text-on-surface'
-                }`}
-              >
-                <div className="relative flex-shrink-0">
-                  {chat.type === 'direct' && chat.avatarUrl ? (
-                    <img 
-                      src={chat.avatarUrl} 
-                      alt={chat.title} 
-                      className="w-10 h-10 rounded-full object-cover ring-1 ring-surface-container-high" 
-                    />
-                  ) : chat.type === 'direct' ? (
-                    <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
-                      {chat.avatar || chat.title.slice(0, 2).toUpperCase()}
-                    </div>
-                  ) : (
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                        chat.isWarning
+                    }`}
+                >
+                  <div className="relative flex-shrink-0">
+                    {chat.type === 'direct' && chat.avatarUrl ? (
+                      <img
+                        src={chat.avatarUrl}
+                        alt={chat.title}
+                        className="w-10 h-10 rounded-full object-cover ring-1 ring-surface-container-high"
+                      />
+                    ) : chat.type === 'direct' ? (
+                      <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                        {chat.avatar || chat.title.slice(0, 2).toUpperCase()}
+                      </div>
+                    ) : (
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center ${chat.isWarning
                           ? 'glass-icon-btn-active text-on-primary'
                           : 'glass-icon-btn text-primary'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
-                    </div>
-                  )}
-                  {chat.online && (
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
-                  )}
-                  {chat.isWarning && (
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-0.5">
-                    <span className="font-headline-sm text-label-md text-on-surface truncate font-medium">
-                      {chat.title}
-                    </span>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || ''}</span>
-                      {/* Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
-                      <button
-                        onClick={(e) => handleOpenChatMenu(chat, e)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface"
-                        title="Chat options"
+                          }`}
                       >
-                        <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
-                      </button>
-                    </div>
+                        <span className="material-symbols-outlined text-[20px]">{chat.icon}</span>
+                      </div>
+                    )}
+                    {chat.online && (
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
+                    )}
+                    {chat.isWarning && (
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest" />
+                    )}
                   </div>
-                  <div className="flex items-center justify-between gap-1">
-                    <p className={`font-body-sm text-body-sm truncate ${chat.unreadCount > 0 ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}`}>{previewText}</p>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {chat.isArchived && (
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-0.5">
+                      <span className="font-headline-sm text-label-md text-on-surface truncate font-medium">
+                        {chat.title}
+                      </span>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <span className={`font-code-sm text-code-sm ${chat.unreadCount > 0 ? 'text-primary font-semibold' : 'text-on-surface-variant/70'}`}>{lastMsg?.time || ''}</span>
+                        {/* Dropdown Chevron Button (Revealed on hover, left-click opens menu) */}
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const isArch = store.toggleArchiveChat(chat.id);
-                            showToastFeedback(isArch ? `Archived "${chat.title}"` : `Unarchived "${chat.title}"`);
-                          }}
-                          className="px-2 py-0.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 transition-all"
-                          title="Unarchive chat"
+                          onClick={(e) => handleOpenChatMenu(chat, e)}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity w-5 h-5 rounded-full flex items-center justify-center hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface"
+                          title="Chat options"
                         >
-                          <span className="material-symbols-outlined text-[13px]">unarchive</span>
-                          <span>Unarchive</span>
+                          <span className="material-symbols-outlined text-[18px]">keyboard_arrow_down</span>
                         </button>
-                      )}
-                      {chat.isMuted && (
-                        <span className="material-symbols-outlined text-[14px] text-on-surface-variant/70" title={`Muted (${chat.isMuted})`}>
-                          notifications_off
-                        </span>
-                      )}
-                      {chat.isPinned && (
-                        <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned chat">
-                          push_pin
-                        </span>
-                      )}
-                      {chat.isFavourite && (
-                        <span className="material-symbols-outlined text-[14px] text-amber-500" title="Favourite chat">
-                          favorite
-                        </span>
-                      )}
-                      {(chat.isUnread || (chat.unreadCount > 0)) && (
-                        chat.unreadCount > 0 ? (
-                          <span 
-                            className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary font-code-sm text-[11px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-95 duration-150"
-                            title={`${chat.unreadCount} unread message${chat.unreadCount > 1 ? 's' : ''}`}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <p className={`font-body-sm text-body-sm truncate ${chat.unreadCount > 0 ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}`}>{previewText}</p>
+                      <div className="flex items-center gap-1.5 flex-shrink-0">
+                        {chat.isArchived && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const isArch = store.toggleArchiveChat(chat.id);
+                              showToastFeedback(isArch ? `Archived "${chat.title}"` : `Unarchived "${chat.title}"`);
+                            }}
+                            className="px-2 py-0.5 rounded-md bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 transition-colors duration-150"
+                            title="Unarchive chat"
                           >
-                            {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+                            <span className="material-symbols-outlined text-[13px]">unarchive</span>
+                            <span>Unarchive</span>
+                          </button>
+                        )}
+                        {chat.isMuted && (
+                          <span className="material-symbols-outlined text-[14px] text-on-surface-variant/70" title={`Muted (${chat.isMuted})`}>
+                            notifications_off
                           </span>
-                        ) : (
-                          <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
-                        )
-                      )}
+                        )}
+                        {chat.isPinned && (
+                          <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned chat">
+                            push_pin
+                          </span>
+                        )}
+                        {chat.isFavourite && (
+                          <span className="material-symbols-outlined text-[14px] text-amber-500" title="Favourite chat">
+                            favorite
+                          </span>
+                        )}
+                        {(chat.isUnread || (chat.unreadCount > 0)) && (
+                          chat.unreadCount > 0 ? (
+                            <span
+                              className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-on-primary font-code-sm text-[11px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-95 duration-150"
+                              title={`${chat.unreadCount} unread message${chat.unreadCount > 1 ? 's' : ''}`}
+                            >
+                              {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
+                            </span>
+                          ) : (
+                            <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Unread message" />
+                          )
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          }))}
+              );
+            }))}
         </div>
       </aside>
 
       {/* 2. MAIN CONVERSATION / VIDEO STAGE COLUMN */}
-      <section className="flex flex-col flex-1 h-full min-w-0 plum-pod rounded-3xl relative overflow-hidden">
+      <section className="flex flex-col flex-1 h-full min-w-0 bg-transparent border border-[var(--lp-line)] rounded-3xl relative overflow-hidden">
         {/* Dynamic Vector/Pattern Wallpaper Background Layer */}
-        <div 
-          className={`chat-doodle-bg chat-wallpaper-${wallpaper}`} 
+        <div
+          className={`chat-doodle-bg chat-wallpaper-${wallpaper}`}
           style={{ opacity: doodleOpacity }}
-          aria-hidden="true" 
+          aria-hidden="true"
         />
         {activeCall && activeCall.type === 'video' && !isCallMinimized ? (
           <GroupVideoCallStage
@@ -1607,7 +1602,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
           />
         ) : !currentChat ? (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center z-10">
-            <div className="max-w-md w-full bg-surface-container-lowest/90 backdrop-blur-xl p-8 rounded-3xl border border-surface-container-high shadow-xl space-y-5">
+            <div className="max-w-md w-full lp-rv-card p-8 rounded-3xl border border-[var(--rv-rim)] space-y-5">
               <div className="w-16 h-16 rounded-3xl glass-icon-badge flex items-center justify-center mx-auto shadow-md">
                 <SquadMascot size={42} />
               </div>
@@ -1623,7 +1618,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <button
                   type="button"
                   onClick={() => setShowDirectChatModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-md hover:bg-white transition-all flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-semibold shadow-md hover:bg-white transition-colors duration-150 flex items-center justify-center gap-2"
                 >
                   <span className="material-symbols-outlined text-[18px]">chat</span>
                   <span>Start Personal Chat</span>
@@ -1631,7 +1626,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 <button
                   type="button"
                   onClick={() => setShowCreateSquadModal(true)}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl glass-icon-btn text-on-surface text-xs font-semibold hover:bg-surface-container transition-all flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl glass-icon-btn text-on-surface text-xs font-semibold hover:bg-surface-container transition-colors duration-150 flex items-center justify-center gap-2"
                 >
                   <span className="material-symbols-outlined text-[18px]">group_add</span>
                   <span>Create Squad</span>
@@ -1642,1277 +1637,1314 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         ) : (
           <>
             {/* SIMPLIFIED CONVERSATION-SCOPED HEADER */}
-        <header className="flex-shrink-0 bg-white/[0.06] backdrop-blur-xl px-4 sm:px-5 py-3 border-b border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] z-20 flex items-center justify-between gap-3 min-w-0">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="relative flex-shrink-0">
-              {currentChat.type === 'direct' && currentChat.avatarUrl ? (
-                <img 
-                  src={currentChat.avatarUrl} 
-                  alt={currentChat.title} 
-                  className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/20 shadow-xs" 
-                />
-              ) : currentChat.type === 'direct' ? (
-                <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
-                  {currentChat.avatar || currentChat.title.slice(0, 2).toUpperCase()}
-                </div>
-              ) : (
-                <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
-                  <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
-                </div>
-              )}
-              {currentChat.online && (
-                <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Online" />
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h1 className="font-headline-sm text-headline-sm text-on-surface truncate font-semibold">
-                  {currentChat.title}
-                </h1>
-                <button
-                  onClick={() => setShowSecurityModal(true)}
-                  className="text-on-surface-variant hover:text-primary transition-colors p-1.5 rounded-full glass-icon-btn"
-                  title="Encrypted · Click for Security details"
-                >
-                  <span className="material-symbols-outlined text-[15px] text-tertiary-fixed-dim">lock</span>
-                </button>
-              </div>
-              
-              {/* Dynamic member count */}
-              <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant truncate">
-                <span>
-                  {currentChat?.type === 'direct'
-                    ? (currentChat?.online ? (
-                        <span className="inline-flex items-center gap-1.5 text-primary font-medium text-xs">
-                          <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-                          <span>Online</span>
-                        </span>
-                      ) : (
-                        <span className="text-on-surface-variant text-xs flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
-                          <span>{formatLastSeen(currentChat?.lastSeenAt)}</span>
-                        </span>
-                      ))
-                    : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
-                </span>
-                {(currentChat?.agents || []).length > 0 && (() => {
-                  const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
-                  const lastRouting = currentChat?.lastRoutingResult;
-
-                  let aiBadgeDotClass = 'bg-slate-400';
-                  let aiBadgeText = 'AI Status Unknown';
-                  let aiBadgeTitle = 'Checking AI backend and orchestration status...';
-
-                  if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
-                    aiBadgeDotClass = 'bg-rose-500';
-                    aiBadgeText = 'AI Unavailable';
-                    aiBadgeTitle = 'AI orchestrator backend is currently unreachable';
-                  } else if (sysHealth.status === 'healthy') {
-                    if (isSending) {
-                      aiBadgeDotClass = 'bg-amber-400 animate-pulse';
-                      aiBadgeText = 'AI Processing...';
-                      aiBadgeTitle = 'Evaluating message against agent triggers and routing policies';
-                    } else if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
-                      aiBadgeDotClass = 'bg-emerald-500';
-                      aiBadgeText = `AI Active · ${lastRouting.selectedAgentIds.join(', ')}`;
-                      aiBadgeTitle = `Active agents responded: ${lastRouting.selectedAgentIds.join(', ')}`;
-                    } else if (lastRouting?.routingStatus === 'silenced' || lastRouting?.silenced) {
-                      aiBadgeDotClass = 'bg-slate-400';
-                      aiBadgeText = 'AI Standby (Silenced)';
-                      aiBadgeTitle = 'Last message evaluated: human-to-human / no agent trigger';
-                    } else if (lastRouting?.routingStatus === 'error' || lastRouting?.processingStatus === 'failed') {
-                      aiBadgeDotClass = 'bg-rose-500';
-                      aiBadgeText = 'AI Routing Error';
-                      aiBadgeTitle = `Routing failed: ${lastRouting?.errorCode || 'pipeline error'}`;
-                    } else {
-                      aiBadgeDotClass = 'bg-emerald-500';
-                      aiBadgeText = 'AI Online · Ready';
-                      aiBadgeTitle = 'AI orchestrator is online and ready for mentions and deliberation';
-                    }
-                  }
-
-                  return (
-                    <>
-                      <span>·</span>
-                      <button
-                        onClick={() => {
-                          setDrawerTab('activity');
-                          setIsDrawerOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
-                        title={aiBadgeTitle}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${aiBadgeDotClass}`} />
-                        <span className="group-hover:underline text-[12px]">
-                          {aiBadgeText}
-                        </span>
-                      </button>
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-          </div>
-
-          {/* Action buttons: strictly scoped to CURRENT conversation */}
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
-            {currentChat.type === 'group' && isAdminOrOwner && (
-              <button
-                onClick={() => setShowGovernanceModal(true)}
-                className="h-9 px-3 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all glass-icon-btn text-primary hover:text-on-surface mr-1"
-                title="Squad Governance & Policy Controls"
-              >
-                <span className="material-symbols-outlined text-[18px]">policy</span>
-                <span className="hidden xl:inline text-xs font-semibold">Policies</span>
-              </button>
-            )}
-
-            <button 
-              type="button"
-              onClick={() => {
-                setIsMessageSearchOpen((prev) => !prev);
-                if (isMessageSearchOpen) setMessageSearchQuery('');
-              }}
-              aria-label="Search conversation"
-              className={`w-9 h-9 rounded-full flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                isMessageSearchOpen
-                  ? 'glass-icon-btn-active'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
-              title="Search conversation"
-            >
-              <span className="material-symbols-outlined text-[20px]">search</span>
-            </button>
-
-            {/* Chat-Scoped Audio Call */}
-            <button 
-              onClick={() => handleInitiateCall('voice')}
-              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-              title={currentChat.type === 'direct' ? `Voice call ${currentChat.title}` : `Group voice call (${currentChat.title})`}
-            >
-              <span className="material-symbols-outlined text-[20px]">call</span>
-            </button>
-
-            {/* Chat-Scoped Video Call */}
-            <button 
-              onClick={() => handleInitiateCall('video')}
-              className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
-              title={currentChat.type === 'direct' ? `Video call ${currentChat.title}` : `Group video call (${currentChat.title})`}
-            >
-              <span className="material-symbols-outlined text-[20px]">videocam</span>
-            </button>
-            
-            {/* AI Team Button (Group only) */}
-            {currentChat.type === 'group' && (
-              <button
-                onClick={() => {
-                  if (isDrawerOpen && drawerTab === 'agents') {
-                    setIsDrawerOpen(false);
-                  } else {
-                    setDrawerTab('agents');
-                    setIsDrawerOpen(true);
-                  }
-                }}
-                className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                  isDrawerOpen && drawerTab === 'agents'
-                    ? 'glass-icon-btn-active font-medium'
-                    : 'glass-icon-btn text-on-surface'
-                }`}
-                title="View AI Team & Workforce"
-              >
-                <span className={`material-symbols-outlined text-[18px] ${isDrawerOpen && drawerTab === 'agents' ? 'text-secondary-fixed' : 'text-secondary'}`}>smart_toy</span>
-                <span className="hidden md:inline">AI Team</span>
-              </button>
-            )}
-
-            {/* AI Activity Button (if agents exist) */}
-            {(currentChat?.agents || []).length > 0 && (
-              <button
-                onClick={() => {
-                  if (isDrawerOpen && drawerTab === 'activity') {
-                    setIsDrawerOpen(false);
-                  } else {
-                    setDrawerTab('activity');
-                    setIsDrawerOpen(true);
-                  }
-                }}
-                className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                  isDrawerOpen && drawerTab === 'activity'
-                    ? 'glass-icon-btn-active font-medium'
-                    : 'glass-icon-btn text-on-surface'
-                }`}
-                title="View AI Activity & Telemetry"
-              >
-                <span className="material-symbols-outlined text-[18px]">insights</span>
-                <span className="hidden md:inline">Activity</span>
-              </button>
-            )}
-
-            {/* Group/Chat Info Toggle Button */}
-            <button
-              onClick={() => {
-                if (isDrawerOpen && drawerTab === 'info') {
-                  setIsDrawerOpen(false);
-                } else {
-                  setDrawerTab('info');
-                  setIsDrawerOpen(true);
-                }
-              }}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                isDrawerOpen && drawerTab === 'info'
-                  ? 'glass-icon-btn-active'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
-              title="Group & Member Details"
-            >
-              <span className="material-symbols-outlined text-[20px]">info</span>
-            </button>
-          </div>
-        </header>
-
-        {/* IN-CHAT MESSAGE SEARCH BAR */}
-        {isMessageSearchOpen && (
-          <div className="bg-surface-container-lowest border-b border-surface-container-high/60 px-4 py-2 flex items-center gap-2 z-20">
-            <span className="material-symbols-outlined text-[18px] text-on-surface-variant">search</span>
-            <input
-              type="text"
-              autoFocus
-              value={messageSearchQuery}
-              onChange={(e) => setMessageSearchQuery(e.target.value)}
-              placeholder="Search loaded messages in this chat..."
-              className="flex-1 bg-transparent text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
-            />
-            {messageSearchQuery && (
-              <span className="text-[11px] text-on-surface-variant font-code-sm">
-                {messages.filter((m) => m?.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase())).length} match(es)
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => { setIsMessageSearchOpen(false); setMessageSearchQuery(''); }}
-              aria-label="Close message search"
-              className="w-6 h-6 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant"
-            >
-              <span className="material-symbols-outlined text-[16px]">close</span>
-            </button>
-          </div>
-        )}
-
-        {/* ARCHIVED CHAT NOTICE BANNER */}
-        {currentChat?.isArchived && (
-          <div className="bg-amber-500/10 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between gap-3 text-xs text-on-surface z-20">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-amber-600 text-[18px]">archive</span>
-              <span>This conversation is in your archives.</span>
-            </div>
-            <button
-              onClick={() => {
-                const isArch = store.toggleArchiveChat(currentChat.id);
-                showToastFeedback(isArch ? `Archived "${currentChat.title}"` : `Unarchived "${currentChat.title}"`);
-              }}
-              className="px-3 py-1 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-white transition-all flex items-center gap-1 shadow-xs"
-            >
-              <span className="material-symbols-outlined text-[14px]">unarchive</span>
-              <span>Unarchive Chat</span>
-            </button>
-          </div>
-        )}
-
-        {/* ACTIVE IN-CHAT AUDIO CALL FLOATING DOCK (If voice call is active in this chat) */}
-        {activeCall && activeCall.type === 'voice' && (
-          <div className="bg-primary text-on-primary px-4 py-2.5 flex items-center justify-between gap-3 shadow-md z-30 transition-all">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
-              <div className="min-w-0">
-                <p className="font-headline-sm text-body-md font-semibold truncate">
-                  {activeCall.title}
-                </p>
-                <p className="font-code-sm text-[11px] opacity-80">
-                  {formatTimer(activeCall.seconds)} · {activeCall.participants.length} connected
-                </p>
-              </div>
-            </div>
-
-            {/* In-Call Controls */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setActiveCall((prev) => ({ ...prev, isMuted: !prev.isMuted }))}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-                  activeCall.isMuted ? 'glass-dark-icon-btn-danger' : 'glass-dark-icon-btn'
-                }`}
-                title={activeCall.isMuted ? 'Unmute' : 'Mute'}
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  {activeCall.isMuted ? 'mic_off' : 'mic'}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveCall((prev) => ({ ...prev, isVideoOff: !prev.isVideoOff }))}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-                  activeCall.isVideoOff ? 'glass-dark-icon-btn' : 'glass-dark-icon-btn-active'
-                }`}
-                title={activeCall.isVideoOff ? 'Start Video' : 'Stop Video'}
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  {activeCall.isVideoOff ? 'videocam_off' : 'videocam'}
-                </span>
-              </button>
-
-              <button
-                onClick={handleEndCall}
-                className="px-3 py-1.5 rounded-xl glass-dark-icon-btn-danger font-label-md text-label-sm font-semibold flex items-center gap-1 shadow-sm transition-all"
-                title="End Call"
-              >
-                <span className="material-symbols-outlined text-[16px]">call_end</span>
-                <span>End Call</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* PINNED MESSAGE BANNER */}
-        {pinnedMessage && (
-          <div 
-            onClick={() => {
-              const el = document.getElementById(`msg-${pinnedMessage.id}`);
-              if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                el.classList.add('ring-2', 'ring-primary', 'transition-all');
-                setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
-              }
-            }}
-            className="bg-surface-container-low/95 border-b border-surface-container-high/80 px-4 py-2 flex items-center justify-between gap-3 shadow-2xs z-20 cursor-pointer hover:bg-surface-container transition-colors flex-shrink-0"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="material-symbols-outlined text-[18px] text-primary flex-shrink-0">push_pin</span>
-              <div className="min-w-0 text-xs">
-                <span className="font-semibold text-primary mr-1">Pinned Message:</span>
-                <span className="font-medium text-on-surface mr-1">{pinnedMessage.sender}:</span>
-                <span className="text-on-surface-variant truncate italic">{pinnedMessage.text}</span>
-              </div>
-            </div>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                store.togglePinMessage(selectedChat, pinnedMessage.id);
-                showToastFeedback('Message unpinned');
-              }}
-              className="w-6 h-6 rounded-md hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer"
-              title="Unpin message"
-            >
-              <span className="material-symbols-outlined text-[15px]">close</span>
-            </button>
-          </div>
-        )}
-
-        {/* CHAT MESSAGE CANVAS WITH AUTOMATIC & USER-AWARE SCROLLING */}
-        <div 
-          ref={messagesContainerRef}
-          onScroll={handleScroll}
-          style={{ fontSize: `${fontScale}px` }}
-          className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
-        >
-          {/* LOADING STATE */}
-          {isLoadingMessages && messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center min-h-[300px] text-center p-space-lg text-on-surface-variant space-y-3">
-              <span className="material-symbols-outlined text-[36px] text-primary animate-spin">
-                progress_activity
-              </span>
-              <p className="font-body-sm text-body-sm text-on-surface-variant font-medium">
-                Loading messages...
-              </p>
-            </div>
-          )}
-
-          {/* LOAD EARLIER MESSAGES (Cursor Pagination) */}
-          {messages.length > 0 && store.hasMoreHistory?.(selectedChat) && (
-            <div className="flex justify-center py-2">
-              <button
-                onClick={handleLoadOlderMessages}
-                disabled={isLoadingOlder}
-                className="px-3.5 py-1.5 rounded-full bg-surface-container-high/60 hover:bg-surface-container-high text-[11px] font-label-sm text-on-surface-variant flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
-                title="Fetch older messages from history"
-              >
-                {isLoadingOlder ? (
-                  <>
-                    <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-                    <span>Loading earlier messages...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-[15px]">history</span>
-                    <span>Load earlier messages</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-
-          {/* ERROR BANNER */}
-          {chatError && (
-            <div className="flex items-center justify-between gap-3 bg-error-container/40 border border-error/30 text-on-surface px-4 py-2.5 rounded-xl text-body-sm mb-3">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-error text-[20px]">error_outline</span>
-                <span>{chatError}</span>
-              </div>
-              <button
-                onClick={() => {
-                  setIsLoadingMessages(true);
-                  setChatError(null);
-                  apiService.messages.getMessages(selectedChat, currentUser?.id).then(({ data, error }) => {
-                    setIsLoadingMessages(false);
-                    if (!error && data) store.setSquadMessages(selectedChat, data);
-                  });
-                }}
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {/* EMPTY MESSAGES STATE */}
-          {!isLoadingMessages && messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center min-h-[360px] text-center p-space-lg text-on-surface-variant space-y-space-sm">
-              <div className="w-14 h-14 rounded-2xl bg-surface-container-high text-primary flex items-center justify-center shadow-xs">
-                <span className="material-symbols-outlined text-[32px]">chat_bubble_outline</span>
-              </div>
-              <div className="max-w-md space-y-1">
-                <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">No messages in this chat</h3>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Start the conversation with <span className="font-medium text-on-surface">{currentChat?.title || 'this squad'}</span> using the message box below.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* EMPTY MESSAGE SEARCH RESULTS STATE */}
-          {!isLoadingMessages && messages.length > 0 && messageSearchQuery.trim() && messages.filter((m) => m && m.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase())).length === 0 && (
-            <div className="flex flex-col items-center justify-center min-h-[240px] text-center p-space-lg text-on-surface-variant space-y-2">
-              <span className="material-symbols-outlined text-[32px] opacity-50">search_off</span>
-              <p className="font-headline-sm text-sm font-semibold text-on-surface">
-                No messages matching "{messageSearchQuery.trim()}"
-              </p>
-              <button
-                type="button"
-                onClick={() => setMessageSearchQuery('')}
-                className="px-3 py-1 rounded-xl glass-icon-btn text-primary text-xs font-medium"
-              >
-                Clear search
-              </button>
-            </div>
-          )}
-
-          {/* RENDER MESSAGES & CALL EVENTS */}
-          {messages.filter(Boolean).filter((msg) => {
-            if (!messageSearchQuery.trim()) return true;
-            return msg.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase()) ||
-              msg.sender?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase());
-          }).map((msg) => {
-            // CALL EVENT IN CONVERSATION TIMELINE
-            if (msg.type === 'call-event') {
-              const isMissed = msg.status === 'missed';
-              const isVideo = msg.callType === 'video';
-
-              return (
-                <div key={msg.id} className="flex justify-center my-2">
-                  <div className="bg-surface-container-low border border-surface-container rounded-2xl px-4 py-2.5 shadow-xs flex items-center justify-between gap-4 max-w-md w-full">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        isMissed ? 'bg-error-container text-error' : 'bg-emerald-100 text-emerald-700'
-                      }`}>
-                        <span className="material-symbols-outlined text-[18px]">
-                          {isMissed ? 'call_missed' : (isVideo ? 'videocam' : 'call')}
-                        </span>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-headline-sm text-body-md font-semibold text-on-surface truncate">
-                          {msg.title}
-                        </p>
-                        <p className="font-code-sm text-code-sm text-on-surface-variant flex items-center gap-1.5 flex-wrap">
-                          <span>{msg.time}</span>
-                          {msg.duration && <span>· {msg.duration}</span>}
-                          {msg.participantCount && <span>· {msg.participantCount} participants</span>}
-                        </p>
-                      </div>
+            <header className="flex-shrink-0 bg-[var(--lp-raised)] px-4 sm:px-5 py-3 border-b border-[var(--lp-line)] z-20 flex items-center justify-between gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="relative flex-shrink-0">
+                  {currentChat.type === 'direct' && currentChat.avatarUrl ? (
+                    <img
+                      src={currentChat.avatarUrl}
+                      alt={currentChat.title}
+                      className="w-10 h-10 rounded-full object-cover ring-2 ring-primary/20 shadow-xs"
+                    />
+                  ) : currentChat.type === 'direct' ? (
+                    <div className="w-10 h-10 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-xs font-bold shadow-xs">
+                      {currentChat.avatar || currentChat.title.slice(0, 2).toUpperCase()}
                     </div>
-                    <button
-                      onClick={() => handleInitiateCall(msg.callType || 'voice')}
-                      className="px-3 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-variant text-primary font-label-sm text-label-sm font-medium flex items-center gap-1 transition-colors flex-shrink-0"
-                    >
-                      <span className="material-symbols-outlined text-[14px]">call</span>
-                      <span>Call again</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            }
-
-            // ACTIONABLE DECISION CARD
-            if (msg.type === 'decision-card') {
-              const isResolved = msg.status === 'resolved';
-              return (
-                <section key={msg.id} className="max-w-xl sm:max-w-2xl mx-auto w-full bg-surface-container-low rounded-2xl p-space-md shadow-xs border border-surface-container-high transition-all">
-                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-surface-container/70 gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-secondary text-[20px]">balance</span>
-                      <h2 className="font-headline-sm text-label-md text-on-surface font-semibold">
-                        {msg.title}
-                      </h2>
-                    </div>
-                    <span className={`px-2 py-0.5 rounded font-code-sm text-code-sm font-medium ${
-                      isResolved ? 'bg-tertiary-fixed text-on-tertiary-fixed' : 'bg-secondary-fixed text-on-secondary-fixed'
-                    }`}>
-                      {isResolved ? 'Resolved' : 'Requires Engineer Input'}
-                    </span>
-                  </div>
-                  <p className="font-body-md text-body-md text-on-surface-variant mb-3 leading-relaxed">
-                    {isResolved 
-                      ? (msg.resolutionText || '✅ Decision marked as resolved by engineering lead.')
-                      : msg.summary}
-                  </p>
-                  <div className="flex items-center justify-end gap-2 flex-wrap">
-                    <button 
-                      onClick={() => setArbitrateModal(true)}
-                      className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors"
-                    >
-                      Compare Matrix
-                    </button>
-                    {!isResolved ? (
-                      <button 
-                        onClick={() => store.updateMessage(selectedChat, msg.id, { status: 'resolved' })}
-                        className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md flex items-center gap-1.5 shadow-xs transition-colors"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">gavel</span>
-                        <span>Arbitrate Decision</span>
-                      </button>
-                    ) : (
-                      <span className="px-3 py-1.5 rounded-lg bg-surface-container font-code-sm text-code-sm text-primary font-medium flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span>
-                        Decision Recorded
-                      </span>
-                    )}
-                  </div>
-                </section>
-              );
-            }
-
-            // ACTIONABLE PROPOSAL CARD
-            if (msg.type === 'proposal-card') {
-              const isApproved = msg.status === 'approved';
-              return (
-                <section key={msg.id} className="max-w-xl sm:max-w-2xl mx-auto w-full bg-surface-container-lowest rounded-2xl p-space-md shadow-xs border border-surface-container-high/60 transition-all">
-                  <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center font-code-sm text-xs font-bold">
-                        ⚡
-                      </span>
-                      <h2 className="font-headline-sm text-label-md text-on-surface font-semibold">
-                        Action Proposal · GitHub Issue
-                      </h2>
-                    </div>
-                    <span className="font-code-sm text-code-sm text-on-surface-variant/70">
-                      {msg.issueNumber}
-                    </span>
-                  </div>
-                  <div className="bg-surface-container-low rounded-xl p-3 mb-3 border border-surface-container/60">
-                    <p className="font-headline-sm text-body-md font-medium text-on-surface mb-1">
-                      {msg.title}
-                    </p>
-                    <div className="flex items-center gap-3 font-code-sm text-code-sm text-on-surface-variant flex-wrap">
-                      <span>Repository: <strong className="text-on-surface font-medium">{msg.repo}</strong></span>
-                      <span>Priority: <span className="text-secondary font-medium">{msg.priority}</span></span>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <span className="font-body-sm text-body-sm text-on-surface-variant">
-                      {isApproved ? 'Action executed on GitHub' : 'Requires engineer sign-off'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {!isApproved ? (
-                        <>
-                          <button 
-                            onClick={() => store.updateMessage(selectedChat, msg.id, { status: 'rejected' })}
-                            className="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-md text-label-sm transition-colors"
-                          >
-                            Reject
-                          </button>
-                          <button 
-                            onClick={() => store.updateMessage(selectedChat, msg.id, { status: 'approved' })}
-                            className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-sm shadow-xs flex items-center gap-1.5 transition-colors"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                            <span>Approve & Execute</span>
-                          </button>
-                        </>
-                      ) : (
-                        <span className="px-3 py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[15px]">check</span>
-                          {msg.issueNumber ? `Issue Created #${msg.issueNumber}` : 'Action Approved & Executed'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </section>
-              );
-            }
-
-            // TASK CHIP
-            if (msg.type === 'task-chip') {
-              return (
-                <div key={msg.id} className="max-w-xl sm:max-w-2xl mx-auto w-full bg-surface-container-low/60 rounded-xl px-3.5 py-2 border border-surface-container flex items-center justify-between gap-3 text-body-sm">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="material-symbols-outlined text-primary text-[18px] flex-shrink-0">task_alt</span>
-                    <span className="text-on-surface font-medium truncate">{msg.title}</span>
-                  </div>
-                  <button 
-                    onClick={() => showToastFeedback(`${msg.title || 'Task'} · assigned to ${msg.assignee || 'Squad Agent'}`)}
-                    className="text-primary hover:underline font-label-sm text-label-sm font-medium flex-shrink-0"
-                  >
-                    View
-                  </button>
-                </div>
-              );
-            }
-
-            // INLINE SYSTEM / ORCHESTRATION EVENT
-            if (msg.type === 'inline-event') {
-              return (
-                <div key={msg.id} className="flex justify-center my-2.5">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-low border border-surface-container text-body-sm text-on-surface-variant text-[11px] shadow-xs">
-                    <span 
-                      className="font-bold text-[14px]"
-                      style={{ color: msg.eventColor || '#4338ca' }}
-                    >
-                      {msg.icon || '✦'}
-                    </span>
-                    <span className="font-semibold text-on-surface">{msg.text}</span>
-                    {msg.badge && (
-                      <>
-                        <span className="text-outline-variant">·</span>
-                        <span className="font-code-sm text-[10px] text-on-surface-variant">{msg.badge}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            }
-
-            // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
-            if (msg.isAgent || msg.is_agent || isAgentMessage(msg)) {
-              const isSelected = selectedMessageIds.has(msg.id);
-              return (
-                <AgentMessageBubble
-                  key={msg.id}
-                  msg={msg}
-                  selectionMode={selectionMode}
-                  isSelected={isSelected}
-                  onToggleSelect={toggleMessageSelection}
-                  onOpenContextMenu={(message, position) =>
-                    setMessageContextMenuState({ message, position })
-                  }
-                  onJumpToReply={(replyId) => {
-                    const el = document.getElementById(`msg-${replyId}`);
-                    if (el) {
-                      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      el.classList.add('ring-2', 'ring-primary', 'transition-all');
-                      setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
-                    }
-                  }}
-                  onApproveAction={handleApproveAction}
-                  onRejectAction={handleRejectAction}
-                  feedbackRating={feedbackByMessage[msg.id] || null}
-                  feedbackSubmitting={feedbackSubmittingIds.has(msg.id)}
-                  feedbackError={feedbackErrorByMessage[msg.id] || null}
-                  feedbackUnavailable={feedbackTableMissing}
-                  onFeedback={handleAgentFeedback}
-                />
-              );
-            }
-
-            // STANDARD HUMAN MESSAGE (Self or Team member)
-            const isSelected = selectedMessageIds.has(msg.id);
-            return (
-              <article 
-                key={msg.id} 
-                id={`msg-${msg.id}`}
-                className={`flex items-start ${msg.isSelf ? 'justify-end' : 'justify-start'} my-2 group/msg-row`}
-              >
-                {selectionMode && !msg.isSelf && (
-                  <div 
-                    onClick={() => toggleMessageSelection(msg.id)}
-                    className="pt-3 pr-2.5 cursor-pointer flex-shrink-0"
-                  >
-                    <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
-                      isSelected 
-                        ? 'bg-primary border-primary text-on-primary shadow-2xs' 
-                        : 'border-surface-container-highest bg-surface-container-low text-transparent'
-                    }`}>
-                      <span className="material-symbols-outlined text-[15px]">check</span>
-                    </div>
-                  </div>
-                )}
-
-                <div 
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setMessageContextMenuState({
-                      message: msg,
-                      position: { x: e.clientX, y: e.clientY }
-                    });
-                  }}
-                  className={`max-w-xl sm:max-w-2xl ${
-                    msg.status === 'failed'
-                      ? `bg-red-950/85 border-red-500 text-red-100 ${bubbleRadiusClass} rounded-br-[4px] shadow-[0_4px_20px_rgba(239,68,68,0.3)]`
-                      : msg.isSelf
-                      ? `bg-primary text-on-primary border-white/40 ${bubbleRadiusClass} rounded-br-[4px] shadow-[0_8px_24px_-6px_rgba(253,230,210,0.25)]`
-                      : `bg-white/[0.09] backdrop-blur-md border-white/[0.18] text-on-surface ${bubbleRadiusClass} rounded-bl-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]`
-                  } p-3.5 sm:p-4 border relative group`}
-                >
-                  {/* Hover Dropdown Chevron Button */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setMessageContextMenuState({
-                        message: msg,
-                        position: { x: rect.right - 180, y: rect.bottom + 4 }
-                      });
-                    }}
-                    className={`absolute top-2.5 right-2.5 w-6 h-6 rounded-full flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10 ${
-                      msg.isSelf
-                        ? 'bg-black/10 hover:bg-black/20 text-on-primary'
-                        : 'bg-white/10 hover:bg-white/20 text-on-surface-variant hover:text-on-surface'
-                    }`}
-                    title="Message options"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
-                  </button>
-
-                  <div className="flex items-center justify-between gap-3 mb-1 pr-6">
-                    <div className="flex items-center gap-2">
-                      <span className={`font-headline-sm text-label-md font-semibold ${
-                        msg.isSelf ? 'text-on-primary' : 'text-primary'
-                      }`}>
-                        {msg.sender}
-                      </span>
-                      {msg.role && (
-                        <span className={`font-normal text-body-sm hidden sm:inline ${
-                          msg.isSelf ? 'text-on-primary/70' : 'text-on-surface-variant'
-                        }`}>
-                          ({msg.role})
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      {msg.isPinned && (
-                        <span className={`material-symbols-outlined text-[14px] ${msg.isSelf ? 'text-on-primary' : 'text-primary'}`} title="Pinned message">
-                          push_pin
-                        </span>
-                      )}
-                      {msg.isStarred && (
-                        <span className="material-symbols-outlined text-[14px] text-amber-400" title="Starred message">
-                          star
-                        </span>
-                      )}
-                      <span className={`font-code-sm text-code-sm ${msg.isSelf ? 'text-on-primary/70' : 'text-on-surface-variant/80'}`}>{msg.time}</span>
-                    </div>
-                  </div>
-
-                  {/* Forwarded banner if message was forwarded */}
-                  {msg.forwarded && (
-                    <div className="flex items-center gap-1 text-[11px] italic text-on-surface-variant/80 mb-1.5 font-body-sm">
-                      <span className="material-symbols-outlined text-[13px]">forward</span>
-                      <span>Forwarded</span>
+                  ) : (
+                    <div className="w-10 h-10 rounded-full glass-icon-btn-active flex items-center justify-center shadow-xs text-on-primary">
+                      <span className="material-symbols-outlined text-[20px]">{currentChat.icon}</span>
                     </div>
                   )}
+                  {currentChat.online && (
+                    <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" title="Online" />
+                  )}
+                </div>
 
-                  {/* Quoted Reply Snippet */}
-                  {msg.replyTo && (
-                    <div 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const el = document.getElementById(`msg-${msg.replyTo.id}`);
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h1 className="font-headline-sm text-headline-sm text-on-surface truncate font-semibold">
+                      {currentChat.title}
+                    </h1>
+                    <button
+                      onClick={() => setShowSecurityModal(true)}
+                      className="text-on-surface-variant hover:text-primary transition-colors p-1.5 rounded-full glass-icon-btn"
+                      title="Encrypted · Click for Security details"
+                    >
+                      <span className="material-symbols-outlined text-[15px] text-tertiary-fixed-dim">lock</span>
+                    </button>
+                  </div>
+
+                  {/* Dynamic member count */}
+                  <div className="flex items-center gap-2 font-body-sm text-body-sm text-on-surface-variant truncate">
+                    <span>
+                      {currentChat?.type === 'direct'
+                        ? (currentChat?.online ? (
+                          <span className="inline-flex items-center gap-1.5 text-primary font-medium text-xs">
+                            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                            <span>Online</span>
+                          </span>
+                        ) : (
+                          <span className="text-on-surface-variant text-xs flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
+                            <span>{formatLastSeen(currentChat?.lastSeenAt)}</span>
+                          </span>
+                        ))
+                        : `${(currentChat?.humans || []).length + (currentChat?.agents || []).length} members (${(currentChat?.humans || []).length} Humans, ${(currentChat?.agents || []).length} AI)`}
+                    </span>
+                    {(currentChat?.agents || []).length > 0 && (() => {
+                      const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
+                      const lastRouting = currentChat?.lastRoutingResult;
+
+                      let aiBadgeDotClass = 'bg-[var(--lp-muted)]';
+                      let aiBadgeText = 'AI Status Unknown';
+                      let aiBadgeTitle = 'Checking AI backend and orchestration status…';
+
+                      if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
+                        aiBadgeDotClass = 'bg-[var(--lp-danger)]';
+                        aiBadgeText = 'AI Unavailable';
+                        aiBadgeTitle = 'AI orchestrator backend is currently unreachable';
+                      } else if (sysHealth.status === 'healthy') {
+                        if (isSending) {
+                          aiBadgeDotClass = 'bg-[var(--lp-warn)] animate-pulse motion-reduce:animate-none';
+                          aiBadgeText = 'AI Processing…';
+                          aiBadgeTitle = 'Evaluating message against agent triggers and routing policies';
+                        } else if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
+                          aiBadgeDotClass = 'bg-[var(--lp-ok)]';
+                          aiBadgeText = `AI Active · ${lastRouting.selectedAgentIds.join(', ')}`;
+                          aiBadgeTitle = `Active agents responded: ${lastRouting.selectedAgentIds.join(', ')}`;
+                        } else if (lastRouting?.routingStatus === 'silenced' || lastRouting?.silenced) {
+                          aiBadgeDotClass = 'bg-[var(--lp-muted)]';
+                          aiBadgeText = 'AI Standby (Silenced)';
+                          aiBadgeTitle = 'Last message evaluated: human-to-human / no agent trigger';
+                        } else if (lastRouting?.routingStatus === 'error' || lastRouting?.processingStatus === 'failed') {
+                          aiBadgeDotClass = 'bg-[var(--lp-danger)]';
+                          aiBadgeText = 'AI Routing Error';
+                          aiBadgeTitle = `Routing failed: ${lastRouting?.errorCode || 'pipeline error'}`;
+                        } else {
+                          aiBadgeDotClass = 'bg-[var(--lp-ok)]';
+                          aiBadgeText = 'AI Online · Ready';
+                          aiBadgeTitle = 'AI orchestrator is online and ready for mentions and deliberation';
+                        }
+                      }
+
+                      return (
+                        <>
+                          <span>·</span>
+                          <button
+                            onClick={() => {
+                              setDrawerTab('activity');
+                              setIsDrawerOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-on-surface-variant hover:text-primary transition-colors cursor-pointer group focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none rounded-full px-2 py-0.5 hover:bg-surface-container"
+                            title={aiBadgeTitle}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${aiBadgeDotClass}`} />
+                            <span className="group-hover:underline text-[12px]">
+                              {aiBadgeText}
+                            </span>
+                          </button>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action buttons: strictly scoped to CURRENT conversation */}
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                {/* Squad Policies & Governance Modal trigger (Owner & Admin only) */}
+                {currentChat.type === 'group' && isAdminOrOwner && (
+                  <button
+                    onClick={() => setShowGovernanceModal(true)}
+                    className="h-9 px-3 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-colors duration-150 glass-icon-btn text-primary hover:text-on-surface mr-1"
+                    title="Squad Governance & Policy Controls"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">policy</span>
+                    <span className="hidden xl:inline text-xs font-semibold">Policies</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMessageSearchOpen((prev) => !prev);
+                    if (isMessageSearchOpen) setMessageSearchQuery('');
+                  }}
+                  aria-label="Search conversation"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${isMessageSearchOpen
+                    ? 'glass-icon-btn-active'
+                    : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  title="Search conversation"
+                >
+                  <span className="material-symbols-outlined text-[20px]">search</span>
+                </button>
+
+                {/* Chat-Scoped Audio Call */}
+                <button
+                  onClick={() => handleInitiateCall('voice')}
+                  className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+                  title={currentChat.type === 'direct' ? `Voice call ${currentChat.title}` : `Group voice call (${currentChat.title})`}
+                >
+                  <span className="material-symbols-outlined text-[20px]">call</span>
+                </button>
+
+                {/* Chat-Scoped Video Call */}
+                <button
+                  onClick={() => handleInitiateCall('video')}
+                  className="w-9 h-9 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+                  title={currentChat.type === 'direct' ? `Video call ${currentChat.title}` : `Group video call (${currentChat.title})`}
+                >
+                  <span className="material-symbols-outlined text-[20px]">videocam</span>
+                </button>
+
+                {/* AI Team Button (Group only) */}
+                {currentChat.type === 'group' && (
+                  <button
+                    onClick={() => {
+                      if (isDrawerOpen && drawerTab === 'agents') {
+                        setIsDrawerOpen(false);
+                      } else {
+                        setDrawerTab('agents');
+                        setIsDrawerOpen(true);
+                      }
+                    }}
+                    className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${isDrawerOpen && drawerTab === 'agents'
+                      ? 'glass-icon-btn-active font-medium'
+                      : 'glass-icon-btn text-on-surface'
+                      }`}
+                    title="View AI Team & Workforce"
+                  >
+                    <span className={`material-symbols-outlined text-[18px] ${isDrawerOpen && drawerTab === 'agents' ? 'text-secondary-fixed' : 'text-secondary'}`}>smart_toy</span>
+                    <span className="hidden md:inline">AI Team</span>
+                  </button>
+                )}
+
+                {/* AI Activity Button (if agents exist) */}
+                {(currentChat?.agents || []).length > 0 && (
+                  <button
+                    onClick={() => {
+                      if (isDrawerOpen && drawerTab === 'activity') {
+                        setIsDrawerOpen(false);
+                      } else {
+                        setDrawerTab('activity');
+                        setIsDrawerOpen(true);
+                      }
+                    }}
+                    className={`h-9 px-3.5 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${isDrawerOpen && drawerTab === 'activity'
+                      ? 'glass-icon-btn-active font-medium'
+                      : 'glass-icon-btn text-on-surface'
+                      }`}
+                    title="View AI Activity & Telemetry"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">insights</span>
+                    <span className="hidden md:inline">Activity</span>
+                  </button>
+                )}
+
+                {/* Group/Chat Info Toggle Button */}
+                <button
+                  onClick={() => {
+                    if (isDrawerOpen && drawerTab === 'info') {
+                      setIsDrawerOpen(false);
+                    } else {
+                      setDrawerTab('info');
+                      setIsDrawerOpen(true);
+                    }
+                  }}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${isDrawerOpen && drawerTab === 'info'
+                    ? 'glass-icon-btn-active'
+                    : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  title="Group & Member Details"
+                >
+                  <span className="material-symbols-outlined text-[20px]">info</span>
+                </button>
+              </div>
+            </header>
+
+            {/* IN-CHAT MESSAGE SEARCH BAR */}
+            {isMessageSearchOpen && (
+              <div className="bg-surface-container-lowest border-b border-surface-container-high/60 px-4 py-2 flex items-center gap-2 z-20">
+                <span className="material-symbols-outlined text-[18px] text-on-surface-variant">search</span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={messageSearchQuery}
+                  onChange={(e) => setMessageSearchQuery(e.target.value)}
+                  placeholder="Search loaded messages in this chat..."
+                  className="flex-1 bg-transparent text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none"
+                />
+                {messageSearchQuery && (
+                  <span className="text-[11px] text-on-surface-variant font-code-sm">
+                    {messages.filter((m) => m?.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase())).length} match(es)
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setIsMessageSearchOpen(false); setMessageSearchQuery(''); }}
+                  aria-label="Close message search"
+                  className="w-6 h-6 rounded-full hover:bg-surface-container flex items-center justify-center text-on-surface-variant"
+                >
+                  <span className="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              </div>
+            )}
+
+            {/* ARCHIVED CHAT NOTICE BANNER */}
+            {currentChat?.isArchived && (
+              <div className="bg-[var(--lp-warn-soft)] border-b border-[var(--lp-warn)]/30 px-4 py-2 flex items-center justify-between gap-3 text-xs text-[var(--lp-ink)] z-20">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[var(--lp-warn)] text-[18px]">archive</span>
+                  <span>This conversation is in your archives.</span>
+                </div>
+                <button
+                  onClick={() => {
+                    const isArch = store.toggleArchiveChat(currentChat.id);
+                    showToastFeedback(isArch ? `Archived "${currentChat.title}"` : `Unarchived "${currentChat.title}"`);
+                  }}
+                  className="px-3 py-1 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-white transition-colors duration-150 flex items-center gap-1 shadow-xs"
+                >
+                  <span className="material-symbols-outlined text-[14px]">unarchive</span>
+                  <span>Unarchive Chat</span>
+                </button>
+              </div>
+            )}
+
+            {/* ACTIVE IN-CHAT AUDIO CALL FLOATING DOCK (If voice call is active in this chat) */}
+            {activeCall && activeCall.type === 'voice' && (
+              <div className="bg-primary text-on-primary px-4 py-2.5 flex items-center justify-between gap-3 shadow-md z-30 transition-colors duration-150">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-headline-sm text-body-md font-semibold truncate">
+                      {activeCall.title}
+                    </p>
+                    <p className="font-code-sm text-[11px] opacity-80">
+                      {formatTimer(activeCall.seconds)} · {activeCall.participants.length} connected
+                    </p>
+                  </div>
+                </div>
+
+                {/* In-Call Controls */}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setActiveCall((prev) => ({ ...prev, isMuted: !prev.isMuted }))}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-150 ${activeCall.isMuted ? 'glass-dark-icon-btn-danger' : 'glass-dark-icon-btn'
+                      }`}
+                    title={activeCall.isMuted ? 'Unmute' : 'Mute'}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {activeCall.isMuted ? 'mic_off' : 'mic'}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveCall((prev) => ({ ...prev, isVideoOff: !prev.isVideoOff }))}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-150 ${activeCall.isVideoOff ? 'glass-dark-icon-btn' : 'glass-dark-icon-btn-active'
+                      }`}
+                    title={activeCall.isVideoOff ? 'Start Video' : 'Stop Video'}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {activeCall.isVideoOff ? 'videocam_off' : 'videocam'}
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={handleEndCall}
+                    className="px-3 py-1.5 rounded-xl glass-dark-icon-btn-danger font-label-md text-label-sm font-semibold flex items-center gap-1 shadow-sm transition-colors duration-150"
+                    title="End Call"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">call_end</span>
+                    <span>End Call</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* PINNED MESSAGE BANNER */}
+            {pinnedMessage && (
+              <div
+                onClick={() => {
+                  const el = document.getElementById(`msg-${pinnedMessage.id}`);
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.classList.add('ring-2', 'ring-primary', 'transition-colors duration-150');
+                    setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
+                  }
+                }}
+                className="bg-surface-container-low/95 border-b border-surface-container-high/80 px-4 py-2 flex items-center justify-between gap-3 shadow-2xs z-20 cursor-pointer hover:bg-surface-container transition-colors flex-shrink-0"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-[18px] text-primary flex-shrink-0">push_pin</span>
+                  <div className="min-w-0 text-xs">
+                    <span className="font-semibold text-primary mr-1">Pinned Message:</span>
+                    <span className="font-medium text-on-surface mr-1">{pinnedMessage.sender}:</span>
+                    <span className="text-on-surface-variant truncate italic">{pinnedMessage.text}</span>
+                  </div>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    store.togglePinMessage(selectedChat, pinnedMessage.id);
+                    showToastFeedback('Message unpinned');
+                  }}
+                  className="w-6 h-6 rounded-md hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors flex-shrink-0 cursor-pointer"
+                  title="Unpin message"
+                >
+                  <span className="material-symbols-outlined text-[15px]">close</span>
+                </button>
+              </div>
+            )}
+
+            {/* CHAT MESSAGE CANVAS WITH AUTOMATIC & USER-AWARE SCROLLING */}
+            <div
+              ref={messagesContainerRef}
+              onScroll={handleScroll}
+              style={{ fontSize: `${fontScale}px` }}
+              className="flex-1 overflow-y-auto px-4 sm:px-space-md lg:px-space-xl py-space-lg space-y-space-md bg-transparent min-w-0 relative z-10"
+            >
+              {/* LOADING STATE */}
+              {isLoadingMessages && messages.length === 0 && (
+                <div className="flex flex-col items-center justify-center min-h-[300px] text-center p-space-lg text-on-surface-variant space-y-3">
+                  <span className="material-symbols-outlined text-[36px] text-primary animate-spin">
+                    progress_activity
+                  </span>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant font-medium">
+                    Loading messages…
+                  </p>
+                </div>
+              )}
+
+              {/* LOAD EARLIER MESSAGES (Cursor Pagination) */}
+              {messages.length > 0 && store.hasMoreHistory?.(selectedChat) && (
+                <div className="flex justify-center py-2">
+                  <button
+                    onClick={handleLoadOlderMessages}
+                    disabled={isLoadingOlder}
+                    className="px-3.5 py-1.5 rounded-full bg-surface-container-high/60 hover:bg-surface-container-high text-[11px] font-label-sm text-on-surface-variant flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs cursor-pointer"
+                    title="Fetch older messages from history"
+                  >
+                    <span className="whitespace-nowrap flex items-center gap-1.5">
+                      {isLoadingOlder ? (
+                        <>
+                          <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin motion-reduce:animate-none" />
+                          <span>Loading earlier…</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-[15px]">history</span>
+                          <span>Load earlier</span>
+                        </>
+                      )}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {/* ERROR BANNER */}
+              {chatError && (
+                <div className="flex items-center justify-between gap-3 bg-error-container/40 border border-error/30 text-on-surface px-4 py-2.5 rounded-xl text-body-sm mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-error text-[20px]">error_outline</span>
+                    <span>{chatError}</span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsLoadingMessages(true);
+                      setChatError(null);
+                      apiService.messages.getMessages(selectedChat, currentUser?.id).then(({ data, error }) => {
+                        setIsLoadingMessages(false);
+                        if (!error && data) store.setSquadMessages(selectedChat, data);
+                      });
+                    }}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {/* EMPTY MESSAGES STATE */}
+              {!isLoadingMessages && messages.length === 0 && (
+                <div className="flex flex-col items-center justify-center min-h-[360px] text-center p-space-lg text-on-surface-variant space-y-space-sm">
+                  <div className="w-14 h-14 rounded-2xl bg-surface-container-high text-primary flex items-center justify-center shadow-xs">
+                    <span className="material-symbols-outlined text-[32px]">chat_bubble_outline</span>
+                  </div>
+                  <div className="max-w-md space-y-1">
+                    <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">No messages in this chat</h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">
+                      Start the conversation with <span className="font-medium text-on-surface">{currentChat?.title || 'this squad'}</span> using the message box below.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* EMPTY MESSAGE SEARCH RESULTS STATE */}
+              {!isLoadingMessages && messages.length > 0 && messageSearchQuery.trim() && messages.filter((m) => m && m.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase())).length === 0 && (
+                <div className="flex flex-col items-center justify-center min-h-[240px] text-center p-space-lg text-on-surface-variant space-y-2">
+                  <span className="material-symbols-outlined text-[32px] opacity-50">search_off</span>
+                  <p className="font-headline-sm text-sm font-semibold text-on-surface">
+                    No messages matching "{messageSearchQuery.trim()}"
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setMessageSearchQuery('')}
+                    className="px-3 py-1 rounded-xl glass-icon-btn text-primary text-xs font-medium"
+                  >
+                    Clear search
+                  </button>
+                </div>
+              )}
+
+              {/* RENDER MESSAGES & CALL EVENTS */}
+              {messages.filter(Boolean).filter((msg) => {
+                if (!messageSearchQuery.trim()) return true;
+                return msg.text?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase()) ||
+                  msg.sender?.toLowerCase().includes(messageSearchQuery.trim().toLowerCase());
+              }).map((msg) => {
+                // CALL EVENT IN CONVERSATION TIMELINE
+                if (msg.type === 'call-event') {
+                  const isMissed = msg.status === 'missed';
+                  const isVideo = msg.callType === 'video';
+
+                  return (
+                    <div key={msg.id} className="flex justify-center my-2">
+                      <div className="bg-surface-container-low border border-surface-container rounded-2xl px-4 py-2.5 shadow-xs flex items-center justify-between gap-4 max-w-md w-full">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isMissed ? 'bg-[var(--lp-danger-soft)] text-[var(--lp-danger)]' : 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)]'
+                            }`}>
+                            <span className="material-symbols-outlined text-[18px]">
+                              {isMissed ? 'call_missed' : (isVideo ? 'videocam' : 'call')}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-headline-sm text-body-md font-semibold text-on-surface truncate">
+                              {msg.title}
+                            </p>
+                            <p className="font-code-sm text-code-sm text-on-surface-variant flex items-center gap-1.5 flex-wrap">
+                              <span>{msg.time}</span>
+                              {msg.duration && <span>· {msg.duration}</span>}
+                              {msg.participantCount && <span>· {msg.participantCount} participants</span>}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleInitiateCall(msg.callType || 'voice')}
+                          className="px-3 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-variant text-primary font-label-sm text-label-sm font-medium flex items-center gap-1 transition-colors flex-shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[14px]">call</span>
+                          <span>Call again</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // ACTIONABLE DECISION CARD
+                if (msg.type === 'decision-card') {
+                  const isResolved = msg.status === 'resolved';
+                  return (
+                    <section key={msg.id} className="max-w-xl sm:max-w-2xl mx-auto w-full bg-surface-container-low rounded-2xl p-space-md shadow-xs border border-surface-container-high transition-colors duration-150">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-surface-container/70 gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="material-symbols-outlined text-secondary text-[20px]">balance</span>
+                          <h2 className="font-headline-sm text-label-md text-on-surface font-semibold">
+                            {msg.title}
+                          </h2>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded font-code-sm text-code-sm font-medium ${isResolved ? 'bg-tertiary-fixed text-on-tertiary-fixed' : 'bg-secondary-fixed text-on-secondary-fixed'
+                          }`}>
+                          {isResolved ? 'Resolved' : 'Requires Engineer Input'}
+                        </span>
+                      </div>
+                      <p className="font-body-md text-body-md text-on-surface-variant mb-3 leading-relaxed">
+                        {isResolved
+                          ? (msg.resolutionText || 'Decision marked as resolved by engineering lead.')
+                          : msg.summary}
+                      </p>
+                      <div className="flex items-center justify-end gap-2 flex-wrap">
+                        <button
+                          onClick={() => setArbitrateModal(true)}
+                          className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container text-on-surface font-label-md text-label-md transition-colors"
+                        >
+                          Compare Matrix
+                        </button>
+                        {!isResolved ? (
+                          <button
+                            onClick={() => store.updateMessage(selectedChat, msg.id, { status: 'resolved' })}
+                            className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md flex items-center gap-1.5 shadow-xs transition-colors"
+                          >
+                            <span className="material-symbols-outlined text-[16px]">gavel</span>
+                            <span>Arbitrate Decision</span>
+                          </button>
+                        ) : (
+                          <span className="px-3 py-1.5 rounded-lg bg-surface-container font-code-sm text-code-sm text-primary font-medium flex items-center gap-1">
+                            <span className="material-symbols-outlined text-[15px] text-emerald-600">check_circle</span>
+                            Decision Recorded
+                          </span>
+                        )}
+                      </div>
+                    </section>
+                  );
+                }
+
+                // ACTIONABLE PROPOSAL CARD
+                if (msg.type === 'proposal-card') {
+                  const isApproved = msg.status === 'approved';
+                  return (
+                    <section key={msg.id} className="max-w-xl sm:max-w-2xl mx-auto w-full bg-surface-container-lowest rounded-2xl p-space-md shadow-xs border border-surface-container-high/60 transition-colors duration-150">
+                      <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-lg bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] flex items-center justify-center text-xs">
+                            <span className="material-symbols-outlined text-[15px]">bolt</span>
+                          </span>
+                          <h2 className="font-headline-sm text-label-md text-on-surface font-semibold">
+                            Action Proposal · GitHub Issue
+                          </h2>
+                        </div>
+                        <span className="font-code-sm text-code-sm text-on-surface-variant/70">
+                          {msg.issueNumber}
+                        </span>
+                      </div>
+                      <div className="bg-surface-container-low rounded-xl p-3 mb-3 border border-surface-container/60">
+                        <p className="font-headline-sm text-body-md font-medium text-on-surface mb-1">
+                          {msg.title}
+                        </p>
+                        <div className="flex items-center gap-3 font-code-sm text-code-sm text-on-surface-variant flex-wrap">
+                          <span>Repository: <strong className="text-on-surface font-medium">{msg.repo}</strong></span>
+                          <span>Priority: <span className="text-secondary font-medium">{msg.priority}</span></span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <span className="font-body-sm text-body-sm text-on-surface-variant">
+                          {isApproved ? 'Action executed on GitHub' : 'Requires engineer sign-off'}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {!isApproved ? (
+                            <>
+                              <button
+                                onClick={() => store.updateMessage(selectedChat, msg.id, { status: 'rejected' })}
+                                className="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container font-label-md text-label-sm transition-colors"
+                              >
+                                Reject
+                              </button>
+                              <button
+                                onClick={() => store.updateMessage(selectedChat, msg.id, { status: 'approved' })}
+                                className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-sm shadow-xs flex items-center gap-1.5 transition-colors"
+                              >
+                                <span className="material-symbols-outlined text-[16px]">check_circle</span>
+                                <span>Approve & Execute</span>
+                              </button>
+                            </>
+                          ) : (
+                            <span className="px-3 py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold flex items-center gap-1.5">
+                              <span className="material-symbols-outlined text-[15px]">check</span>
+                              {msg.issueNumber ? `Issue Created #${msg.issueNumber}` : 'Action Approved & Executed'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                }
+
+                // TASK CHIP
+                if (msg.type === 'task-chip') {
+                  return (
+                    <div key={msg.id} className="max-w-xl sm:max-w-2xl mx-auto w-full bg-surface-container-low/60 rounded-xl px-3.5 py-2 border border-surface-container flex items-center justify-between gap-3 text-body-sm">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="material-symbols-outlined text-primary text-[18px] flex-shrink-0">task_alt</span>
+                        <span className="text-on-surface font-medium truncate">{msg.title}</span>
+                      </div>
+                      <button
+                        onClick={() => showToastFeedback(`${msg.title || 'Task'} · assigned to ${msg.assignee || 'Squad Agent'}`)}
+                        className="text-primary hover:underline font-label-sm text-label-sm font-medium flex-shrink-0"
+                      >
+                        View
+                      </button>
+                    </div>
+                  );
+                }
+
+                // INLINE SYSTEM / ORCHESTRATION EVENT
+                if (msg.type === 'inline-event') {
+                  return (
+                    <div key={msg.id} className="flex justify-center my-2.5">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-low border border-surface-container text-body-sm text-on-surface-variant text-[11px] shadow-xs">
+                        <span
+                          className="font-bold text-[14px]"
+                          style={{ color: msg.eventColor || 'var(--lp-agent)' }}
+                        >
+                          {msg.icon || '✦'}
+                        </span>
+                        <span className="font-semibold text-on-surface">{msg.text}</span>
+                        {msg.badge && (
+                          <>
+                            <span className="text-outline-variant">·</span>
+                            <span className="font-code-sm text-[10px] text-on-surface-variant">{msg.badge}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                // AGENT MESSAGE WITH DISTINCT STABLE AGENT-SPECIFIC IDENTITY & ACCENT
+                if (msg.isAgent || msg.is_agent || isAgentMessage(msg)) {
+                  const isSelected = selectedMessageIds.has(msg.id);
+                  return (
+                    <AgentMessageBubble
+                      key={msg.id}
+                      msg={msg}
+                      selectionMode={selectionMode}
+                      isSelected={isSelected}
+                      onToggleSelect={toggleMessageSelection}
+                      onOpenContextMenu={(message, position) =>
+                        setMessageContextMenuState({ message, position })
+                      }
+                      onJumpToReply={(replyId) => {
+                        const el = document.getElementById(`msg-${replyId}`);
                         if (el) {
                           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          el.classList.add('ring-2', 'ring-primary', 'transition-all');
+                          el.classList.add('ring-2', 'ring-primary', 'transition-colors duration-150');
                           setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
                         }
                       }}
-                      className="mb-2 p-2 rounded-xl bg-surface-container-low/80 border-l-3 border-l-primary/80 border border-surface-container/60 cursor-pointer hover:bg-surface-container transition-colors text-xs"
+                      onApproveAction={handleApproveAction}
+                      onRejectAction={handleRejectAction}
+                      feedbackRating={feedbackByMessage[msg.id] || null}
+                      feedbackSubmitting={feedbackSubmittingIds.has(msg.id)}
+                      feedbackError={feedbackErrorByMessage[msg.id] || null}
+                      feedbackUnavailable={feedbackTableMissing}
+                      onFeedback={handleAgentFeedback}
+                    />
+                  );
+                }
+
+                // STANDARD HUMAN MESSAGE (Self or Team member)
+                const isSelected = selectedMessageIds.has(msg.id);
+                const humanInitials = msg.sender ? msg.sender.slice(0, 2).toUpperCase() : 'ME';
+                return (
+                  <article
+                    key={msg.id}
+                    id={`msg-${msg.id}`}
+                    className={`flex items-start ${msg.isSelf ? 'justify-end' : 'justify-start'} gap-2 my-2 group/msg-row`}
+                  >
+                    {selectionMode && !msg.isSelf && (
+                      <div
+                        onClick={() => toggleMessageSelection(msg.id)}
+                        className="pt-3 pr-2.5 cursor-pointer flex-shrink-0"
+                      >
+                        <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors duration-150 ${isSelected
+                          ? 'bg-[var(--lp-agent)] border-[var(--lp-agent)] text-[var(--lp-on-agent)] shadow-xs'
+                          : 'border-[var(--lp-line-2)] bg-[var(--lp-sunken)] text-transparent'
+                          }`}>
+                          <span className="material-symbols-outlined text-[15px]">check</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Round initials avatar for other human team members */}
+                    {!msg.isSelf && (
+                      <div
+                        className="w-7 h-7 rounded-full bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 flex items-center justify-center font-bold text-[11px] flex-shrink-0 shadow-xs mt-0.5"
+                        title={msg.sender}
+                        aria-hidden="true"
+                      >
+                        {humanInitials}
+                      </div>
+                    )}
+
+                    <div
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setMessageContextMenuState({
+                          message: msg,
+                          position: { x: e.clientX, y: e.clientY }
+                        });
+                      }}
+                      className={`max-w-xl sm:max-w-2xl ${msg.status === 'failed'
+                        ? 'bg-[var(--lp-danger-soft)] border-[var(--lp-danger)] text-[var(--lp-danger)] rounded-2xl rounded-br-xs'
+                        : msg.isSelf
+                          ? 'bg-[var(--lp-agent)] text-[var(--lp-on-agent)] border border-[var(--lp-agent)] rounded-2xl rounded-br-xs'
+                          : 'bg-[var(--lp-sunken)] text-[var(--lp-ink)] border border-[var(--lp-line-2)] rounded-2xl rounded-bl-xs'
+                        } p-3.5 sm:p-4 border relative group transition-colors duration-150 shadow-xs`}
                     >
-                      <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mb-0.5">
-                        <span className="material-symbols-outlined text-[13px]">reply</span>
-                        <span>{msg.replyTo.sender}</span>
-                      </div>
-                      <p className="text-on-surface-variant truncate italic text-[11.5px]">
-                        {msg.replyTo.text}
-                      </p>
-                    </div>
-                  )}
+                      {/* Hover Dropdown Chevron Button */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setMessageContextMenuState({
+                            message: msg,
+                            position: { x: rect.right - 180, y: rect.bottom + 4 }
+                          });
+                        }}
+                        className={`absolute top-2.5 right-2.5 w-6 h-6 rounded-full flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10 ${msg.isSelf
+                          ? 'bg-black/10 hover:bg-black/20 text-on-primary'
+                          : 'bg-white/10 hover:bg-white/20 text-on-surface-variant hover:text-on-surface'
+                          }`}
+                        title="Message options"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
+                      </button>
 
-                  <p className={`font-body-md text-body-md leading-relaxed whitespace-pre-line ${msg.isSelf ? 'text-on-primary' : 'text-on-surface'}`}>{msg.text}</p>
-
-                  {/* Failed state error badge and manual Retry action */}
-                  {msg.status === 'failed' && (
-                    <div className="mt-2.5 pt-2 border-t border-red-500/40 flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-1.5 text-xs text-red-200">
-                        <span className="material-symbols-outlined text-[16px] text-red-400">error</span>
-                        <span className="font-medium line-clamp-1">{msg.error || 'Failed to send'}</span>
+                      <div className="flex items-center justify-between gap-3 mb-1 pr-6">
+                        <div className="flex items-center gap-2">
+                          <span className={`font-headline-sm text-label-md font-semibold ${msg.isSelf ? 'text-on-primary' : 'text-primary'
+                            }`}>
+                            {msg.sender}
+                          </span>
+                          {msg.role && (
+                            <span className={`font-normal text-body-sm hidden sm:inline ${msg.isSelf ? 'text-on-primary/70' : 'text-on-surface-variant'
+                              }`}>
+                              ({msg.role})
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {msg.isPinned && (
+                            <span className={`material-symbols-outlined text-[14px] ${msg.isSelf ? 'text-on-primary' : 'text-primary'}`} title="Pinned message">
+                              push_pin
+                            </span>
+                          )}
+                          {msg.isStarred && (
+                            <span className="material-symbols-outlined text-[14px] text-amber-400" title="Starred message">
+                              star
+                            </span>
+                          )}
+                          <span className={`font-code-sm text-code-sm ${msg.isSelf ? 'text-on-primary/70' : 'text-on-surface-variant/80'}`}>{msg.time}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {msg.isRetryable !== false && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleRetryMessage(msg);
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-label-md text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
-                            title="Retry sending message"
-                          >
-                            <span className="material-symbols-outlined text-[14px]">refresh</span>
-                            <span>Retry</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
+
+                      {/* Forwarded banner if message was forwarded */}
+                      {msg.forwarded && (
+                        <div className="flex items-center gap-1 text-[11px] italic text-on-surface-variant/80 mb-1.5 font-body-sm">
+                          <span className="material-symbols-outlined text-[13px]">forward</span>
+                          <span>Forwarded</span>
+                        </div>
+                      )}
+
+                      {/* Quoted Reply Snippet */}
+                      {msg.replyTo && (
+                        <div
                           onClick={(e) => {
                             e.stopPropagation();
-                            store.deleteMessage(selectedChat, msg.id);
+                            const el = document.getElementById(`msg-${msg.replyTo.id}`);
+                            if (el) {
+                              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                              el.classList.add('ring-2', 'ring-primary', 'transition-colors duration-150');
+                              setTimeout(() => el.classList.remove('ring-2', 'ring-primary'), 2000);
+                            }
                           }}
-                          className="px-2 py-1 rounded-lg bg-surface-container-high/60 hover:bg-surface-container-highest text-red-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                          title="Discard failed message"
+                          className="mb-2 p-2 rounded-xl bg-surface-container-low/80 border-l-3 border-l-primary/80 border border-surface-container/60 cursor-pointer hover:bg-surface-container transition-colors text-xs"
                         >
-                          <span className="material-symbols-outlined text-[14px]">delete</span>
-                          <span>Discard</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Message Reactions Pills */}
-                  {msg.reactions && Object.keys(msg.reactions).length > 0 && (
-                    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                      {Object.entries(msg.reactions).map(([emoji, users]) => {
-                        const userIdentifier = currentUser?.username || currentUser?.name || 'User';
-                        const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
-                        const hasReacted = (users || []).some(
-                          (u) => userAlts.includes(u)
-                        );
-                        return (
-                          <button
-                            key={emoji}
-                            onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
-                            className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-all ${
-                              hasReacted
-                                ? 'bg-primary/15 text-primary border border-primary/30 font-semibold shadow-2xs'
-                                : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
-                            }`}
-                            title={`Reacted by: ${(users || []).join(', ')}`}
-                          >
-                            <span>{emoji}</span>
-                            <span className="text-[10px] font-semibold">{users.length}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Hover Quick Reaction Toolbar */}
-                  <div className="absolute -top-3 right-10 hidden group-hover:flex items-center gap-1 bg-surface-container-lowest border border-surface-container-high shadow-md rounded-full px-1.5 py-0.5 z-20">
-                    {['👍', '❤️', '🚀', '👀', '🎯'].map((emoji) => {
-                      const userIdentifier = currentUser?.username || currentUser?.name || 'User';
-                      const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
-                      return (
-                        <button
-                          key={emoji}
-                          onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
-                          className="hover:scale-125 transition-transform p-1 text-xs"
-                          title={`React with ${emoji}`}
-                        >
-                          {emoji}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {msg.isSelf && msg.status !== 'failed' && (() => {
-                    if (msg.status === 'sending' || msg.status === 'pending') {
-                      return (
-                        <div className="flex items-center justify-end gap-1 mt-1">
-                          <span 
-                            className="text-[11px] text-on-primary/70 italic flex items-center gap-1 font-body-sm"
-                            title="Sending to server..."
-                          >
-                            <span className="material-symbols-outlined text-[13px] animate-spin">
-                              progress_activity
-                            </span>
-                            <span>Sending...</span>
-                          </span>
-                        </div>
-                      );
-                    }
-
-                    const currentUid = currentUser?.id || currentUser?.dbId || 'user';
-                    const rawReadBy = Array.isArray(msg.readBy) ? msg.readBy : Array.isArray(msg.read_by) ? msg.read_by : [];
-                    const rawDeliveredTo = Array.isArray(msg.deliveredTo) ? msg.deliveredTo : Array.isArray(msg.delivered_to) ? msg.delivered_to : [];
-                    const senderId = msg.senderId || msg.sender_id || currentUid;
-
-                    const otherReaders = rawReadBy.filter((r) => r && (r.user_id !== currentUid && r.userId !== currentUid) && (r.user_id !== senderId && r.userId !== senderId));
-                    const otherDelivered = rawDeliveredTo.filter((d) => d && (d.user_id !== currentUid && d.userId !== currentUid) && (d.user_id !== senderId && d.userId !== senderId));
-                    const isRead = otherReaders.length > 0;
-                    const isDelivered = otherDelivered.length > 0 || isRead;
-
-                    return (
-                      <div className="flex items-center justify-end gap-1 mt-1">
-                        {isRead ? (
-                          // Double Blue Tick (Seen / Read by recipient)
-                          <span 
-                            className="material-symbols-outlined text-[16px] text-primary transition-colors font-medium" 
-                            title={`Read by ${otherReaders.map((r) => r.user_name || r.userName || 'Recipient').join(', ')}`}
-                          >
-                            done_all
-                          </span>
-                        ) : isDelivered ? (
-                          // Double Grey Tick (Delivered to recipient device)
-                          <span 
-                            className="material-symbols-outlined text-[16px] text-outline transition-colors" 
-                            title={`Delivered to ${otherDelivered.map((d) => d.user_name || d.userName || 'Recipient').join(', ')}`}
-                          >
-                            done_all
-                          </span>
-                        ) : (
-                          // Single Grey Tick (Sent to server)
-                          <span 
-                            className="material-symbols-outlined text-[16px] text-outline transition-colors" 
-                            title="Sent to server"
-                          >
-                            done
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {selectionMode && msg.isSelf && (
-                  <div 
-                    onClick={() => toggleMessageSelection(msg.id)}
-                    className="pt-3 pl-2.5 cursor-pointer flex-shrink-0"
-                  >
-                    <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
-                      isSelected 
-                        ? 'bg-primary border-primary text-on-primary shadow-2xs' 
-                        : 'border-surface-container-highest bg-surface-container-low text-transparent'
-                    }`}>
-                      <span className="material-symbols-outlined text-[15px]">check</span>
-                    </div>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-
-          {/* Live agent thinking indicator (squad-scoped agent_runs) */}
-          <AgentThinkingIndicator runs={activeAgentRuns} error={agentRunsError} />
-
-          {/* Auto-scroll bottom anchor */}
-          <div ref={messagesEndRef} className="h-1" />
-        </div>
-
-        {/* FLOATING "NEW MESSAGES ↓" PILL */}
-        {hasUnreadBelow && (
-          <button
-            onClick={() => scrollToBottom('smooth')}
-            className="absolute bottom-20 right-6 sm:right-10 z-30 glass-icon-btn-active text-on-primary px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 font-label-md text-label-sm transition-all animate-bounce"
-            title="Jump to latest message"
-          >
-            <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
-            <span>New messages</span>
-          </button>
-        )}
-
-        {/* ULTRA-CLEAN MESSAGE COMPOSER & SELECTION BAR */}
-        <footer className="flex-shrink-0 bg-white/[0.05] backdrop-blur-xl p-3 sm:p-3.5 border-t border-white/[0.16] z-20 min-w-0">
-          {selectionMode ? (
-            <div className="flex items-center justify-between gap-3 bg-surface-container-low px-4 py-2.5 rounded-2xl border border-surface-container shadow-xs animate-in slide-in-from-bottom-2 duration-150">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (selectedMessageIds.size === messages.length) {
-                      setSelectedMessageIds(new Set());
-                    } else {
-                      setSelectedMessageIds(new Set(messages.map((m) => m.id)));
-                    }
-                  }}
-                  className="flex items-center gap-1.5 text-xs font-medium text-on-surface hover:text-primary transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[19px]">
-                    {selectedMessageIds.size === messages.length && messages.length > 0 ? 'check_box' : 'check_box_outline_blank'}
-                  </span>
-                  <span>{selectedMessageIds.size === messages.length && messages.length > 0 ? 'Deselect All' : 'Select All'}</span>
-                </button>
-                <span className="text-body-sm font-semibold text-on-surface">
-                  {selectedMessageIds.size} {selectedMessageIds.size === 1 ? 'message' : 'messages'} selected
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const selectedMsgs = messages.filter((m) => selectedMessageIds.has(m.id));
-                    const joinedText = selectedMsgs.map((m) => `[${m.sender}]: ${m.text}`).join('\n');
-                    navigator.clipboard.writeText(joinedText);
-                    showToastFeedback(`Copied ${selectedMsgs.length} messages`);
-                    setSelectionMode(false);
-                    setSelectedMessageIds(new Set());
-                  }}
-                  disabled={selectedMessageIds.size === 0}
-                  className="px-3.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-medium disabled:opacity-40 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">content_copy</span>
-                  <span>Copy</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDialog({
-                      isOpen: true,
-                      title: `Delete ${selectedMessageIds.size} Messages`,
-                      message: `Delete ${selectedMessageIds.size} selected messages from your chat? Other participants will still be able to see them.`,
-                      confirmLabel: 'Delete for me',
-                      isDanger: true,
-                      onConfirm: async () => {
-                        setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
-                        const idsArray = Array.from(selectedMessageIds);
-                        await handleBulkDeleteForMe(idsArray, selectedChat);
-                      }
-                    });
-                  }}
-                  disabled={selectedMessageIds.size === 0}
-                  className="px-3.5 py-1.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 text-red-500 font-label-md text-xs font-semibold disabled:opacity-40 transition-colors flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">delete</span>
-                  <span>Delete</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectionMode(false);
-                    setSelectedMessageIds(new Set());
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-xs transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner ? (
-            <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 px-4 py-3 rounded-2xl text-xs font-medium">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
-                  <span className="material-symbols-outlined text-[18px] text-amber-700">campaign</span>
-                </div>
-                <div>
-                  <p className="font-semibold text-body-sm text-on-surface">Broadcast / Announcement Mode Active</p>
-                  <p className="text-on-surface-variant text-[11px]">Only Squad Admins and the Squad Owner can send messages. Regular members can read and react with emojis.</p>
-                </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[10px] font-bold uppercase tracking-wider flex-shrink-0">
-                Read Only
-              </span>
-            </div>
-          ) : (
-            <div>
-              {/* Replying Quote Banner */}
-              {replyingTo && (
-                <div className="mb-2 p-2.5 rounded-2xl bg-surface-container-low border-l-4 border-l-primary border border-surface-container/70 flex items-center justify-between gap-3 shadow-xs animate-in slide-in-from-bottom-2 duration-150">
-                  <div className="min-w-0 flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary text-[18px] flex-shrink-0">reply</span>
-                    <div className="min-w-0 text-xs">
-                      <p className="font-semibold text-primary truncate">Replying to {replyingTo.sender}</p>
-                      <p className="text-on-surface-variant truncate max-w-md italic">"{replyingTo.text}"</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setReplyingTo(null)}
-                    className="w-6 h-6 rounded-full hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer flex-shrink-0"
-                    title="Cancel reply"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">close</span>
-                  </button>
-                </div>
-              )}
-
-              {/* @MENTION AUTOCOMPLETE POPOVER */}
-              {mentionQuery !== null && filteredMentionAgents.length > 0 && (
-                <div 
-                  className="absolute bottom-full left-4 right-4 mb-2 bg-[#201524]/95 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-30 p-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150"
-                  role="listbox"
-                  aria-label="Agent mention suggestions"
-                >
-                  <div className="px-3 py-1.5 text-[11px] font-semibold text-on-surface-variant flex items-center justify-between border-b border-white/5">
-                    <span>Executable AI Agents</span>
-                    <span className="text-[10px] text-primary font-mono">Tab/Enter to select</span>
-                  </div>
-                  <div className="py-1 space-y-0.5">
-                    {filteredMentionAgents.map((agent, idx) => {
-                      const isSelected = idx === mentionSelectedIndex;
-                      return (
-                        <button
-                          key={agent.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            handleSelectMentionAgent(agent);
-                          }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
-                            isSelected ? 'bg-white/10 text-on-surface' : 'text-on-surface-variant hover:bg-white/5 hover:text-on-surface'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <div 
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-white"
-                              style={{ backgroundColor: agent.accentColor }}
-                            >
-                              <span className="material-symbols-outlined text-[16px]">{agent.icon}</span>
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-semibold text-xs text-on-surface">{agent.name}</span>
-                                <span className="text-primary font-mono text-[11px]">{agent.handle}</span>
-                              </div>
-                              <p className="text-[11px] text-on-surface-variant line-clamp-1">{agent.role}</p>
-                            </div>
+                          <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mb-0.5">
+                            <span className="material-symbols-outlined text-[13px]">reply</span>
+                            <span>{msg.replyTo.sender}</span>
                           </div>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
-                            Executable
-                          </span>
-                        </button>
-                      );
-                    })}
+                          <p className="text-on-surface-variant truncate italic text-[11.5px]">
+                            {msg.replyTo.text}
+                          </p>
+                        </div>
+                      )}
+
+                      <p className={`font-body-md text-body-md leading-relaxed whitespace-pre-line ${msg.isSelf ? 'text-on-primary' : 'text-on-surface'}`}>{msg.text}</p>
+
+                      {/* Failed state error badge and manual Retry action */}
+                      {msg.status === 'failed' && (
+                        <div className="mt-2.5 pt-2 border-t border-red-500/40 flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5 text-xs text-red-200">
+                            <span className="material-symbols-outlined text-[16px] text-red-400">error</span>
+                            <span className="font-medium line-clamp-1">{msg.error || 'Failed to send'}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {msg.isRetryable !== false && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleRetryMessage(msg);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-label-md text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                                title="Retry sending message"
+                              >
+                                <span className="material-symbols-outlined text-[14px]">refresh</span>
+                                <span>Retry</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                store.deleteMessage(selectedChat, msg.id);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-surface-container-high/60 hover:bg-surface-container-highest text-red-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                              title="Discard failed message"
+                            >
+                              <span className="material-symbols-outlined text-[14px]">delete</span>
+                              <span>Discard</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Message Reactions Pills */}
+                      {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                        <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                          {Object.entries(msg.reactions).map(([emoji, users]) => {
+                            const userIdentifier = currentUser?.username || currentUser?.name || 'User';
+                            const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
+                            const hasReacted = (users || []).some(
+                              (u) => userAlts.includes(u)
+                            );
+                            return (
+                              <button
+                                key={emoji}
+                                onClick={() => store.toggleReaction(selectedChat, msg.id, emoji, userIdentifier, userAlts)}
+                                className={`px-2 py-0.5 rounded-full text-xs flex items-center gap-1 transition-colors duration-150 ${hasReacted
+                                  ? 'bg-primary/15 text-primary border border-primary/30 font-semibold shadow-2xs'
+                                  : 'bg-surface-container text-on-surface-variant hover:bg-surface-container-high border border-surface-container-high'
+                                  }`}
+                                title={`Reacted by: ${(users || []).join(', ')}`}
+                              >
+                                <span>{emoji}</span>
+                                <span className="text-[10px] font-semibold">{users.length}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Hover Quick Reaction Toolbar */}
+                      <div className="absolute -top-3 right-10 hidden group-hover:flex items-center gap-1 bg-[var(--lp-raised)] border border-[var(--lp-line-2)] shadow-md rounded-full px-1.5 py-0.5 z-20">
+                        {[
+                          { key: 'up', label: 'thumbs up', emoji: String.fromCodePoint(0x1F44D) },
+                          { key: 'heart', label: 'heart', emoji: String.fromCodePoint(0x2764, 0xFE0F) },
+                          { key: 'rocket', label: 'rocket', emoji: String.fromCodePoint(0x1F680) },
+                          { key: 'eyes', label: 'eyes', emoji: String.fromCodePoint(0x1F440) },
+                          { key: 'target', label: 'target', emoji: String.fromCodePoint(0x1F3AF) }
+                        ].map((item) => {
+                          const userIdentifier = currentUser?.username || currentUser?.name || 'User';
+                          const userAlts = [currentUser?.name, currentUser?.username, currentUser?.id].filter(Boolean);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => store.toggleReaction(selectedChat, msg.id, item.emoji, userIdentifier, userAlts)}
+                              className="hover:scale-125 motion-reduce:hover:scale-100 transition-transform duration-150 p-1 text-xs"
+                              title={`React with ${item.label}`}
+                              aria-label={`React with ${item.label}`}
+                            >
+                              <span aria-hidden="true">{item.emoji}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {msg.isSelf && msg.status !== 'failed' && (() => {
+                        if (msg.status === 'sending' || msg.status === 'pending') {
+                          return (
+                            <div className="flex items-center justify-end gap-1 mt-1">
+                              <span
+                                className="text-[11px] text-on-primary/70 italic flex items-center gap-1 font-body-sm"
+                                title="Sending to server..."
+                              >
+                                <span className="material-symbols-outlined text-[13px] animate-spin">
+                                  progress_activity
+                                </span>
+                                <span>Sending...</span>
+                              </span>
+                            </div>
+                          );
+                        }
+
+                        const currentUid = currentUser?.id || currentUser?.dbId || 'user';
+                        const rawReadBy = Array.isArray(msg.readBy) ? msg.readBy : Array.isArray(msg.read_by) ? msg.read_by : [];
+                        const rawDeliveredTo = Array.isArray(msg.deliveredTo) ? msg.deliveredTo : Array.isArray(msg.delivered_to) ? msg.delivered_to : [];
+                        const senderId = msg.senderId || msg.sender_id || currentUid;
+
+                        const otherReaders = rawReadBy.filter((r) => r && (r.user_id !== currentUid && r.userId !== currentUid) && (r.user_id !== senderId && r.userId !== senderId));
+                        const otherDelivered = rawDeliveredTo.filter((d) => d && (d.user_id !== currentUid && d.userId !== currentUid) && (d.user_id !== senderId && d.userId !== senderId));
+                        const isRead = otherReaders.length > 0;
+                        const isDelivered = otherDelivered.length > 0 || isRead;
+
+                        return (
+                          <div className="flex items-center justify-end gap-1 mt-1">
+                            {isRead ? (
+                              // Double Blue Tick (Seen / Read by recipient)
+                              <span
+                                className="material-symbols-outlined text-[16px] text-primary transition-colors font-medium"
+                                title={`Read by ${otherReaders.map((r) => r.user_name || r.userName || 'Recipient').join(', ')}`}
+                              >
+                                done_all
+                              </span>
+                            ) : isDelivered ? (
+                              // Double Grey Tick (Delivered to recipient device)
+                              <span
+                                className="material-symbols-outlined text-[16px] text-outline transition-colors"
+                                title={`Delivered to ${otherDelivered.map((d) => d.user_name || d.userName || 'Recipient').join(', ')}`}
+                              >
+                                done_all
+                              </span>
+                            ) : (
+                              // Single Grey Tick (Logged locally)
+                              <span
+                                className="material-symbols-outlined text-[16px] text-outline transition-colors"
+                                title="Logged locally"
+                              >
+                                done
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {selectionMode && msg.isSelf && (
+                      <div
+                        onClick={() => toggleMessageSelection(msg.id)}
+                        className="pt-3 pl-2.5 cursor-pointer flex-shrink-0"
+                      >
+                        <div className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors duration-150 ${isSelected
+                          ? 'bg-primary border-primary text-on-primary shadow-2xs'
+                          : 'border-surface-container-highest bg-surface-container-low text-transparent'
+                          }`}>
+                          <span className="material-symbols-outlined text-[15px]">check</span>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+
+              {/* Live agent thinking indicator (squad-scoped agent_runs) */}
+              <AgentThinkingIndicator runs={activeAgentRuns} error={agentRunsError} />
+
+              {/* Auto-scroll bottom anchor */}
+              <div ref={messagesEndRef} className="h-1" />
+            </div>
+
+            {/* FLOATING "NEW MESSAGES ↓" PILL */}
+            {hasUnreadBelow && (
+              <button
+                onClick={() => scrollToBottom('smooth')}
+                className="absolute bottom-20 right-6 sm:right-10 z-30 glass-icon-btn-active text-on-primary px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 font-label-md text-label-sm transition-colors duration-150 animate-pulse motion-reduce:animate-none whitespace-nowrap"
+                title="Jump to latest message"
+              >
+                <span className="material-symbols-outlined text-[16px]">arrow_downward</span>
+                <span className="whitespace-nowrap">New messages</span>
+              </button>
+            )}
+
+            {/* ULTRA-CLEAN MESSAGE COMPOSER & SELECTION BAR */}
+            <footer className="flex-shrink-0 bg-[var(--lp-raised)] p-3 sm:p-3.5 border-t border-[var(--lp-line)] z-20 min-w-0">
+              {selectionMode ? (
+                <div className="flex items-center justify-between gap-3 bg-surface-container-low px-4 py-2.5 rounded-2xl border border-surface-container shadow-xs animate-in slide-in-from-bottom-2 duration-150">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selectedMessageIds.size === messages.length) {
+                          setSelectedMessageIds(new Set());
+                        } else {
+                          setSelectedMessageIds(new Set(messages.map((m) => m.id)));
+                        }
+                      }}
+                      className="flex items-center gap-1.5 text-xs font-medium text-on-surface hover:text-primary transition-colors cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[19px]">
+                        {selectedMessageIds.size === messages.length && messages.length > 0 ? 'check_box' : 'check_box_outline_blank'}
+                      </span>
+                      <span>{selectedMessageIds.size === messages.length && messages.length > 0 ? 'Deselect All' : 'Select All'}</span>
+                    </button>
+                    <span className="text-body-sm font-semibold text-on-surface">
+                      {selectedMessageIds.size} {selectedMessageIds.size === 1 ? 'message' : 'messages'} selected
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const selectedMsgs = messages.filter((m) => selectedMessageIds.has(m.id));
+                        const joinedText = selectedMsgs.map((m) => `[${m.sender}]: ${m.text}`).join('\n');
+                        navigator.clipboard.writeText(joinedText);
+                        showToastFeedback(`Copied ${selectedMsgs.length} messages`);
+                        setSelectionMode(false);
+                        setSelectedMessageIds(new Set());
+                      }}
+                      disabled={selectedMessageIds.size === 0}
+                      className="px-3.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-xs font-medium disabled:opacity-40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">content_copy</span>
+                      <span>Copy</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDialog({
+                          isOpen: true,
+                          title: `Delete ${selectedMessageIds.size} Messages`,
+                          message: `Delete ${selectedMessageIds.size} selected messages from your chat? Other participants will still be able to see them.`,
+                          confirmLabel: 'Delete for me',
+                          isDanger: true,
+                          onConfirm: async () => {
+                            setConfirmDialog((prev) => ({ ...prev, isOpen: false }));
+                            const idsArray = Array.from(selectedMessageIds);
+                            await handleBulkDeleteForMe(idsArray, selectedChat);
+                          }
+                        });
+                      }}
+                      disabled={selectedMessageIds.size === 0}
+                      className="px-3.5 py-1.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 text-red-500 font-label-md text-xs font-semibold disabled:opacity-40 transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">delete</span>
+                      <span>Delete</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectionMode(false);
+                        setSelectedMessageIds(new Set());
+                      }}
+                      className="px-3 py-1.5 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label-md text-xs transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
                   </div>
                 </div>
-              )}
-
-              <form 
-                onSubmit={handleSendMessage} 
-                className="flex items-center gap-2 bg-white/[0.07] rounded-full px-4 py-1.5 focus-within:bg-white/[0.1] focus-within:ring-2 focus-within:ring-primary/30 border border-white/[0.1] transition-all"
-              >
-                {/* Attachment Button */}
-                <button 
-                  type="button" 
-                  onClick={() => showToastFeedback('File attachments are not connected yet.')}
-                  aria-label="Attachments not connected yet"
-                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-                  title="Attachments are not connected yet"
-                >
-                  <span className="material-symbols-outlined text-[19px]">add</span>
-                </button>
-
-                {/* Text Input */}
-                <textarea
-                  ref={messageInputRef}
-                  value={messageInput}
-                  onChange={handleMessageInputChange}
-                  onKeyDown={(e) => {
-                    if (mentionQuery !== null && filteredMentionAgents.length > 0) {
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        setMentionSelectedIndex((prev) => (prev + 1) % filteredMentionAgents.length);
-                        return;
-                      }
-                      if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        setMentionSelectedIndex((prev) => (prev - 1 + filteredMentionAgents.length) % filteredMentionAgents.length);
-                        return;
-                      }
-                      if (e.key === 'Enter' || e.key === 'Tab') {
-                        e.preventDefault();
-                        handleSelectMentionAgent(filteredMentionAgents[mentionSelectedIndex]);
-                        return;
-                      }
-                      if (e.key === 'Escape') {
-                        e.preventDefault();
-                        setMentionQuery(null);
-                        return;
-                      }
-                    }
-                    if (e.key === 'Enter') {
-                      if (enterToSend && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSendMessage();
-                      } else if (!enterToSend && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        handleSendMessage();
-                      }
-                    }
-                  }}
-                  className="w-full bg-transparent border-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/80 resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
-                  placeholder={enterToSend ? `Message ${currentChat.title}... (type @ for agents)` : `Message ${currentChat.title}... (Ctrl+Enter to send, @ for agents)`}
-                  rows={1}
-                />
-
-                {/* Voice Input */}
-                <button 
-                  type="button" 
-                  onClick={() => showToastFeedback('Voice notes are not connected yet.')}
-                  aria-label="Voice notes not connected yet"
-                  className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface flex-shrink-0 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none" 
-                  title="Voice notes are not connected yet"
-                >
-                  <span className="material-symbols-outlined text-[19px]">mic</span>
-                </button>
-
-                {/* Send Button */}
-                <button 
-                  type="submit" 
-                  disabled={!messageInput.trim() || isSending}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                    messageInput.trim() && !isSending
-                      ? 'glass-icon-btn-active cursor-pointer'
-                      : 'glass-icon-btn text-on-surface-variant/40 cursor-not-allowed opacity-60'
-                  }`}
-                  title={enterToSend ? "Send message (Enter)" : "Send message (Ctrl+Enter)"}
-                >
-                  {isSending ? (
-                    <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
-                  ) : (
-                    <span className="material-symbols-outlined text-[18px]">send</span>
+              ) : currentChat.type === 'group' && currentChat.governance?.adminOnlyMessaging && !isAdminOrOwner ? (
+                <div className="flex items-center justify-between gap-3 bg-amber-500/10 border border-amber-500/20 text-amber-900 px-4 py-3 rounded-2xl text-xs font-medium">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
+                      <span className="material-symbols-outlined text-[18px] text-amber-700">campaign</span>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-body-sm text-on-surface">Broadcast / Announcement Mode Active</p>
+                      <p className="text-on-surface-variant text-[11px]">Only Squad Admins and the Squad Owner can send messages. Regular members can read and react with emojis.</p>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-[var(--lp-sunken)] text-[var(--lp-muted)] text-[11px] font-medium flex-shrink-0">
+                    Read only
+                  </span>
+                </div>
+              ) : (
+                <div>
+                  {/* Replying Quote Banner */}
+                  {replyingTo && (
+                    <div className="mb-2 p-2.5 rounded-2xl bg-surface-container-low border-l-4 border-l-primary border border-surface-container/70 flex items-center justify-between gap-3 shadow-xs animate-in slide-in-from-bottom-2 duration-150">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="material-symbols-outlined text-primary text-[18px] flex-shrink-0">reply</span>
+                        <div className="min-w-0 text-xs">
+                          <p className="font-semibold text-primary truncate">Replying to {replyingTo.sender}</p>
+                          <p className="text-on-surface-variant truncate max-w-md italic">"{replyingTo.text}"</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setReplyingTo(null)}
+                        className="w-6 h-6 rounded-full hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer flex-shrink-0"
+                        title="Cancel reply"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">close</span>
+                      </button>
+                    </div>
                   )}
-                </button>
-              </form>
-            </div>
-          )}
-        </footer>
 
-        {/* FLOATING PICTURE-IN-PICTURE FOR MINIMIZED VIDEO CALL */}
-        {activeCall && activeCall.type === 'video' && isCallMinimized && (
-          <GroupVideoCallStage
-            chat={currentChat}
-            callContext={activeCall.context}
-            callParticipants={activeCall.participantObjects}
-            invitedParticipantIds={activeCall.participantIds}
-            onEndCall={handleEndVideoCall}
-            isMinimized={true}
-            setIsMinimized={setIsCallMinimized}
-          />
+                  {/* @MENTION AUTOCOMPLETE POPOVER */}
+                  {mentionQuery !== null && filteredMentionAgents.length > 0 && (
+                    <div
+                      className="absolute bottom-full left-4 right-4 mb-2 bg-[var(--lp-raised)] border border-[var(--lp-line-2)] rounded-2xl shadow-lg overflow-hidden z-30 p-1.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-150"
+                      role="listbox"
+                      aria-label="Agent mention suggestions"
+                    >
+                      <div className="px-3 py-1.5 text-[11px] font-semibold text-[var(--lp-muted)] flex items-center justify-between border-b border-[var(--lp-line)]">
+                        <span>Executable AI Agents</span>
+                        <span className="text-[10px] text-[var(--lp-agent)]">Tab/Enter to select</span>
+                      </div>
+                      <div className="py-1 space-y-0.5">
+                        {filteredMentionAgents.map((agent, idx) => {
+                          const isSelected = idx === mentionSelectedIndex;
+                          return (
+                            <button
+                              key={agent.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleSelectMentionAgent(agent);
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors duration-150 cursor-pointer ${isSelected ? 'bg-[var(--lp-raised-2)] text-[var(--lp-ink)]' : 'text-[var(--lp-muted)] hover:bg-[var(--lp-sunken)] hover:text-[var(--lp-ink)]'
+                                }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <div
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-white"
+                                  style={{ backgroundColor: agent.accentColor }}
+                                >
+                                  <span className="material-symbols-outlined text-[16px]">{agent.icon}</span>
+                                </div>
+                                <div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-semibold text-xs text-[var(--lp-ink)]">{agent.name}</span>
+                                    <span className="text-[var(--lp-agent)] font-mono text-[11px]">{agent.handle}</span>
+                                  </div>
+                                  <p className="text-[11px] text-[var(--lp-muted)] line-clamp-1">{agent.role}</p>
+                                </div>
+                              </div>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30 font-medium">
+                                Executable
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick @Agent Mention Chips Bar */}
+                  <div className="flex items-center gap-1.5 pb-2 overflow-x-auto no-scrollbar" aria-label="Mention an AI agent">
+                    <span className="text-[11px] text-[var(--lp-muted)] font-medium pl-1 flex items-center gap-1 flex-shrink-0">
+                      <span className="material-symbols-outlined text-[13px] text-[var(--lp-agent)]">alternate_email</span>
+                      <span>Mention:</span>
+                    </span>
+                    {[
+                      { id: 'tech-lead', name: 'TechLead' },
+                      { id: 'qa-agent', name: 'QAAgent' },
+                      { id: 'product-mgr', name: 'ProductMgr' }
+                    ].map((ag) => (
+                      <button
+                        key={ag.id}
+                        type="button"
+                        onClick={() => {
+                          setMessageInput((prev) => (prev ? `${prev.trimEnd()} @${ag.id} ` : `@${ag.id} `));
+                          messageInputRef.current?.focus();
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 border border-[var(--lp-line-2)] hover:border-[var(--lp-agent)]/40 text-[11px] text-[var(--lp-ink-2)] transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={`Mention @${ag.id}`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 flex items-center justify-center text-[10px] bg-[var(--lp-agent-soft)] text-[var(--lp-agent)]"
+                          style={{ borderRadius: 'var(--lp-agent-radius, 30% 30% 30% 9%)' }}
+                        >
+                          <span className="material-symbols-outlined text-[10px]">smart_toy</span>
+                        </span>
+                        <span>@{ag.name}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <form
+                    onSubmit={handleSendMessage}
+                    className="flex items-center gap-2 bg-[var(--lp-sunken)] rounded-2xl px-3.5 py-1.5 border border-[var(--lp-line-2)] focus-within:border-[var(--lp-agent)] focus-within:ring-2 focus-within:ring-[var(--lp-agent)]/30 transition-colors duration-150"
+                  >
+                    {/* Attachment Button */}
+                    <button
+                      type="button"
+                      onClick={() => showToastFeedback('File attachments are not connected yet.')}
+                      aria-label="Attachments not connected yet"
+                      className="w-8 h-8 rounded-lg text-[var(--lp-muted)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center flex-shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)]"
+                      title="Attachments are not connected yet"
+                    >
+                      <span className="material-symbols-outlined text-[19px]">add</span>
+                    </button>
+
+                    {/* Text Input */}
+                    <textarea
+                      ref={messageInputRef}
+                      value={messageInput}
+                      onChange={handleMessageInputChange}
+                      onKeyDown={(e) => {
+                        if (mentionQuery !== null && filteredMentionAgents.length > 0) {
+                          if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            setMentionSelectedIndex((prev) => (prev + 1) % filteredMentionAgents.length);
+                            return;
+                          }
+                          if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            setMentionSelectedIndex((prev) => (prev - 1 + filteredMentionAgents.length) % filteredMentionAgents.length);
+                            return;
+                          }
+                          if (e.key === 'Enter' || e.key === 'Tab') {
+                            e.preventDefault();
+                            handleSelectMentionAgent(filteredMentionAgents[mentionSelectedIndex]);
+                            return;
+                          }
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            setMentionQuery(null);
+                            return;
+                          }
+                        }
+                        if (e.key === 'Enter') {
+                          if (enterToSend && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          } else if (!enterToSend && (e.ctrlKey || e.metaKey)) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }
+                      }}
+                      className="w-full bg-transparent border-0 font-body-md text-xs sm:text-sm text-[var(--lp-ink)] placeholder:text-[var(--lp-faint)] resize-none focus:outline-none min-h-[36px] max-h-32 py-1.5"
+                      placeholder={enterToSend ? `Message ${currentChat.title}… (type @ for agents)` : `Message ${currentChat.title}… (Ctrl+Enter to send, @ for agents)`}
+                      rows={1}
+                    />
+
+                    {/* Voice Input */}
+                    <button
+                      type="button"
+                      onClick={() => showToastFeedback('Voice notes are not connected yet.')}
+                      aria-label="Voice notes not connected yet"
+                      className="w-8 h-8 rounded-lg text-[var(--lp-muted)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center flex-shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)]"
+                      title="Voice notes are not connected yet"
+                    >
+                      <span className="material-symbols-outlined text-[19px]">mic</span>
+                    </button>
+
+                    {/* Send Button */}
+                    <button
+                      type="submit"
+                      disabled={!messageInput.trim() || isSending}
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors duration-150 active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none ${messageInput.trim() && !isSending
+                        ? 'bg-[var(--lp-agent)] text-[var(--lp-on-agent)] hover:bg-[var(--lp-agent-2)] shadow-xs cursor-pointer'
+                        : 'bg-[var(--lp-raised-2)] text-[var(--lp-muted)]'
+                        }`}
+                      title={enterToSend ? "Send message (Enter)" : "Send message (Ctrl+Enter)"}
+                    >
+                      {isSending ? (
+                        <span className="material-symbols-outlined text-[18px] animate-spin motion-reduce:animate-none">progress_activity</span>
+                      ) : (
+                        <span className="material-symbols-outlined text-[18px]">send</span>
+                      )}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </footer>
+
+            {/* FLOATING PICTURE-IN-PICTURE FOR MINIMIZED VIDEO CALL */}
+            {activeCall && activeCall.type === 'video' && isCallMinimized && (
+              <GroupVideoCallStage
+                chat={currentChat}
+                callContext={activeCall.context}
+                callParticipants={activeCall.participantObjects}
+                invitedParticipantIds={activeCall.participantIds}
+                onEndCall={handleEndVideoCall}
+                isMinimized={true}
+                setIsMinimized={setIsCallMinimized}
+              />
+            )}
+          </>
         )}
-      </>
-    )}
-  </section>
+      </section>
 
       {/* 3. CONVERSATION-SCOPED DETAILS & ACTIVITY PANEL (RIGHT DRAWER) */}
       {currentChat && (
@@ -2943,8 +2975,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
       {/* MODAL: GROUP CALL PARTICIPANT SELECTION (Strictly scoped to current group) */}
       {groupCallModal && currentChat && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="lp-rv-card rounded-2xl max-w-md w-full p-space-lg border border-[var(--rv-rim)] space-y-space-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
@@ -2956,7 +2988,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   Start Group {pendingCallType === 'video' ? 'Video' : 'Voice'} Call
                 </h3>
               </div>
-              <button 
+              <button
                 onClick={() => setGroupCallModal(false)}
                 className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
@@ -2977,13 +3009,12 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   const memberId = member?.id || member?.username || member?.name;
                   const isSelected = selectedCallMembers.includes(memberId);
                   return (
-                    <label 
+                    <label
                       key={memberId}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                        isSelected 
-                          ? 'bg-primary-container/10 border-primary text-on-surface' 
-                          : 'bg-surface-container-low border-surface-container text-on-surface-variant'
-                      }`}
+                      className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-colors duration-150 ${isSelected
+                        ? 'bg-primary-container/10 border-primary text-on-surface'
+                        : 'bg-surface-container-low border-surface-container text-on-surface-variant'
+                        }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-xs font-semibold">
@@ -3037,10 +3068,10 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
       {/* MODAL: ADD MEMBER TO GROUP BY @USERNAME (Squad groups only) */}
       {addMemberModal && currentChat?.type === 'group' && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <form 
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <form
             onSubmit={handleAddMemberSubmit}
-            className="bg-surface-container-lowest rounded-3xl max-w-md w-full p-6 shadow-2xl border border-surface-container-high space-y-4"
+            className="lp-rv-card rounded-3xl max-w-md w-full p-6 border border-[var(--rv-rim)] space-y-4"
           >
             <div className="flex items-center justify-between border-b border-surface-container pb-3">
               <div className="flex items-center gap-2.5">
@@ -3056,8 +3087,8 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   </p>
                 </div>
               </div>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => {
                   setAddMemberModal(false);
                   setMemberSearchQuery('');
@@ -3072,7 +3103,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
             </div>
 
             {addMemberError && (
-              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+              <div className="p-2.5 rounded-xl bg-[var(--lp-danger-soft)] border border-[var(--lp-danger)]/30 text-[var(--lp-danger)] text-xs flex items-center gap-2">
                 <span className="material-symbols-outlined text-[16px]">error</span>
                 <span>{addMemberError}</span>
               </div>
@@ -3092,7 +3123,7 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                     required
                     value={memberSearchQuery}
                     onChange={(e) => handleMemberSearchChange(e.target.value)}
-                    placeholder="Search by @username or name..."
+                    placeholder="Search by @username or name…"
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container-low border border-surface-container text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 font-code-sm"
                   />
                 </div>
@@ -3177,26 +3208,24 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                   <button
                     type="button"
                     onClick={() => setAddMemberRole('member')}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      addMemberRole === 'member'
-                        ? 'border-2 border-primary bg-primary/5 shadow-2xs'
-                        : 'border-surface-container bg-surface-container-low text-on-surface-variant'
-                    }`}
+                    className={`p-2.5 rounded-xl border text-left transition-colors duration-150 ${addMemberRole === 'member'
+                      ? 'border-2 border-primary bg-primary/5 shadow-2xs'
+                      : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+                      }`}
                   >
-                    <p className="text-xs font-bold text-on-surface">👤 Member</p>
-                    <p className="text-[10px] text-on-surface-variant mt-0.5">Chat, video calls & reactions</p>
+                    <p className="text-xs font-bold text-on-surface">Member</p>
+                    <p className="text-[10px] text-on-surface-variant mt-0.5">Chat & video calls</p>
                   </button>
                   <button
                     type="button"
                     onClick={() => setAddMemberRole('admin')}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      addMemberRole === 'admin'
-                        ? 'border-2 border-primary bg-primary/5 shadow-2xs'
-                        : 'border-surface-container bg-surface-container-low text-on-surface-variant'
-                    }`}
+                    className={`p-2.5 rounded-xl border text-left transition-colors duration-150 ${addMemberRole === 'admin'
+                      ? 'border-2 border-primary bg-primary/5 shadow-2xs'
+                      : 'border-surface-container bg-surface-container-low text-on-surface-variant'
+                      }`}
                   >
-                    <p className="text-xs font-bold text-on-surface">🛡️ Admin</p>
-                    <p className="text-[10px] text-on-surface-variant mt-0.5">Manage members & AI agent pool</p>
+                    <p className="text-xs font-bold text-on-surface">Admin</p>
+                    <p className="text-[10px] text-on-surface-variant mt-0.5">Manage squad members</p>
                   </button>
                 </div>
               </div>
@@ -3221,17 +3250,19 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
                 disabled={isSearchingUser}
                 className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-xs font-semibold shadow-xs hover:bg-primary-container transition-colors flex items-center gap-1.5"
               >
-                {isSearchingUser ? (
-                  <>
-                    <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
-                    <span>Adding...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-[15px]">person_add</span>
-                    <span>Add to Squad</span>
-                  </>
-                )}
+                <span className="whitespace-nowrap flex items-center gap-1.5">
+                  {isSearchingUser ? (
+                    <>
+                      <span className="material-symbols-outlined text-[15px] animate-spin motion-reduce:animate-none">progress_activity</span>
+                      <span>Adding…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[15px]">person_add</span>
+                      <span>Add Member</span>
+                    </>
+                  )}
+                </span>
               </button>
             </div>
           </form>
@@ -3240,31 +3271,27 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
       {/* MODAL: ARBITRATE ARCHITECTURE */}
       {arbitrateModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-xl w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
-            <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-secondary">
-                  <span className="material-symbols-outlined text-[20px]">gavel</span>
-                </div>
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Consensus Matrix & Architectural Trade-offs
-                </h3>
-              </div>
-              <button 
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="lp-rv-card rounded-2xl max-w-xl w-full p-space-lg border border-[var(--rv-rim)] space-y-space-md">
+            <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-space-sm">
+              <h3 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-[var(--lp-agent)]">gavel</span>
+                <span>Consensus Matrix & Architectural Trade-offs</span>
+              </h3>
+              <button
                 onClick={() => setArbitrateModal(false)}
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-[var(--lp-muted)] hover:text-[var(--lp-ink)]"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
             </div>
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-on-surface">
+            <div className="p-3 rounded-xl bg-[var(--lp-warn-soft)] border border-[var(--lp-warn)]/30 text-xs text-[var(--lp-ink)]">
               Architecture arbitration backend is not connected yet.
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-surface-container">
-              <button 
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--lp-line)]">
+              <button
                 onClick={() => setArbitrateModal(false)}
-                className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md"
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] border border-[var(--lp-line-2)] text-[var(--lp-ink)] text-xs font-medium"
               >
                 Close
               </button>
@@ -3275,56 +3302,52 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
 
       {/* MODAL: SECURITY & ENCRYPTION */}
       {showSecurityModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-md w-full p-space-lg shadow-2xl border border-surface-container-high space-y-space-md">
-            <div className="flex items-center justify-between border-b border-surface-container pb-space-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl glass-icon-badge flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-[20px]">verified_user</span>
-                </div>
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
-                  Security & Data Privacy
-                </h3>
-              </div>
-              <button 
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="lp-rv-card rounded-2xl max-w-md w-full p-space-lg border border-[var(--rv-rim)] space-y-space-md">
+            <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-space-sm">
+              <h3 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-[var(--lp-agent)]">verified_user</span>
+                <span>Security & Data Privacy</span>
+              </h3>
+              <button
                 onClick={() => setShowSecurityModal(false)}
-                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-[var(--lp-muted)] hover:text-[var(--lp-ink)]"
               >
                 <span className="material-symbols-outlined text-[19px]">close</span>
               </button>
             </div>
-            <div className="space-y-2.5 text-body-sm text-on-surface">
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-primary">Transport Encryption</p>
-                <p className="text-on-surface-variant text-[12px]">Client-server connections use HTTPS / WSS via Supabase.</p>
+            <div className="space-y-2.5 text-xs text-[var(--lp-ink)]">
+              <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] space-y-1">
+                <p className="font-semibold text-[var(--lp-agent)]">Transport Encryption</p>
+                <p className="text-[var(--lp-muted)] text-[12px]">Client-server connections use HTTPS / WSS via Supabase.</p>
               </div>
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
-                <p className="font-semibold text-amber-900">End-to-End Encryption (E2EE) · Not Connected</p>
-                <p className="text-on-surface-variant text-[12px]">Client-side E2EE key exchange is not implemented yet. Messages are stored server-side in PostgreSQL.</p>
+              <div className="p-3 rounded-xl bg-[var(--lp-warn-soft)] border border-[var(--lp-warn)]/30 space-y-1">
+                <p className="font-semibold text-[var(--lp-warn)]">End-to-End Encryption (E2EE) · Not Connected</p>
+                <p className="text-[var(--lp-muted)] text-[12px]">Client-side E2EE key exchange is not implemented yet. Messages are stored server-side in PostgreSQL.</p>
               </div>
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container space-y-1">
-                <p className="font-semibold text-primary">
+              <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] space-y-1">
+                <p className="font-semibold text-[var(--lp-agent)]">
                   AI Orchestration Service · {(() => {
                     const h = store.getSystemHealth ? store.getSystemHealth() : null;
                     if (h?.orchestratorStatus === 'online') return 'Online';
                     if (h?.orchestratorStatus === 'unavailable') return 'Unavailable';
-                    return 'Checking...';
+                    return 'Checking…';
                   })()}
                 </p>
-                <p className="text-on-surface-variant text-[12px]">
+                <p className="text-[var(--lp-muted)] text-[12px]">
                   {(() => {
                     const h = store.getSystemHealth ? store.getSystemHealth() : null;
                     if (h?.orchestratorStatus === 'online') return 'Server-side AI orchestration pipeline is active with autonomous agent deliberation.';
                     if (h?.orchestratorStatus === 'unavailable') return 'AI agent orchestration backend is currently unreachable.';
-                    return 'Checking AI orchestration backend connectivity...';
+                    return 'Checking AI orchestration backend connectivity…';
                   })()}
                 </p>
               </div>
             </div>
             <div className="flex justify-end pt-1">
-              <button 
+              <button
                 onClick={() => setShowSecurityModal(false)}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors"
+                className="px-4 py-2 rounded-xl bg-[var(--lp-agent)] text-[var(--lp-on-agent)] text-xs font-semibold shadow-xs hover:bg-[var(--lp-agent-2)] transition-colors duration-150"
               >
                 Close
               </button>
@@ -3341,14 +3364,14 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
         />
       )}
 
-      {/* MODAL: CREATE NEW SQUAD (BECOME 👑 OWNER) */}
+      {/* MODAL: CREATE NEW SQUAD (BECOME OWNER) */}
       {showCreateSquadModal && (
         <CreateSquadModal
           isOpen={showCreateSquadModal}
           onClose={() => setShowCreateSquadModal(false)}
           onSquadCreated={(newId) => {
             setSelectedChat(newId);
-            showToastFeedback('Squad created successfully! You are the 👑 Owner.');
+            showToastFeedback('Squad created successfully! You are the Owner.');
           }}
         />
       )}
@@ -3443,11 +3466,10 @@ export default function AccidentDetectionChat({ onNavigateCalls, requestedChatId
       {/* TOAST NOTIFICATION FEEDBACK */}
       {showToast && (
         <div
-          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-2xl border text-xs font-medium flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2 duration-150 ${
-            toastVariant === 'error'
-              ? 'bg-error-container text-on-error-container border-error/30'
-              : 'bg-primary text-on-primary border-primary-container'
-          }`}
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-2xl border text-xs font-medium flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-2 duration-150 ${toastVariant === 'error'
+            ? 'bg-error-container text-on-error-container border-error/30'
+            : 'bg-primary text-on-primary border-primary-container'
+            }`}
         >
           <span className="material-symbols-outlined text-[17px]">
             {toastVariant === 'error' ? 'error' : 'check_circle'}

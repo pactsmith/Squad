@@ -86,13 +86,13 @@ export default function RightContextualPanel({
       {/* Backdrop on smaller screens */}
       <div
         onClick={onClose}
-        className="fixed inset-0 bg-black/20 z-30 xl:hidden pl-[68px]"
+        className="fixed inset-0 bg-black/20 z-30 xl:hidden"
         aria-hidden="true"
       />
 
       <aside
         style={{ width: `${rightDrawerWidth}px` }}
-        className="relative max-w-[calc(100vw-88px)] flex-shrink-0 plum-pod rounded-3xl h-full overflow-y-auto flex flex-col shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 select-none"
+        className="relative max-w-[calc(100vw-88px)] flex-shrink-0 bg-[var(--lp-bg)] border border-[var(--lp-line)] rounded-3xl h-full overflow-y-auto flex flex-col shadow-xl xl:shadow-none z-40 fixed xl:relative right-0 top-0 bottom-0 select-none"
       >
         {/* Resize Handle (Left Border) */}
         <div
@@ -106,15 +106,14 @@ export default function RightContextualPanel({
           <div className={`w-0.5 h-10 rounded-full transition-colors ${isDraggingRight ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
         </div>
         {/* Drawer Header with Core Tabs (Contact Info for direct, Squad tabs for groups) */}
-        <div className="p-3 border-b border-white/[0.1] flex items-center justify-between bg-white/[0.04] backdrop-blur-xl sticky top-0 z-10">
+        <div className="p-3 border-b border-[var(--lp-line)] flex items-center justify-between bg-[var(--lp-bg)] sticky top-0 z-10">
           <div className="flex items-center gap-1.5 p-0.5 overflow-x-auto no-scrollbar">
             <button
               onClick={() => setActiveTab('info')}
-              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                activeTab === 'info'
-                  ? 'glass-icon-btn-active font-semibold shadow-xs'
-                  : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-colors duration-150 flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${activeTab === 'info'
+                ? 'glass-icon-btn-active font-semibold shadow-xs'
+                : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                }`}
             >
               <span className="material-symbols-outlined text-[16px]">{chat.type === 'direct' ? 'person' : 'group'}</span>
               <span>{chat.type === 'direct' ? 'Contact Info' : 'Squad Info'}</span>
@@ -123,22 +122,20 @@ export default function RightContextualPanel({
               <>
                 <button
                   onClick={() => setActiveTab('activity')}
-                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                    activeTab === 'activity'
-                      ? 'glass-icon-btn-active font-semibold shadow-xs'
-                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-colors duration-150 flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${activeTab === 'activity'
+                    ? 'glass-icon-btn-active font-semibold shadow-xs'
+                    : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                    }`}
                 >
                   <span className="material-symbols-outlined text-[16px]">insights</span>
                   <span>AI Activity</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('agents')}
-                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-all flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
-                    activeTab === 'agents'
-                      ? 'glass-icon-btn-active font-semibold shadow-xs'
-                      : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl font-label-md text-label-md transition-colors duration-150 flex items-center gap-1.5 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${activeTab === 'agents'
+                    ? 'glass-icon-btn-active font-semibold shadow-xs'
+                    : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
+                    }`}
                 >
                   <span className="material-symbols-outlined text-[16px]">smart_toy</span>
                   <span>Agents</span>
@@ -204,11 +201,11 @@ export default function RightContextualPanel({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
+                  <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                     {chat.type === 'group' ? `Human Members (${(chat.humans || []).length})` : `Participants (${(chat.humans || []).length})`}
                   </h4>
                   {chat.type === 'group' && chat.governance?.adminOnlyMessaging && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-900 font-code-sm text-[9px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] border border-[var(--lp-warn)]/30 text-[9px] font-semibold">
                       Broadcast
                     </span>
                   )}
@@ -267,12 +264,14 @@ export default function RightContextualPanel({
                             {/* Role badge: Strictly for group squads. Hidden in direct chats. */}
                             {chat.type === 'group' && (
                               isMemberOwner ? (
-                                <span className="px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-900 font-code-sm text-[9px] font-bold flex items-center gap-0.5">
-                                  <span>👑</span> Owner
+                                <span className="px-1.5 py-0.2 rounded bg-[var(--lp-warn-soft)] border border-[var(--lp-warn)]/30 text-[var(--lp-warn)] text-[10px] font-medium flex items-center gap-0.5">
+                                  <span className="material-symbols-outlined text-[12px]">workspace_premium</span>
+                                  <span>Owner</span>
                                 </span>
                               ) : member.isAdmin ? (
-                                <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-primary font-code-sm text-[9px] font-semibold flex items-center gap-0.5">
-                                  <span>🛡️</span> Admin
+                                <span className="px-1.5 py-0.2 rounded bg-[var(--lp-agent-soft)] border border-[var(--lp-agent)]/30 text-[var(--lp-agent)] text-[10px] font-medium flex items-center gap-0.5">
+                                  <span className="material-symbols-outlined text-[12px]">shield</span>
+                                  <span>Admin</span>
                                 </span>
                               ) : (
                                 <span className="px-1.5 py-0.2 rounded bg-surface-container/70 text-on-surface-variant font-code-sm text-[9px]">
@@ -284,10 +283,10 @@ export default function RightContextualPanel({
                           <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
                             {chat.type === 'direct'
                               ? (member.online ? (
-                                  <span className="text-primary font-medium">Active now</span>
-                                ) : (
-                                  formatLastSeen(member.lastSeenAt)
-                                ))
+                                <span className="text-primary font-medium">Active now</span>
+                              ) : (
+                                formatLastSeen(member.lastSeenAt)
+                              ))
                               : member.role}
                           </p>
                         </div>
@@ -348,7 +347,7 @@ export default function RightContextualPanel({
 
                             {activeMemberMenuId === member?.id && (
                               <div
-                                className="absolute right-0 top-8 z-30 w-48 bg-surface-container-lowest rounded-xl shadow-xl border border-surface-container-high p-1 text-body-sm font-label-md space-y-0.5"
+                                className="absolute right-0 top-8 z-30 w-48 bg-[var(--lp-raised-2)] rounded-xl shadow-md border border-[var(--lp-line-2)] p-1 text-body-sm font-label-md space-y-0.5"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {!isMemberOwner && (
@@ -386,10 +385,10 @@ export default function RightContextualPanel({
                                         }
                                       });
                                     }}
-                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-surface-container text-amber-900 text-[12px] flex items-center gap-2"
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--lp-raised)] text-[var(--lp-warn)] text-[12px] flex items-center gap-2"
                                   >
                                     <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
-                                    <span>Transfer Ownership</span>
+                                    <span className="whitespace-nowrap">Transfer Ownership</span>
                                   </button>
                                 )}
 
@@ -414,7 +413,7 @@ export default function RightContextualPanel({
                                     className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-error-container/40 text-error text-[12px] flex items-center gap-2 border-t border-surface-container-low"
                                   >
                                     <span className="material-symbols-outlined text-[16px]">person_remove</span>
-                                    <span>Remove from Squad</span>
+                                    <span className="whitespace-nowrap">Remove from Squad</span>
                                   </button>
                                 )}
                               </div>
@@ -432,12 +431,12 @@ export default function RightContextualPanel({
             {chat.type === 'group' && (
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-headline-sm text-label-md text-on-surface uppercase tracking-wider font-semibold">
+                  <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                     MCP Gateways ({connectedTools.length})
                   </h4>
                   <button
                     onClick={() => setShowConnectMcpModal(true)}
-                    className="glass-icon-btn px-2.5 py-1 rounded-xl text-primary font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shadow-xs"
+                    className="glass-icon-btn px-2.5 py-1 rounded-xl text-[var(--lp-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-xs"
                     title="Connect MCP Platform"
                   >
                     <span className="material-symbols-outlined text-[15px]">add_link</span>
@@ -446,7 +445,7 @@ export default function RightContextualPanel({
                 </div>
 
                 {connectedTools.length === 0 ? (
-                  <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-2">
+                  <div className="p-3.5 rounded-xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] text-center space-y-2">
                     <div className="w-8 h-8 rounded-xl glass-icon-badge mx-auto text-primary flex items-center justify-center shadow-xs">
                       <span className="material-symbols-outlined text-[18px]">extension</span>
                     </div>
@@ -518,16 +517,16 @@ export default function RightContextualPanel({
               const sysHealth = store.getSystemHealth ? store.getSystemHealth() : { status: 'unknown', orchestratorStatus: 'unknown' };
               const lastRouting = chat?.lastRoutingResult;
 
-              let dotClass = 'bg-slate-400';
-              let badgeText = 'Checking...';
-              let descText = 'Checking AI agent orchestration connectivity...';
+              let dotClass = 'bg-[var(--lp-muted)]';
+              let badgeText = 'Checking…';
+              let descText = 'Checking AI agent orchestration connectivity…';
 
               if (sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable') {
-                dotClass = 'bg-rose-500';
+                dotClass = 'bg-[var(--lp-danger)]';
                 badgeText = 'Unavailable';
                 descText = 'AI agent orchestration backend is currently unreachable. Autonomous agent responses and routing are temporarily unavailable.';
               } else if (sysHealth.status === 'healthy') {
-                dotClass = 'bg-emerald-500';
+                dotClass = 'bg-[var(--lp-ok)]';
                 badgeText = 'Online · Active';
                 if (lastRouting?.routingStatus === 'routed' && lastRouting?.selectedAgentIds?.length > 0) {
                   descText = `Last message routed to ${lastRouting.selectedAgentIds.join(', ')}. Intent: ${lastRouting.classification?.intent || 'query'}.`;
@@ -561,7 +560,7 @@ export default function RightContextualPanel({
             {/* Activity Timeline */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+                <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                   AI Activity Timeline
                 </h4>
                 {(() => {
@@ -610,12 +609,12 @@ export default function RightContextualPanel({
                             {act.type === 'router_analyze'
                               ? 'alt_route'
                               : act.type === 'tool_use'
-                              ? 'extension'
-                              : act.type === 'task_complete'
-                              ? 'task_alt'
-                              : act.type === 'session_end'
-                              ? 'check_circle'
-                              : identity.icon}
+                                ? 'extension'
+                                : act.type === 'task_complete'
+                                  ? 'task_alt'
+                                  : act.type === 'session_end'
+                                    ? 'check_circle'
+                                    : identity.icon}
                           </span>
                         </div>
 
@@ -651,7 +650,7 @@ export default function RightContextualPanel({
             {/* Connected Tools Available to Agents */}
             <div className="pt-2 border-t border-surface-container">
               <div className="flex items-center justify-between mb-1.5">
-                <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+                <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                   Connected Tools (MCP)
                 </h4>
                 <button
@@ -711,16 +710,16 @@ export default function RightContextualPanel({
               const isHealthy = sysHealth.status === 'healthy' || sysHealth.orchestratorStatus === 'online';
               const isUnavail = sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable';
 
-              const teamDot = isHealthy ? 'bg-emerald-500 animate-pulse' : isUnavail ? 'bg-rose-500' : 'bg-amber-400';
-              const teamStatus = isHealthy ? 'AI Online · Active' : isUnavail ? 'AI Unavailable' : 'Connecting...';
+              const teamDot = isHealthy ? 'bg-[var(--lp-ok)] motion-safe:animate-pulse' : isUnavail ? 'bg-[var(--lp-danger)]' : 'bg-[var(--lp-warn)]';
+              const teamStatus = isHealthy ? 'AI Online · Active' : isUnavail ? 'AI Unavailable' : 'Connecting…';
 
               return (
-                <div className="p-3.5 rounded-2xl bg-surface-container-low border border-surface-container space-y-2">
+                <div className="p-3.5 rounded-2xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-label-sm font-label-sm uppercase tracking-wider text-outline font-semibold">
-                      AI AGENTS &amp; ORCHESTRATION
+                    <span className="text-xs text-[var(--lp-muted)] font-semibold">
+                      AI AGENTS &amp; Orchestration
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[10px] font-semibold flex items-center gap-1.5 border border-surface-container-high">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--lp-raised)] text-[var(--lp-muted)] font-code-sm text-[10px] font-semibold flex items-center gap-1.5 border border-[var(--lp-line-2)]">
                       <span className={`w-1.5 h-1.5 rounded-full ${teamDot}`} />
                       <span>{teamStatus}</span>
                     </span>
@@ -728,28 +727,27 @@ export default function RightContextualPanel({
 
                   {/* Workspace Router Card */}
                   <div className="flex items-start gap-3 pt-1">
-                    <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center flex-shrink-0 shadow-xs">
+                    <div className="w-10 h-10 rounded-xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] text-[var(--lp-agent)] flex items-center justify-center flex-shrink-0 shadow-xs">
                       <span className="material-symbols-outlined text-[22px]">hub</span>
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <h4 className="font-headline-sm text-body-sm font-semibold text-on-surface">
+                        <h4 className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)]">
                           Workspace Router
                         </h4>
-                        <span className={`px-1.5 py-0.2 rounded font-code-sm text-[9px] font-semibold ${
-                          isHealthy ? 'bg-emerald-500/15 text-emerald-800 border border-emerald-500/30' : 'bg-surface-container text-on-surface-variant'
-                        }`}>
+                        <span className={`px-1.5 py-0.5 rounded font-code-sm text-[9px] font-semibold ${isHealthy ? 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30' : 'bg-[var(--lp-raised)] text-[var(--lp-muted)] border border-[var(--lp-line)]'
+                          }`}>
                           {isHealthy ? 'ROUTER · ONLINE' : 'ROUTER'}
                         </span>
                       </div>
-                      <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                      <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">
                         {isHealthy
                           ? 'Autonomous turn-taking orchestrator routes messages to specialists.'
                           : isUnavail
                             ? 'AI agent orchestration backend is currently unreachable.'
-                            : 'Checking orchestrator connectivity...'}
+                            : 'Checking orchestrator connectivity…'}
                       </p>
-                      <p className="font-code-sm text-[10px] text-on-surface-variant mt-1 font-medium">
+                      <p className="font-code-sm text-[10px] text-[var(--lp-muted)] mt-1 font-medium">
                         {permanentAgents.length} agent{permanentAgents.length === 1 ? '' : 's'} assigned to this squad
                       </p>
                     </div>
@@ -762,10 +760,10 @@ export default function RightContextualPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+                  <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                     Assigned Agents
                   </h4>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                  <p className="text-[11px] text-[var(--lp-muted)]">
                     Specialists participating in squad orchestration
                   </p>
                 </div>
@@ -815,7 +813,7 @@ export default function RightContextualPanel({
                     return (
                       <div
                         key={agentId}
-                        className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container/80 flex items-center justify-between gap-2.5 transition-all"
+                        className="p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] flex items-center justify-between gap-2.5 transition-colors duration-150"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div
@@ -847,18 +845,18 @@ export default function RightContextualPanel({
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <div className="flex flex-col items-end gap-0.5">
                             {isLiveOnline ? (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-emerald-500/15 text-emerald-800 border border-emerald-500/30">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--lp-ok)] animate-pulse motion-reduce:animate-none" />
                                 <span>ONLINE</span>
                               </span>
                             ) : sysHealth.status === 'unavailable' || sysHealth.orchestratorStatus === 'unavailable' ? (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-rose-500/15 text-rose-800 border border-rose-500/30">
-                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-[var(--lp-danger-soft)] text-[var(--lp-danger)] border border-[var(--lp-danger)]/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--lp-danger)]" />
                                 <span>OFFLINE</span>
                               </span>
                             ) : (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-amber-500/15 text-amber-800 border border-amber-500/30">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold flex items-center gap-1 bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] border border-[var(--lp-warn)]/30">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--lp-warn)] animate-pulse motion-reduce:animate-none" />
                                 <span>STANDBY</span>
                               </span>
                             )}
@@ -897,10 +895,10 @@ export default function RightContextualPanel({
               {/* Administrative action: Manage Agent Pool */}
               <button
                 onClick={onOpenManagePool}
-                className="w-full mt-2 py-2 px-3 rounded-xl glass-icon-btn text-primary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none cursor-pointer"
+                className="w-full mt-2 py-2 px-3 rounded-xl bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-agent)] border border-[var(--lp-line-2)] font-medium text-xs flex items-center justify-center gap-1.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[17px]">settings</span>
-                <span>Manage Agent Pool &amp; Settings →</span>
+                <span className="whitespace-nowrap">Manage Agent Pool &amp; Settings</span>
               </button>
             </div>
 
@@ -908,7 +906,7 @@ export default function RightContextualPanel({
             {candidateAgents.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-surface-container">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider text-[11px]">
+                  <h4 className="font-headline-sm text-xs text-[var(--lp-muted)] font-semibold">
                     Available Agents to Add ({candidateAgents.length})
                   </h4>
                 </div>
@@ -923,7 +921,7 @@ export default function RightContextualPanel({
                     return (
                       <div
                         key={agent.id}
-                        className="p-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container-low border border-surface-container/70 flex items-center justify-between gap-2 transition-all"
+                        className="p-2 rounded-xl bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] border border-[var(--lp-line)] flex items-center justify-between gap-2 transition-colors duration-150"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <div
@@ -962,7 +960,7 @@ export default function RightContextualPanel({
             {templateOnlyAgents.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-surface-container">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider text-[11px]">
+                  <h4 className="font-headline-sm text-xs text-[var(--lp-muted)] font-semibold">
                     Catalog Templates ({templateOnlyAgents.length})
                   </h4>
                   <span className="text-[10px] text-on-surface-variant/80">Preview only</span>
@@ -1007,21 +1005,21 @@ export default function RightContextualPanel({
             <div className="space-y-2 pt-2 border-t border-surface-container">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+                  <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                     Specialists
                   </h4>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                  <p className="text-[11px] text-[var(--lp-muted)]">
                     On-demand specialists invoked during deliberation
                   </p>
                 </div>
               </div>
 
               {temporaryAgents.length === 0 ? (
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-surface-container text-center space-y-1">
-                  <p className="font-medium text-body-sm text-on-surface text-[12px]">
+                <div className="p-3.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-center space-y-1">
+                  <p className="font-medium text-[var(--lp-ink)] text-[12px]">
                     No temporary specialists currently attached.
                   </p>
-                  <p className="text-body-sm text-on-surface-variant text-[11px]">
+                  <p className="text-[var(--lp-muted)] text-[11px]">
                     Specialists can be invoked on-demand via mentions or workflow steps.
                   </p>
                 </div>
@@ -1033,7 +1031,7 @@ export default function RightContextualPanel({
                     return (
                       <div
                         key={specId}
-                        className="p-3 rounded-xl bg-surface-container-low border border-teal-200/60 shadow-xs space-y-2"
+                        className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line-2)] shadow-xs space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1078,8 +1076,8 @@ export default function RightContextualPanel({
                         </div>
 
                         <div className="pt-2 border-t border-surface-container/60 flex items-center justify-between text-code-sm text-[10px]">
-                          <span className="text-on-surface-variant flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-teal-600" />
+                          <span className="text-[var(--lp-muted)] flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--lp-ok)]" />
                             <span>● Invoked for this task</span>
                           </span>
                           <span className="text-primary font-medium">Invoked by Router</span>

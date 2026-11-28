@@ -1,0 +1,156 @@
+.dock {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.bar {
+  --w: 0px;
+  position: relative;
+  width: var(--w);
+  height: 44px;
+  border-radius: 22px;
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 14px 36px -10px rgba(0, 0, 0, 0.72),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.beam {
+  --x: 0px;
+  position: absolute;
+  left: var(--x);
+  bottom: 36px;
+  width: 320px;
+  height: 180px;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.rimlight {
+  --x: 0px;
+  --w: 0px;
+  position: absolute;
+  left: var(--x);
+  top: -1px;
+  width: var(--w);
+  height: 2px;
+  border-radius: 2px;
+  background: radial-gradient(closest-side, rgba(255, 122, 85, 0.9), rgba(255, 122, 85, 0));
+  pointer-events: none;
+}
+
+.pill {
+  --x: 0px;
+  --w: 0px;
+  position: absolute;
+  left: var(--x);
+  top: 4px;
+  width: var(--w);
+  height: 34px;
+  border-radius: 17px;
+  pointer-events: none;
+}
+
+.active {
+  background: #23232a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.65);
+  transition: opacity 0.18s ease;
+}
+
+.caustic {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.hover {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.2px dashed rgba(255, 255, 255, 0.22);
+  opacity: 0;
+}
+
+.tablist {
+  position: relative;
+  height: 100%;
+}
+
+.tab {
+  --x: 0px;
+  --w: 0px;
+  position: absolute;
+  left: var(--x);
+  top: 0;
+  width: var(--w);
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: #8e8e95;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  outline: none;
+}
+
+.tab:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 4px -2px;
+  border-radius: 18px;
+  outline: 2px solid #ff7a55;
+  pointer-events: none;
+}
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.probeTab {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.probeIcon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam,
+  .active {
+    transition: none;
+  }
+}

@@ -321,7 +321,7 @@ export default function ComparisonAndSplit({ comparisonRef }) {
             {STACK_ITEMS.map((item) => (
               <span
                 key={item}
-                className="rounded-full border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-btn-bg)] px-4 py-1.5 text-xs font-medium text-[color:var(--lp-sky-hero-ink)] backdrop-blur-sm"
+                className="rounded-full border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-nav-bg)] px-4 py-1.5 text-xs font-medium text-[color:var(--lp-sky-hero-ink)]"
               >
                 {item}
               </span>

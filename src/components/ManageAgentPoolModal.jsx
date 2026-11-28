@@ -54,6 +54,14 @@ export default function ManageAgentPoolModal({
   const [settingsError, setSettingsError] = useState(initialSettingsError);
 
   useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     if (!chat?.id || chat.type === 'direct' || initialOrchestrationSettings !== null) return;
     let isMounted = true;
     setIsLoadingSettings(true);
@@ -136,60 +144,70 @@ export default function ManageAgentPoolModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-space-lg shadow-2xl border border-surface-container-high space-y-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="lp-rv-card rounded-2xl max-w-lg w-full p-space-lg border border-[var(--rv-rim)] space-y-4"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-surface-container pb-3">
+        <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl glass-icon-badge text-primary flex items-center justify-center shadow-xs">
+            <span className="w-9 h-9 rounded-xl glass-icon-badge text-[var(--lp-agent)] flex items-center justify-center shadow-xs" aria-hidden="true">
               <span className="material-symbols-outlined text-[20px]">manage_accounts</span>
-            </div>
+            </span>
             <div>
-              <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
+              <h3 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">
                 Manage Workspace Agents
               </h3>
-              <p className="font-code-sm text-[11px] text-on-surface-variant">
+              <p className="text-[11px] text-[var(--lp-muted)]">
                 {chat.title} · Orchestration Settings &amp; Display Templates
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+            aria-label="Close Manage Workspace Agents modal"
+            className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-[var(--lp-muted)] hover:text-[var(--lp-ink)] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] focus-visible:outline-none"
           >
             <span className="material-symbols-outlined text-[19px]">close</span>
           </button>
         </div>
 
         {/* Informative Guidance */}
-        <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 flex items-start gap-2.5 text-body-sm">
-          <span className="material-symbols-outlined text-primary text-[18px] mt-0.5">smart_toy</span>
-          <p className="text-on-surface-variant text-[12px] leading-relaxed">
-            Select specialists to include in this squad's orchestration pool. Active agents automatically participate when addressed with mentions or matching relevant domain problems.
+        <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] flex items-start gap-2.5 text-xs">
+          <span className="material-symbols-outlined text-[var(--lp-agent)] text-[18px] mt-0.5">smart_toy</span>
+          <p className="text-[var(--lp-muted)] text-[12px] leading-relaxed">
+            Select specialists to include in this squad’s orchestration pool. Active agents automatically participate when addressed with mentions or matching relevant domain problems.
           </p>
         </div>
 
         {/* Content lists */}
         <div className="max-h-[400px] overflow-y-auto space-y-4 pr-1">
           {/* Orchestration Settings (squad_agent_settings) */}
-          <div className="space-y-2 pb-3 border-b border-surface-container">
+          <div className="space-y-2 pb-3 border-b border-[var(--lp-line)]">
             <div className="flex items-center justify-between">
-              <span className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+              <span className="text-xs text-[var(--lp-ink)] font-semibold">
                 Squad Agent Settings
               </span>
-              <span className="font-code-sm text-[10px] text-on-surface-variant">
-                {isLoadingSettings ? 'Loading...' : settingsTableMissing ? 'Table missing' : 'Owners/Admins only'}
+              <span className="text-[10px] text-[var(--lp-muted)]">
+                {isLoadingSettings ? 'Loading…' : settingsTableMissing ? 'Table missing' : 'Owners/Admins only'}
               </span>
             </div>
 
             {settingsTableMissing && (
-              <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-[11px] text-on-surface-variant">
-                The <code>squad_agent_settings</code> table is not deployed on this database yet. Apply proposed migrations 013–014 to persist settings.
+              <div className="p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[11px] text-[var(--lp-muted)]">
+                The <code>squad_agent_settings</code> table is not deployed on this database yet. Apply proposed migrations 013 and 014 to persist settings.
               </div>
             )}
 
             {settingsError && (
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] text-rose-700">
+              <div className="p-2.5 rounded-xl bg-[var(--lp-danger-soft)] border border-[var(--lp-danger)]/30 text-[11px] text-[var(--lp-danger)]">
                 {settingsError}
               </div>
             )}
@@ -208,7 +226,7 @@ export default function ManageAgentPoolModal({
                 return (
                   <div
                     key={agentId}
-                    className="p-2.5 rounded-xl bg-surface-container-low/70 border border-surface-container flex items-center justify-between gap-3"
+                    className="p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
@@ -220,17 +238,17 @@ export default function ManageAgentPoolModal({
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <span className="font-headline-sm text-body-sm font-semibold text-on-surface truncate block">
+                        <span className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)] truncate block">
                           {agent?.name || agentId}
                         </span>
-                        <span className="font-code-sm text-[10px] text-on-surface-variant">
+                        <span className="font-mono text-[10px] text-[var(--lp-muted)]">
                           {agentId}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2.5 flex-shrink-0">
-                      <label className="inline-flex items-center gap-1.5 text-[11px] text-on-surface cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--lp-ink-2)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={Boolean(setting.enabled)}
@@ -239,7 +257,7 @@ export default function ManageAgentPoolModal({
                           onChange={(e) =>
                             updateOrchestrationSetting(agentId, { enabled: e.target.checked })
                           }
-                          className="w-4 h-4 rounded text-primary focus:ring-primary disabled:opacity-50"
+                          className="w-4 h-4 rounded accent-[var(--lp-agent)] focus:ring-[var(--lp-agent)] disabled:opacity-50"
                         />
                         <span>Enabled</span>
                       </label>
@@ -251,7 +269,7 @@ export default function ManageAgentPoolModal({
                         onChange={(e) =>
                           updateOrchestrationSetting(agentId, { chattiness: e.target.value })
                         }
-                        className="px-2 py-1 rounded-lg bg-surface-container-lowest border border-surface-container-high text-[11px] text-on-surface font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50"
+                        className="px-2 py-1 rounded-lg bg-[var(--lp-raised)] border border-[var(--lp-line-2)] text-[11px] text-[var(--lp-ink)] font-medium focus:outline-none focus:ring-2 focus:ring-[var(--lp-agent)]/40 disabled:opacity-50"
                       >
                         {CHATTINESS_LEVELS.map((level) => (
                           <option key={level} value={level}>
@@ -269,16 +287,16 @@ export default function ManageAgentPoolModal({
           {/* Permanent Agents (Checked) */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="font-headline-sm text-label-md text-on-surface font-semibold uppercase tracking-wider">
+              <span className="text-xs text-[var(--lp-ink)] font-semibold">
                 Selected Templates ({permanentList.length})
               </span>
-              <span className="font-code-sm text-[11px] text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-full font-medium">
+              <span className="text-[11px] text-[var(--lp-muted)] bg-[var(--lp-sunken)] border border-[var(--lp-line)] px-2 py-0.5 rounded-full font-medium">
                 Template roster
               </span>
             </div>
 
             {permanentList.length === 0 ? (
-              <p className="text-body-sm text-on-surface-variant text-[12px] p-3 rounded-xl bg-surface-container-low text-center italic">
+              <p className="text-[var(--lp-muted)] text-[12px] p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-center italic">
                 No agent templates selected. Pick display templates below if desired.
               </p>
             ) : (
@@ -289,7 +307,7 @@ export default function ManageAgentPoolModal({
                     <div
                       key={agent.id}
                       onClick={() => toggleAgent(agent.id)}
-                      className="p-3 rounded-xl bg-surface-container-low/70 border border-primary/30 flex items-center justify-between gap-3 cursor-pointer hover:bg-surface-container transition-all"
+                      className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-agent)]/40 flex items-center justify-between gap-3 cursor-pointer hover:bg-[var(--lp-raised-2)] transition-colors duration-150"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
@@ -300,7 +318,7 @@ export default function ManageAgentPoolModal({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-headline-sm text-body-sm font-semibold text-on-surface truncate">
+                            <span className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)] truncate">
                               {agent.name}
                             </span>
                             <span
@@ -310,14 +328,14 @@ export default function ManageAgentPoolModal({
                               TEMPLATE
                             </span>
                           </div>
-                          <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                          <p className="text-[11px] text-[var(--lp-muted)] truncate">
                             {agent.role}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 flex-shrink-0">
-                        <span className="w-5 h-5 rounded-md bg-primary text-on-primary flex items-center justify-center text-xs shadow-xs">
+                        <span className="w-5 h-5 rounded-md bg-[var(--lp-agent)] text-[var(--lp-on-agent)] flex items-center justify-center text-xs shadow-xs">
                           <span className="material-symbols-outlined text-[15px]">check</span>
                         </span>
                       </div>
@@ -331,10 +349,10 @@ export default function ManageAgentPoolModal({
           {/* Template Agents (Unchecked) */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="font-headline-sm text-label-md text-on-surface-variant font-semibold uppercase tracking-wider">
+              <span className="text-xs text-[var(--lp-muted)] font-semibold">
                 Agent Templates ({availableList.length})
               </span>
-              <span className="font-code-sm text-[10px] text-on-surface-variant">
+              <span className="text-[10px] text-[var(--lp-muted)]">
                 Display-only templates
               </span>
             </div>
@@ -346,7 +364,7 @@ export default function ManageAgentPoolModal({
                   <div
                     key={agent.id}
                     onClick={() => toggleAgent(agent.id)}
-                    className="p-3 rounded-xl bg-surface-container-lowest hover:bg-surface-container-low border border-surface-container flex items-center justify-between gap-3 cursor-pointer transition-all opacity-85 hover:opacity-100"
+                    className="p-3 rounded-xl bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] border border-[var(--lp-line)] flex items-center justify-between gap-3 cursor-pointer transition-colors duration-150 opacity-85 hover:opacity-100"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
@@ -356,17 +374,17 @@ export default function ManageAgentPoolModal({
                         <span className="material-symbols-outlined text-[17px]">{agent.icon}</span>
                       </div>
                       <div className="min-w-0">
-                        <span className="font-headline-sm text-body-sm font-medium text-on-surface truncate block">
+                        <span className="font-headline-sm text-xs font-medium text-[var(--lp-ink)] truncate block">
                           {agent.name}
                         </span>
-                        <p className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                        <p className="text-[11px] text-[var(--lp-muted)] truncate">
                           {agent.role}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="w-5 h-5 rounded-md border border-surface-container-high text-on-surface-variant/40 flex items-center justify-center text-xs">
+                      <span className="w-5 h-5 rounded-md border border-[var(--lp-line-2)] text-[var(--lp-muted)] flex items-center justify-center text-xs">
                         <span className="material-symbols-outlined text-[14px]">add</span>
                       </span>
                     </div>
@@ -378,23 +396,25 @@ export default function ManageAgentPoolModal({
         </div>
 
         {/* Footer controls */}
-        <div className="flex items-center justify-between pt-3 border-t border-surface-container">
-          <span className="font-code-sm text-[11px] text-on-surface-variant">
+        <div className="flex items-center justify-between pt-3 border-t border-[var(--lp-line)]">
+          <span className="text-[11px] text-[var(--lp-muted)]">
             {selectedIds.length} templates selected
           </span>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md hover:bg-surface-container-high transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+              className="px-3.5 py-1.5 rounded-lg bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] border border-[var(--lp-line-2)] text-[var(--lp-ink)] text-xs font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] focus-visible:outline-none"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleSave}
               disabled={isSavingSettings}
-              className="px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs hover:bg-primary-container transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-[var(--lp-agent)] text-[var(--lp-on-agent)] text-xs font-semibold shadow-xs hover:bg-[var(--lp-agent-2)] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] focus-visible:outline-none disabled:opacity-50"
             >
-              {isSavingSettings ? 'Saving...' : 'Save Changes'}
+              {isSavingSettings ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         </div>
