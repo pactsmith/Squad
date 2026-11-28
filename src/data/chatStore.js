@@ -292,7 +292,7 @@ export const chatStore = {
             },
             permanentAgentIds: Array.isArray(s.permanent_agent_ids)
               ? s.permanent_agent_ids
-              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || ['backend-eng', 'qa-agent'])),
+              : (Array.isArray(s.permanentAgentIds) ? s.permanentAgentIds : (existingSquad.permanentAgentIds || ['tech-lead', 'qa-agent'])),
             temporaryAgents: existingSquad.temporaryAgents || [],
             connectedTools: Array.isArray(s.connectedTools)
               ? s.connectedTools

@@ -1,14 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
-/* Night -> Dawn -> Day -> Sunset -> Night sky progression */
-const NIGHT_DAY_NIGHT_STOPS = [
-  { at: 0.0,  c: [[6, 14, 38],    [12, 26, 62],   [22, 42, 88],    [36, 60, 112],   [54, 82, 134]]   },
-  { at: 0.20, c: [[24, 52, 108],  [56, 86, 148],  [118, 132, 178], [202, 162, 148], [242, 198, 166]] },
-  { at: 0.45, c: [[25, 79, 172],  [47, 114, 218], [88, 152, 242],  [143, 189, 251], [196, 222, 254]] },
-  { at: 0.70, c: [[20, 44, 94],   [44, 72, 128],  [104, 116, 158], [198, 146, 116], [238, 180, 132]] },
-  { at: 0.88, c: [[6, 14, 38],    [12, 26, 62],   [22, 42, 88],    [36, 60, 112],   [54, 82, 134]]   },
-  { at: 1.0,  c: [[6, 14, 38],    [12, 26, 62],   [22, 42, 88],    [36, 60, 112],   [54, 82, 134]]   },
-];
+/* Pre-built sky phase gradients (Night is the base .lp-pg-sky background) */
+const SKY_GRADIENTS = {
+  dawn: 'radial-gradient(ellipse 90% 55% at 50% 12%, var(--lp-sky-aura-glow) 0%, transparent 65%), linear-gradient(180deg, rgb(24, 52, 108) 0%, rgb(56, 86, 148) 30%, rgb(118, 132, 178) 62%, rgb(202, 162, 148) 87%, rgb(242, 198, 166) 100%)',
+  day: 'radial-gradient(ellipse 90% 55% at 50% 12%, var(--lp-sky-aura-glow) 0%, transparent 65%), linear-gradient(180deg, rgb(25, 79, 172) 0%, rgb(47, 114, 218) 30%, rgb(88, 152, 242) 62%, rgb(143, 189, 251) 87%, rgb(196, 222, 254) 100%)',
+  sunset: 'radial-gradient(ellipse 90% 55% at 50% 12%, var(--lp-sky-aura-glow) 0%, transparent 65%), linear-gradient(180deg, rgb(20, 44, 94) 0%, rgb(44, 72, 128) 30%, rgb(104, 116, 158) 62%, rgb(198, 146, 116) 87%, rgb(238, 180, 132) 100%)',
+};
 
 const PIXEL_STARS = [
   { x: '8%',  y: '14%', s: 3, d: '0s' },
@@ -34,48 +31,50 @@ const PIXEL_CLOUDS = [
   { x: '74%', y: '68%', scale: 1.1, dur: '46s', delay: '-4s',  op: 0.24 },
 ];
 
-function lerpSky(stops, progress) {
-  const p = Math.max(0, Math.min(1, progress));
-  let a = stops[0];
-  let b = stops[stops.length - 1];
-  for (let i = 0; i < stops.length - 1; i += 1) {
-    if (p >= stops[i].at && p <= stops[i + 1].at) {
-      a = stops[i];
-      b = stops[i + 1];
-      break;
-    }
-  }
-  const span = b.at - a.at || 1;
-  const raw = (p - a.at) / span;
-  const k = raw * raw * (3 - 2 * raw);
-  return a.c.map((rgbA, idx) => {
-    const rgbB = b.c[idx];
-    const r = Math.round(rgbA[0] + (rgbB[0] - rgbA[0]) * k);
-    const g = Math.round(rgbA[1] + (rgbB[1] - rgbA[1]) * k);
-    const bl = Math.round(rgbA[2] + (rgbB[2] - rgbA[2]) * k);
-    return `rgb(${r}, ${g}, ${bl})`;
-  });
-}
-
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
 }
 
-export default function SkyBackdrop({ rootRef }) {
-  useEffect(() => {
-    const el = rootRef?.current;
-    if (!el) return undefined;
+function smoothstep(t) {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
 
+export default function SkyBackdrop() {
+  const dawnRef = useRef(null);
+  const dayRef = useRef(null);
+  const sunsetRef = useRef(null);
+  const starsRef = useRef(null);
+  const moonRef = useRef(null);
+  const sunRef = useRef(null);
+
+  useEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const applySkyAt = (progress) => {
       const p = clamp01(progress);
-      const colors = lerpSky(NIGHT_DAY_NIGHT_STOPS, p);
-      colors.forEach((val, idx) => {
-        el.style.setProperty(`--lp-sky-${idx}`, val);
-      });
+
+      // Crossfade pre-built sky layers via compositor-only opacity
+      let dawnOp = 0;
+      let dayOp = 0;
+      let sunsetOp = 0;
+      if (p <= 0.20) {
+        dawnOp = smoothstep(p / 0.20);
+      } else if (p <= 0.45) {
+        dawnOp = 1;
+        dayOp = smoothstep((p - 0.20) / 0.25);
+      } else if (p <= 0.70) {
+        dayOp = 1;
+        sunsetOp = smoothstep((p - 0.45) / 0.25);
+      } else if (p <= 0.88) {
+        sunsetOp = 1 - smoothstep((p - 0.70) / 0.18);
+      }
+
+      if (dawnRef.current) dawnRef.current.style.opacity = dawnOp.toFixed(3);
+      if (dayRef.current) dayRef.current.style.opacity = dayOp.toFixed(3);
+      if (sunsetRef.current) sunsetRef.current.style.opacity = sunsetOp.toFixed(3);
 
       // Stars: bright in Night 1 (0..0.24), off in Day, bright again in Night 2 (0.72..1.0)
       let starOpacity = 0;
@@ -84,7 +83,9 @@ export default function SkyBackdrop({ rootRef }) {
       } else if (p > 0.72) {
         starOpacity = clamp01((p - 0.72) / 0.18) * 0.9;
       }
-      el.style.setProperty('--lp-star-opacity', starOpacity.toFixed(2));
+      if (starsRef.current) {
+        starsRef.current.style.opacity = starOpacity.toFixed(2);
+      }
 
       // Moon: starts high at Night 1, goes down into horizon by 0.28, rises again at 0.72..1.0
       let moonY = 180;
@@ -98,8 +99,10 @@ export default function SkyBackdrop({ rootRef }) {
         moonY = (1 - t) * 180;
         moonOp = clamp01(t * 1.15);
       }
-      el.style.setProperty('--lp-moon-y', `${moonY.toFixed(1)}px`);
-      el.style.setProperty('--lp-moon-op', moonOp.toFixed(2));
+      if (moonRef.current) {
+        moonRef.current.style.opacity = moonOp.toFixed(2);
+        moonRef.current.style.transform = `translate3d(0, ${moonY.toFixed(1)}px, 0)`;
+      }
 
       // Sun: rises up from 0.16 -> 0.46, peaks at noon, sets down from 0.54 -> 0.80
       let sunY = 180;
@@ -116,8 +119,10 @@ export default function SkyBackdrop({ rootRef }) {
         sunY = t * 180;
         sunOp = clamp01(1 - t * 1.25);
       }
-      el.style.setProperty('--lp-sun-y', `${sunY.toFixed(1)}px`);
-      el.style.setProperty('--lp-sun-op', sunOp.toFixed(2));
+      if (sunRef.current) {
+        sunRef.current.style.opacity = sunOp.toFixed(2);
+        sunRef.current.style.transform = `translate3d(0, ${sunY.toFixed(1)}px, 0)`;
+      }
     };
 
     if (prefersReduced) {
@@ -125,39 +130,74 @@ export default function SkyBackdrop({ rootRef }) {
       return undefined;
     }
 
+    let maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
     let rafId = null;
+
     const update = () => {
       rafId = null;
-      const maxScroll =
-        document.documentElement.scrollHeight - window.innerHeight;
       const progress = maxScroll > 0 ? window.scrollY / maxScroll : 0;
       applySkyAt(progress);
     };
 
-    const onScroll = () => {
+    const scheduleUpdate = () => {
       if (rafId === null) {
         rafId = window.requestAnimationFrame(update);
       }
     };
 
+    const updateMetrics = () => {
+      maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      scheduleUpdate();
+    };
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateMetrics)
+        : null;
+    ro?.observe(document.documentElement);
+
     update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', updateMetrics, { passive: true });
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', updateMetrics);
+      ro?.disconnect();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [rootRef]);
+  }, []);
 
   return (
     <div className="lp-pg-sky" aria-hidden="true">
+      <div
+        ref={dawnRef}
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: SKY_GRADIENTS.dawn, opacity: 0, willChange: 'opacity' }}
+      />
+      <div
+        ref={dayRef}
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: SKY_GRADIENTS.day, opacity: 0, willChange: 'opacity' }}
+      />
+      <div
+        ref={sunsetRef}
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: SKY_GRADIENTS.sunset, opacity: 0, willChange: 'opacity' }}
+      />
+
       {/* Pixelated Moon (starts high, goes down at dawn, rises again at night) */}
       <div
+        ref={moonRef}
         className="lp-celestial lp-pixel-art pointer-events-none absolute right-[8%] top-[12%] h-16 w-16 sm:h-20 sm:w-20"
         style={{
-          opacity: 'var(--lp-moon-op, 1)',
-          transform: 'translate3d(0, var(--lp-moon-y, 0px), 0)',
+          opacity: 1,
+          transform: 'translate3d(0, 0px, 0)',
         }}
       >
         <svg viewBox="0 0 16 16" className="h-full w-full" shapeRendering="crispEdges">
@@ -174,10 +214,11 @@ export default function SkyBackdrop({ rootRef }) {
 
       {/* Pixelated Sun (rises up at dawn, sets down at dusk) */}
       <div
+        ref={sunRef}
         className="lp-celestial lp-pixel-art pointer-events-none absolute left-[9%] top-[14%] h-16 w-16 sm:h-20 sm:w-20"
         style={{
-          opacity: 'var(--lp-sun-op, 0)',
-          transform: 'translate3d(0, var(--lp-sun-y, 180px), 0)',
+          opacity: 0,
+          transform: 'translate3d(0, 180px, 0)',
         }}
       >
         <svg viewBox="0 0 16 16" className="h-full w-full" shapeRendering="crispEdges">
@@ -218,19 +259,21 @@ export default function SkyBackdrop({ rootRef }) {
       ))}
 
       {/* Crisp Square Pixel Night Stars */}
-      {PIXEL_STARS.map((star, idx) => (
-        <span
-          key={idx}
-          className="lp-star lp-g-star lp-pixel-art"
-          style={{
-            left: star.x,
-            top: star.y,
-            width: `${star.s}px`,
-            height: `${star.s}px`,
-            animationDelay: star.d,
-          }}
-        />
-      ))}
+      <div ref={starsRef} className="pointer-events-none absolute inset-0" style={{ opacity: 0.9 }}>
+        {PIXEL_STARS.map((star, idx) => (
+          <span
+            key={idx}
+            className="lp-star lp-g-star lp-pixel-art"
+            style={{
+              left: star.x,
+              top: star.y,
+              width: `${star.s}px`,
+              height: `${star.s}px`,
+              animationDelay: star.d,
+            }}
+          />
+        ))}
+      </div>
     </div>
   );
 }

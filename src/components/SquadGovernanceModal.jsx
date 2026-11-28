@@ -1,8 +1,17 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useChatStore } from '../data/chatStore';
 import ConfirmModal from './ConfirmModal';
 
 export default function SquadGovernanceModal({ chat, onClose }) {
+  // Escape key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const store = useChatStore();
   const currentRole = chat?.id ? store.getUserRole(chat.id) : null;
   const isOwner = currentRole === 'owner';
@@ -113,33 +122,35 @@ export default function SquadGovernanceModal({ chat, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
       <div 
-        className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-space-lg shadow-2xl border border-surface-container-high space-y-4 max-h-[90vh] flex flex-col"
+        className="lp-rv-card rounded-2xl max-w-lg w-full p-6 border border-[var(--rv-rim)] space-y-4 max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-surface-container pb-3 flex-shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center shadow-xs">
+        <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-3 flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line-2)] text-[var(--lp-agent)] flex items-center justify-center shadow-xs">
               <span className="material-symbols-outlined text-[22px]">policy</span>
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-headline-md text-headline-sm text-on-surface font-semibold">
+                <h3 className="font-headline-sm text-base text-[var(--lp-ink)] font-semibold">
                   Squad Governance
                 </h3>
                 {isOwner ? (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-900 font-code-sm text-[10px] font-bold flex items-center gap-1">
-                    <span>👑</span> Owner Access
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--lp-warn-soft)] border border-[var(--lp-warn)]/30 text-[var(--lp-warn)] text-[10px] font-medium flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[12px]">workspace_premium</span>
+                    <span>Owner Access</span>
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary font-code-sm text-[10px] font-bold flex items-center gap-1">
-                    <span>🛡️</span> Admin Access
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--lp-agent-soft)] border border-[var(--lp-agent)]/30 text-[var(--lp-agent)] text-[10px] font-medium flex items-center gap-1">
+                    <span className="material-symbols-outlined text-[12px]">shield</span>
+                    <span>Admin Access</span>
                   </span>
                 )}
               </div>
-              <p className="font-code-sm text-[11px] text-on-surface-variant">
+              <p className="text-[11px] text-[var(--lp-muted)]">
                 {chat.title} · Permission Matrix & Policies
               </p>
             </div>
@@ -153,24 +164,30 @@ export default function SquadGovernanceModal({ chat, onClose }) {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-container-low flex-shrink-0">
+        <div role="tablist" aria-label="Governance tabs" className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] flex-shrink-0">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'permissions'}
             onClick={() => setActiveTab('permissions')}
-            className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
               activeTab === 'permissions'
-                ? 'glass-icon-btn-active text-on-primary font-semibold'
-                : 'text-on-surface-variant hover:text-on-surface'
+                ? 'bg-[var(--lp-raised-2)] text-[var(--lp-ink)] shadow-xs border border-[var(--lp-line-2)]'
+                : 'text-[var(--lp-muted)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised)]'
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">tune</span>
             <span>Permissions</span>
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'general'}
             onClick={() => setActiveTab('general')}
-            className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
               activeTab === 'general'
-                ? 'glass-icon-btn-active text-on-primary font-semibold'
-                : 'text-on-surface-variant hover:text-on-surface'
+                ? 'bg-[var(--lp-raised-2)] text-[var(--lp-ink)] shadow-xs border border-[var(--lp-line-2)]'
+                : 'text-[var(--lp-muted)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised)]'
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">edit_note</span>
@@ -178,11 +195,14 @@ export default function SquadGovernanceModal({ chat, onClose }) {
           </button>
           {isOwner && (
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'danger'}
               onClick={() => setActiveTab('danger')}
-              className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-danger)] ${
                 activeTab === 'danger'
-                  ? 'bg-error text-on-error font-semibold shadow-xs'
-                  : 'text-error hover:bg-error-container/30'
+                  ? 'bg-[var(--lp-danger)]/20 text-[var(--lp-danger)] border border-[var(--lp-danger)]/40 shadow-xs'
+                  : 'text-[var(--lp-danger)] hover:bg-[var(--lp-danger)]/10'
               }`}
             >
               <span className="material-symbols-outlined text-[16px]">security</span>
@@ -193,35 +213,37 @@ export default function SquadGovernanceModal({ chat, onClose }) {
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-          {/* TAB 1: PERMISSIONS & POLICIES */}
+          {/* TAB 1: PERMISSIONS & POLICIES (Flat rows, no card-in-card nesting) */}
           {activeTab === 'permissions' && (
-            <div className="space-y-3">
-              {/* Broadcast Mode (Admin-only messaging) */}
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start justify-between gap-3">
+            <div className="divide-y divide-[var(--lp-line)] border border-[var(--lp-line)] rounded-xl bg-[var(--lp-sunken)]">
+              {/* Broadcast Mode */}
+              <div className="p-3.5 flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-headline-sm text-body-sm font-semibold text-on-surface">
+                    <span className="text-xs font-semibold text-[var(--lp-ink)]">
                       Broadcast / Admin-Only Messaging
                     </span>
                     {governance.adminOnlyMessaging && (
-                      <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-900 font-code-sm text-[9px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] text-[10px] font-medium">
                         Active
                       </span>
                     )}
                   </div>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                  <p className="text-[11px] text-[var(--lp-muted)] leading-relaxed">
                     When enabled, only Squad Admins and the Owner can send messages. Regular members have read-only and reaction access.
                   </p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={governance.adminOnlyMessaging}
                   onClick={() => handleToggle('adminOnlyMessaging')}
-                  className={`w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${
-                    governance.adminOnlyMessaging ? 'bg-primary' : 'bg-surface-variant'
+                  className={`w-11 h-6 rounded-full transition-colors duration-150 relative flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
+                    governance.adminOnlyMessaging ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-raised-2)]'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-150 motion-reduce:transition-none ${
                       governance.adminOnlyMessaging ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
@@ -229,29 +251,31 @@ export default function SquadGovernanceModal({ chat, onClose }) {
               </div>
 
               {/* CI/CD & Task Approval Policy */}
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start justify-between gap-3">
+              <div className="p-3.5 flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-headline-sm text-body-sm font-semibold text-on-surface">
+                    <span className="text-xs font-semibold text-[var(--lp-ink)]">
                       Mandatory Task Approval Enforcement
                     </span>
-                    <span className="px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-900 font-code-sm text-[9px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] text-[10px] font-medium">
                       Safety Guard
                     </span>
                   </div>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                  <p className="text-[11px] text-[var(--lp-muted)] leading-relaxed">
                     Requires explicit sign-off from an Admin before any AI agent can execute GitHub pull requests or database schema migrations.
                   </p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={governance.requireAdminApprovalForTasks}
                   onClick={() => handleToggle('requireAdminApprovalForTasks')}
-                  className={`w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${
-                    governance.requireAdminApprovalForTasks ? 'bg-primary' : 'bg-surface-variant'
+                  className={`w-11 h-6 rounded-full transition-colors duration-150 relative flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
+                    governance.requireAdminApprovalForTasks ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-raised-2)]'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-150 motion-reduce:transition-none ${
                       governance.requireAdminApprovalForTasks ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
@@ -259,24 +283,26 @@ export default function SquadGovernanceModal({ chat, onClose }) {
               </div>
 
               {/* Member Invitations */}
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start justify-between gap-3">
+              <div className="p-3.5 flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
-                  <span className="font-headline-sm text-body-sm font-semibold text-on-surface">
+                  <span className="text-xs font-semibold text-[var(--lp-ink)]">
                     Members Can Invite Colleagues
                   </span>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                  <p className="text-[11px] text-[var(--lp-muted)] leading-relaxed">
                     If disabled, only Admins and the Owner can generate invite links and add new human engineers to the squad.
                   </p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={governance.membersCanInvite}
                   onClick={() => handleToggle('membersCanInvite')}
-                  className={`w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${
-                    governance.membersCanInvite ? 'bg-primary' : 'bg-surface-variant'
+                  className={`w-11 h-6 rounded-full transition-colors duration-150 relative flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
+                    governance.membersCanInvite ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-raised-2)]'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-150 motion-reduce:transition-none ${
                       governance.membersCanInvite ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
@@ -284,24 +310,26 @@ export default function SquadGovernanceModal({ chat, onClose }) {
               </div>
 
               {/* Call Intelligence Consent */}
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container flex items-start justify-between gap-3">
+              <div className="p-3.5 flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
-                  <span className="font-headline-sm text-body-sm font-semibold text-on-surface">
+                  <span className="text-xs font-semibold text-[var(--lp-ink)]">
                     Automated Call Intelligence & Recording
                   </span>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant">
+                  <p className="text-[11px] text-[var(--lp-muted)] leading-relaxed">
                     Permits live multi-agent transcription and real-time meeting notes during group video bridge sessions.
                   </p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={governance.aiRecordingConsentRequired}
                   onClick={() => handleToggle('aiRecordingConsentRequired')}
-                  className={`w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${
-                    governance.aiRecordingConsentRequired ? 'bg-primary' : 'bg-surface-variant'
+                  className={`w-11 h-6 rounded-full transition-colors duration-150 relative flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
+                    governance.aiRecordingConsentRequired ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-raised-2)]'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform duration-150 motion-reduce:transition-none ${
                       governance.aiRecordingConsentRequired ? 'translate-x-5' : 'translate-x-0'
                     }`}
                   />
@@ -351,7 +379,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
                       key={item.id}
                       type="button"
                       onClick={() => setIcon(item.id)}
-                      className={`h-10 rounded-xl flex items-center justify-center transition-all ${
+                      className={`h-10 rounded-xl flex items-center justify-center transition-colors duration-150 ${
                         icon === item.id
                           ? 'glass-icon-btn-active text-on-primary ring-2 ring-primary ring-offset-2 ring-offset-surface'
                           : 'glass-icon-btn text-on-surface-variant hover:text-on-surface'
@@ -463,8 +491,8 @@ export default function SquadGovernanceModal({ chat, onClose }) {
           {activeTab === 'danger' && isOwner && (
             <div className="space-y-4">
               {/* Transfer Ownership Card */}
-              <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-3">
-                <div className="flex items-center gap-2 text-amber-900 font-semibold text-body-sm">
+              <div className="p-3.5 rounded-xl border border-[var(--lp-warn)]/30 bg-[var(--lp-warn-soft)] space-y-3">
+                <div className="flex items-center gap-2 text-[var(--lp-warn)] font-semibold text-xs">
                   <span className="material-symbols-outlined text-[20px]">swap_horiz</span>
                   <span>Transfer Squad Ownership</span>
                 </div>
@@ -489,7 +517,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
                     <button
                       type="button"
                       onClick={handleTransferOwnership}
-                      className="w-full py-2 px-3 rounded-xl glass-icon-btn-secondary text-white font-label-md text-label-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm"
+                      className="w-full py-2 px-3 rounded-xl bg-[var(--lp-raised-2)] hover:bg-[var(--lp-agent)] hover:text-[var(--lp-on-agent)] border border-[var(--lp-line-2)] text-[var(--lp-ink)] text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors duration-150"
                     >
                       <span>Transfer Squad Ownership</span>
                     </button>
@@ -523,11 +551,11 @@ export default function SquadGovernanceModal({ chat, onClose }) {
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container flex-shrink-0">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--lp-line)] flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-sm font-medium"
+            className="px-4 py-2 rounded-xl bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] border border-[var(--lp-line-2)] text-xs font-medium transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
           >
             Cancel
           </button>
@@ -535,7 +563,7 @@ export default function SquadGovernanceModal({ chat, onClose }) {
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold shadow-xs"
+              className="px-5 py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold shadow-xs transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
             >
               Save Policies
             </button>

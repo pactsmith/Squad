@@ -142,7 +142,7 @@ export default function HeroStage({
 
               <a
                 href="#workspace-preview"
-                className="lp-btn-lift inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-btn-bg)] px-6 py-3 text-[15px] font-medium text-[color:var(--lp-sky-hero-ink)] backdrop-blur-md transition-colors duration-150 hover:bg-[color:var(--lp-sky-btn-hover)] active:bg-[color:var(--lp-sky-btn-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2 sm:w-auto"
+                className="lp-btn-lift inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-nav-bg)] px-6 py-3 text-[15px] font-medium text-[color:var(--lp-sky-hero-ink)] transition-colors duration-150 hover:bg-[color:var(--lp-sky-btn-hover)] active:bg-[color:var(--lp-sky-btn-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2 sm:w-auto"
               >
                 See how it works
               </a>
@@ -329,7 +329,7 @@ export default function HeroStage({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onSelectAgent(agent)}
-                  className={`lp-rv-card flex w-full cursor-pointer flex-col justify-between rounded-2xl border p-5 text-left transition-colors duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-agent focus-visible:ring-offset-2 ${
+                  className={`lp-rv-card flex w-full cursor-pointer flex-col justify-between whitespace-normal rounded-2xl border p-5 text-left transition-colors duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lp-agent focus-visible:ring-offset-2 ${
                     isSelected ? 'ring-2 ring-[color:var(--lp-agent)]' : ''
                   }`}
                   style={{ transitionDelay: `${i * 60}ms` }}

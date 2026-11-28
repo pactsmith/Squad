@@ -122,6 +122,18 @@ export default function McpAuthorizeModal({
   const [statusMessage, setStatusMessage] = useState('');
   const [validationError, setValidationError] = useState('');
 
+  // Escape key to close modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && authStep !== 'authorizing') {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, authStep]);
+
   // Reset form and state whenever modal opens or active item changes
   useEffect(() => {
     if (isOpen && item) {
@@ -190,7 +202,7 @@ export default function McpAuthorizeModal({
       if (res.data?.status === 'success') {
         setAuthProgress(100);
         setAuthStep('success');
-        setStatusMessage(`🎉 Sandbox Connected to ${item.name}!`);
+        setStatusMessage(`Sandbox Connected to ${item.name}!`);
 
         setTimeout(() => {
           if (onSuccess) onSuccess(res.data);
@@ -250,7 +262,7 @@ export default function McpAuthorizeModal({
         const acct = conn.metadata?.account || (conn.metadata?.github_user ? `@${conn.metadata.github_user}` : '');
         setAuthProgress(100);
         setAuthStep('success');
-        setStatusMessage(`🎉 Verified & Connected${acct ? `: ${acct}` : ''}!`);
+        setStatusMessage(`Verified & Connected${acct ? `: ${acct}` : ''}!`);
 
         setTimeout(() => {
           if (onSuccess) onSuccess(res.data);
@@ -281,9 +293,9 @@ export default function McpAuthorizeModal({
   return (
     <div
       data-testid="mcp-connect-modal"
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
     >
-      <div className="bg-surface-container-lowest rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-surface-container-high space-y-4">
+      <div className="lp-rv-card rounded-2xl max-w-lg w-full p-6 border border-[var(--rv-rim)] space-y-4 max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-surface-container pb-3.5">
           <div className="flex items-center gap-3">
@@ -297,7 +309,7 @@ export default function McpAuthorizeModal({
                 <h3 className="font-headline-sm text-body-lg font-semibold text-on-surface">
                   Connect {item.name}
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-code-sm text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] text-[10px] font-medium">
                   {item.badge || 'MCP Tool'}
                 </span>
               </div>
@@ -330,44 +342,48 @@ export default function McpAuthorizeModal({
               </span>
             </div>
           </div>
-          <span className="font-code-sm text-[10px] text-emerald-600 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+          <span className="text-[10px] text-[var(--lp-ok)] font-semibold bg-[var(--lp-ok-soft)] px-2 py-0.5 rounded border border-[var(--lp-ok)]/30">
             Active Session
           </span>
         </div>
 
         {/* Auth Mode Toggle */}
-        <div className="flex rounded-xl bg-surface-container p-1 border border-surface-container-high">
+        <div role="tablist" aria-label="Authentication method" className="flex rounded-xl bg-[var(--lp-sunken)] p-1 border border-[var(--lp-line)]">
           <button
             type="button"
+            role="tab"
+            aria-selected={authMethod === 'token'}
             onClick={() => {
               setAuthMethod('token');
               setValidationError('');
             }}
             disabled={authStep === 'authorizing'}
-            className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed ${
               authMethod === 'token'
-                ? 'bg-surface-container-lowest text-on-surface shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface'
+                ? 'bg-[var(--lp-raised-2)] text-[var(--lp-ink)] shadow-xs border border-[var(--lp-line-2)]'
+                : 'text-[var(--lp-muted)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised)]'
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">key</span>
-            <span>Personal Access Token (Recommended)</span>
+            <span className="whitespace-nowrap">Personal Access Token</span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={authMethod === 'oauth'}
             onClick={() => {
               setAuthMethod('oauth');
               setValidationError('');
             }}
             disabled={authStep === 'authorizing'}
-            className={`flex-1 py-1.5 px-3 rounded-lg font-label-md text-label-sm font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed ${
               authMethod === 'oauth'
-                ? 'bg-surface-container-lowest text-on-surface shadow-xs'
-                : 'text-on-surface-variant hover:text-on-surface'
+                ? 'bg-[var(--lp-raised-2)] text-[var(--lp-ink)] shadow-xs border border-[var(--lp-line-2)]'
+                : 'text-[var(--lp-muted)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised)]'
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">verified_user</span>
-            <span>OAuth 2.0 (App Flow)</span>
+            <span className="whitespace-nowrap">OAuth 2.0</span>
           </button>
         </div>
 
@@ -401,7 +417,7 @@ export default function McpAuthorizeModal({
             <div className="space-y-1.5">
               <label className="font-label-md text-label-sm text-on-surface font-medium flex items-center justify-between">
                 <span>{providerHelp.label}</span>
-                <span className="text-[10px] text-primary font-code-sm font-semibold uppercase">Required</span>
+                <span className="text-[10px] text-[var(--lp-agent)] font-medium">Required</span>
               </label>
 
               <div className="relative flex items-center">
@@ -441,8 +457,8 @@ export default function McpAuthorizeModal({
         ) : (
           /* Tab 2: OAuth 2.0 Explanation & Sandbox Notice */
           <div className="space-y-3">
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-body-xs space-y-2">
-              <span className="font-semibold text-amber-600 flex items-center gap-1.5 text-[12px]">
+            <div className="p-3.5 rounded-xl bg-[var(--lp-warn-soft)] border border-[var(--lp-warn)]/30 text-xs space-y-2">
+              <span className="font-semibold text-[var(--lp-warn)] flex items-center gap-1.5 text-[12px]">
                 <span className="material-symbols-outlined text-[17px]">info</span>
                 <span>OAuth 2.0 App Setup Notice</span>
               </span>
@@ -456,43 +472,48 @@ export default function McpAuthorizeModal({
                   className="text-primary hover:underline font-label-md text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[14px]">arrow_back</span>
-                  <span>Use Personal Access Token instead (Instant)</span>
+                  <span className="whitespace-nowrap">Use Personal Access Token</span>
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* Scopes & Permissions Breakdown */}
+        {/* Scopes & Permissions Breakdown (Flat rows, no card-in-card nesting) */}
         <div className="space-y-1.5">
-          <span className="font-label-sm text-[10px] text-on-surface-variant font-semibold uppercase tracking-wider block">
-            Requested Scopes & Capabilities:
+          <span className="text-[11px] text-[var(--lp-muted)] font-medium block">
+            Requested Scopes & Capabilities
           </span>
-          <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+          <div className="divide-y divide-[var(--lp-line)] border border-[var(--lp-line)] rounded-xl bg-[var(--lp-sunken)] max-h-36 overflow-y-auto">
             {scopes.map((scope, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-surface-container-low border border-surface-container text-body-xs"
+                className="flex items-center justify-between gap-2 p-2.5 text-xs"
               >
                 <div className="space-y-0.5 min-w-0">
-                  <span className="font-medium text-on-surface block text-[11px] truncate">
+                  <span className="font-semibold text-[var(--lp-ink)] block text-xs truncate">
                     {scope.name}
                   </span>
-                  <p className="text-on-surface-variant text-[10px] leading-tight truncate">
+                  <p className="text-[var(--lp-muted)] text-[11px] leading-tight truncate">
                     {scope.desc}
                   </p>
                 </div>
                 <span
-                  className={`flex-shrink-0 px-1.5 py-0.5 rounded font-code-sm text-[9px] font-bold ${
+                  className={`flex-shrink-0 px-2 py-0.5 rounded text-[10px] font-medium border ${
                     scope.sensitive
-                      ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                      : 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
+                      ? 'bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] border-[var(--lp-warn)]/30'
+                      : 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border-[var(--lp-ok)]/30'
                   }`}
                 >
-                  {scope.sensitive ? 'Confirm in Chat' : 'Read-only'}
+                  {scope.sensitive ? 'Confirm in Chat' : 'Read only'}
                 </span>
               </div>
             ))}
+            {scopes.length === 0 && (
+              <div className="p-3 text-center text-xs text-[var(--lp-muted)] italic">
+                No special permissions requested.
+              </div>
+            )}
           </div>
         </div>
 
@@ -510,7 +531,7 @@ export default function McpAuthorizeModal({
             </div>
             <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
               <div
-                className="h-full bg-primary transition-all duration-300 rounded-full"
+                className="h-full bg-[var(--lp-agent)] rounded-full"
                 style={{ width: `${authProgress}%` }}
               />
             </div>
@@ -534,12 +555,12 @@ export default function McpAuthorizeModal({
         )}
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between pt-2 border-t border-surface-container">
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--lp-line)]">
           <button
             type="button"
             onClick={onClose}
             disabled={authStep === 'authorizing'}
-            className="px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-sm transition-colors cursor-pointer disabled:opacity-40"
+            className="px-4 py-2 rounded-xl bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 border border-[var(--lp-line-2)] text-[var(--lp-ink)] text-xs font-medium transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Cancel
           </button>
@@ -549,19 +570,19 @@ export default function McpAuthorizeModal({
               type="button"
               onClick={handleStartTokenAuth}
               disabled={authStep === 'authorizing' || authStep === 'success' || !tokenInput.trim()}
-              className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {authStep === 'authorizing' ? (
                 <>
                   <span className="material-symbols-outlined text-[16px] animate-spin">
                     progress_activity
                   </span>
-                  <span>Validating Token...</span>
+                  <span className="whitespace-nowrap">Validating…</span>
                 </>
               ) : (
                 <>
                   <span className="material-symbols-outlined text-[16px]">verified</span>
-                  <span>Verify & Connect Token</span>
+                  <span className="whitespace-nowrap">Connect Token</span>
                 </>
               )}
             </button>
@@ -570,19 +591,19 @@ export default function McpAuthorizeModal({
               type="button"
               onClick={handleStartOAuth}
               disabled={authStep === 'authorizing' || authStep === 'success'}
-              className="px-5 py-2 rounded-xl glass-icon-btn-active text-on-primary font-label-md text-label-sm font-semibold flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {authStep === 'authorizing' ? (
                 <>
                   <span className="material-symbols-outlined text-[16px] animate-spin">
                     progress_activity
                   </span>
-                  <span>Authorizing...</span>
+                  <span className="whitespace-nowrap">Authorizing…</span>
                 </>
               ) : (
                 <>
                   <span className="material-symbols-outlined text-[16px]">science</span>
-                  <span>Test Sandbox Handshake</span>
+                  <span className="whitespace-nowrap">Test Handshake</span>
                 </>
               )}
             </button>

@@ -85,7 +85,7 @@ const normalizeMcpServers = (servers) => {
     return DEFAULT_MCP_SERVERS;
   }
   // Sanitize legacy hardcoded default where all 4 were automatically set to active: true with legacy latencies
-  const isLegacyPreset = servers.length === 4 && servers.every(s => 
+  const isLegacyPreset = servers.length === 4 && servers.every(s =>
     s.active === true && ['12ms', '18ms', '4ms', '24ms'].includes(s.latency)
   );
   if (isLegacyPreset) {
@@ -185,7 +185,7 @@ export const CHIME_SOUNDS = [
 
 export const WALLPAPER_PRESETS = [
   { id: 'doodle', name: 'Vector Doodle', desc: 'Engineering & team collaboration doodles', previewClass: 'chat-wallpaper-doodle' },
-  { id: 'solid', name: 'Solid Canvas', desc: 'Clean distraction-free canvas tone', previewClass: 'chat-wallpaper-solid bg-surface' },
+  { id: 'solid', name: 'Solid Canvas', desc: 'Clean distraction-free canvas tone', previewClass: 'chat-wallpaper-solid bg-[var(--lp-bg)]' },
   { id: 'mesh', name: 'Slate Mesh', desc: 'Soft navy & warm amber gradient', previewClass: 'chat-wallpaper-mesh' },
   { id: 'grid', name: 'Blueprint Grid', desc: 'Technical system engineering grid', previewClass: 'chat-wallpaper-grid' },
   { id: 'dots', name: 'Dot Matrix', desc: 'Modern minimal dot matrix', previewClass: 'chat-wallpaper-dots' },
@@ -375,6 +375,18 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
       setProfileAvatarUrl(currentUser.avatarUrl || '');
     }
   }, [currentUser?.name, currentUser?.username, currentUser?.role, currentUser?.bio, currentUser?.avatarUrl]);
+
+  // Escape key close handler for settings modals
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (showAddMcpModal) setShowAddMcpModal(false);
+        if (showQrModal) setShowQrModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showAddMcpModal, showQrModal]);
 
   // Handle Resizable Sidebar Drag
   useEffect(() => {
@@ -591,7 +603,7 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
   const handlePlayChimeTest = () => {
     playNotificationChime(soundVolume / 100, chimeSound);
-    triggerToast(`🔊 Playing "${chimeSound}" chime at ${soundVolume}% volume`);
+    triggerToast(`Playing "${chimeSound}" chime at ${soundVolume}% volume`);
   };
 
   const handleVolumeChange = (newVol) => {
@@ -756,7 +768,7 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
       authStore.updatePreferences({ mcpServers: updated });
       return updated;
     });
-    triggerToast(`🎉 Successfully authorized and connected ${authorizingMcpServer.name}!`);
+    triggerToast(`Successfully authorized and connected ${authorizingMcpServer.name}!`);
     setAuthorizingMcpServer(null);
   };
 
@@ -1045,34 +1057,35 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
   };
 
   // Helper for rendering left menu item
-  const renderMenuItem = (id, icon, label, subtext, badgeText, badgeColor = 'bg-surface-container text-on-surface-variant') => {
+  const renderMenuItem = (id, icon, label, subtext, badgeText, badgeColor = 'bg-[var(--lp-sunken)] text-[var(--lp-muted)] border border-[var(--lp-line)]') => {
     const isSelected = activeSection === id;
     return (
-      <div
+      <button
         key={id}
+        type="button"
         data-section={id}
         onClick={() => setActiveSection(id)}
-        className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-all ${
-          isSelected
-            ? 'glass-card text-primary font-medium border-l-2 border-primary shadow-xs'
-            : 'text-on-surface hover:bg-surface-container-low'
-        }`}
+        className={`w-full flex items-center justify-between p-2 rounded-xl cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+          ? 'bg-[var(--lp-agent-soft)] text-[var(--lp-ink)] font-medium border-l-2 border-[var(--lp-agent)]'
+          : 'text-[var(--lp-muted)] hover:bg-[var(--lp-raised-2)] hover:text-[var(--lp-ink)]'
+          }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'glass-icon-btn-active text-on-primary' : 'glass-icon-btn text-on-surface-variant'}`}>
+          <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-[var(--lp-agent)] text-[var(--lp-on-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-muted)]'
+            }`}>
             <span className="material-symbols-outlined text-[18px]">{icon}</span>
           </div>
           <div className="min-w-0 text-left">
-            <p className={`font-label-md text-label-md truncate ${isSelected ? 'font-semibold text-on-surface' : 'text-on-surface'}`}>{label}</p>
-            {subtext && <p className="font-body-sm text-[11px] text-on-surface-variant truncate">{subtext}</p>}
+            <p className={`font-label-md text-xs truncate ${isSelected ? 'font-semibold text-[var(--lp-ink)]' : 'text-[var(--lp-ink)]'}`}>{label}</p>
+            {subtext && <p className="font-body-sm text-[11px] text-[var(--lp-muted)] truncate">{subtext}</p>}
           </div>
         </div>
         {badgeText ? (
-          <span className={`px-1.5 py-0.2 rounded font-code-sm text-[10px] font-medium flex-shrink-0 ${badgeColor}`}>{badgeText}</span>
+          <span className={`px-1.5 py-0.5 rounded font-code-sm text-[10px] font-medium flex-shrink-0 ${badgeColor}`}>{badgeText}</span>
         ) : (
-          <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-primary' : 'text-on-surface-variant/60'}`}>chevron_right</span>
+          <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-[var(--lp-agent)]' : 'text-[var(--lp-muted)]/60'}`}>chevron_right</span>
         )}
-      </div>
+      </button>
     );
   };
 
@@ -1081,7 +1094,7 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
     { id: 'chats-settings', group: 'Account & Communication', icon: 'chat', label: 'Chats & Wallpapers', subtext: `${WALLPAPER_PRESETS.find(p => p.id === wallpaper)?.name || 'Doodle'} · ${fontScale}px · ${bubbleStyle}`, badge: 'Live' },
     { id: 'storage-data', group: 'Account & Communication', icon: 'database', label: 'Storage & Data', subtext: 'Usage stats, cache purge & export backup', badge: 'Live' },
     { id: 'notifications', group: 'Account & Communication', icon: 'notifications', label: 'Notifications & Audio', subtext: `${CHIME_SOUNDS.find(s => s.id === chimeSound)?.name || 'Chime'} · ${soundVolume}% · Push`, badge: notifPermission === 'granted' ? 'Allowed' : 'Ready' },
-    { id: 'mcp-tools', group: 'AI & Collaboration', icon: 'extension', label: 'MCP & Tools Gateways', subtext: `${mcpServers.filter(s=>s.active).length} connected gateways`, badge: `${mcpServers.filter(s=>s.active).length} connected` },
+    { id: 'mcp-tools', group: 'AI & Collaboration', icon: 'extension', label: 'MCP & Tools Gateways', subtext: `${mcpServers.filter(s => s.active).length} connected gateways`, badge: `${mcpServers.filter(s => s.active).length} connected` },
 
     { id: 'ai-agents', group: 'AI & Collaboration', icon: 'smart_toy', label: 'AI & Agents', subtext: 'Participation modes & permissions', badge: 'Core' },
     { id: 'ai-privacy', group: 'AI & Collaboration', icon: 'security', label: 'AI Privacy & Consent', subtext: 'Zero-retention & prompt guardrails' },
@@ -1096,17 +1109,17 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
     { id: 'help-health', group: 'Preferences & Support', icon: 'help', label: 'Help & System Health', subtext: 'v1.0.0 · Latency & matrix diagnostics', badge: 'Online' }
   ];
 
-  const filteredSections = allNavSections.filter(s => 
-    s.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
+  const filteredSections = allNavSections.filter(s =>
+    s.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
     s.subtext?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
-    <div className="flex h-screen w-full bg-surface pl-[68px] overflow-hidden">
+    <div className="flex h-full w-full bg-[var(--lp-bg)] overflow-hidden">
       {/* LEFT SETTINGS MASTER LIST (RESIZABLE) */}
       <aside
         style={{ width: `${sidebarWidth}px` }}
-        className="relative flex-shrink-0 bg-surface-container-lowest border-r border-surface-container-high/60 h-full overflow-y-auto flex flex-col z-20 shadow-[0_1px_3px_rgba(0,0,0,0.03)] select-none"
+        className="relative flex-shrink-0 bg-[var(--lp-raised)] border-r border-[var(--lp-line)] h-full overflow-y-auto flex flex-col z-20 select-none"
       >
         {/* Resize Handle */}
         <div
@@ -1114,31 +1127,36 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
             e.preventDefault();
             setIsDragging(true);
           }}
-          className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize hover:bg-primary/20 active:bg-primary/40 transition-colors z-40 group flex items-center justify-center"
+          className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize hover:bg-[var(--lp-agent)]/20 active:bg-[var(--lp-agent)]/40 transition-colors duration-150 z-40 group flex items-center justify-center"
           title="Drag to resize settings sidebar"
         >
-          <div className={`w-0.5 h-10 rounded-full transition-colors ${isDragging ? 'bg-primary' : 'bg-outline/20 group-hover:bg-primary/80'}`} />
+          <div className={`w-0.5 h-10 rounded-full transition-colors duration-150 ${isDragging ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-line-2)] group-hover:bg-[var(--lp-agent)]'}`} />
         </div>
 
         {/* Header & Search */}
-        <div className="p-space-md pb-space-xs sticky top-0 bg-surface-container-lowest z-10 space-y-space-xs border-b border-surface-container-low">
+        <div className="p-4 pb-3 sticky top-0 bg-[var(--lp-raised)] z-10 space-y-2.5 border-b border-[var(--lp-line)]">
           <div className="flex items-center justify-between">
-            <h2 className="font-headline-md text-headline-md text-on-surface font-semibold">Settings</h2>
-            <span className="px-2 py-0.5 rounded bg-surface-container font-code-sm text-[10px] text-on-surface-variant font-medium">
-              v1.0.0 · Synced
+            <h2 className="font-[family-name:var(--lp-font-display)] text-lg text-[var(--lp-ink)] font-bold">Settings</h2>
+            <span className="px-2 py-0.5 rounded bg-[var(--lp-sunken)] border border-[var(--lp-line)] font-code-sm text-[10px] text-[var(--lp-muted)] font-medium">
+              v1.0.0 Synced
             </span>
           </div>
-          <div className="flex items-center gap-space-xs px-space-sm py-1.5 rounded-xl glass-icon-btn focus-within:border-primary/40 transition-all">
-            <span className="material-symbols-outlined text-on-surface-variant text-[18px]">search</span>
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] focus-within:border-[var(--lp-agent)] transition-colors duration-150">
+            <span className="material-symbols-outlined text-[var(--lp-muted)] text-[17px]">search</span>
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent border-0 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
-              placeholder="Search settings, wallpapers, storage, audio..."
+              className="w-full bg-transparent border-0 font-body-sm text-xs text-[var(--lp-ink)] placeholder:text-[var(--lp-muted)] focus:outline-none"
+              placeholder="Search settings, wallpapers, storage…"
               type="text"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="text-on-surface-variant hover:text-on-surface">
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="text-[var(--lp-muted)] hover:text-[var(--lp-ink)] cursor-pointer"
+                title="Clear search"
+              >
                 <span className="material-symbols-outlined text-[16px]">cancel</span>
               </button>
             )}
@@ -1146,60 +1164,62 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
         </div>
 
         {/* User Profile Card */}
-        <div className="p-space-md border-b border-surface-container-low bg-surface-container-low/40">
+        <div className="p-4 border-b border-[var(--lp-line)] bg-[var(--lp-sunken)]/50">
           <div className="flex items-center gap-3">
             <div className="relative flex-shrink-0">
               {currentUser.avatarUrl ? (
                 <img
                   src={currentUser.avatarUrl}
                   alt={currentUser.name || 'User avatar'}
-                  className="w-11 h-11 rounded-full object-cover shadow-xs border border-surface-container-high"
+                  className="w-11 h-11 rounded-full object-cover shadow-xs border border-[var(--lp-line-2)]"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-full glass-icon-avatar bg-primary text-on-primary flex items-center justify-center font-headline-sm text-body-md font-semibold shadow-xs">
+                <div className="w-11 h-11 rounded-full bg-[var(--lp-agent)] text-[var(--lp-on-agent)] flex items-center justify-center font-headline-sm text-sm font-semibold shadow-xs">
                   {currentUser.avatar || (currentUser.name ? currentUser.name.slice(0, 2).toUpperCase() : '?')}
                 </div>
               )}
               <span
-                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-surface-container-lowest ${currentUser?.id ? 'bg-tertiary-fixed' : 'bg-outline-variant'}`}
+                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[var(--lp-raised)] ${currentUser?.id ? 'bg-[var(--lp-ok)]' : 'bg-[var(--lp-muted)]'}`}
                 title={currentUser?.id ? 'Signed in' : 'Not signed in'}
               />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <h3 className="font-headline-sm text-label-md text-on-surface truncate font-semibold">
+              <div className="flex items-center justify-between gap-1">
+                <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] truncate font-semibold">
                   {currentUser.name || 'Signed-in User'}
                 </h3>
                 {currentUser.role && (
-                  <span className="px-1.5 py-0.2 rounded bg-primary-container text-on-primary-container font-code-sm text-[10px] font-semibold">
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 font-code-sm text-[10px] font-semibold">
                     {currentUser.role.split(' ')[0]}
                   </span>
                 )}
               </div>
-              <p className="font-body-sm text-body-sm text-on-surface-variant truncate">
+              <p className="font-body-sm text-[11px] text-[var(--lp-muted)] truncate">
                 {currentUser.role || 'No role set'}
               </p>
-              <button 
+              <button
+                type="button"
                 onClick={() => setActiveSection('account-security')}
-                className="inline-flex items-center gap-0.5 font-label-sm text-[11px] text-secondary hover:underline mt-0.5"
+                className="inline-flex items-center gap-0.5 font-label-sm text-[11px] text-[var(--lp-agent)] hover:underline mt-0.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] rounded"
               >
-                Edit profile <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+                <span className="whitespace-nowrap">Edit profile</span>
+                <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
               </button>
             </div>
           </div>
         </div>
 
         {/* Dynamic Nav Menu */}
-        <div className="flex-1 overflow-y-auto px-space-xs py-space-xs space-y-space-md">
+        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
           {filteredSections.length === 0 ? (
             <div className="p-4 text-center space-y-2">
-              <p className="font-body-sm text-body-sm text-on-surface-variant">
-                No matching settings found for "{searchQuery}".
+              <p className="font-body-sm text-xs text-[var(--lp-muted)]">
+                No matching settings found for “{searchQuery}”.
               </p>
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-xs text-primary font-semibold hover:underline"
+                className="text-xs text-[var(--lp-agent)] font-semibold hover:underline cursor-pointer"
               >
                 Clear search
               </button>
@@ -1210,8 +1230,8 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
               if (groupItems.length === 0) return null;
 
               return (
-                <div key={groupName} className="space-y-0.5">
-                  <div className="px-3 py-1 font-code-sm text-[10px] text-secondary uppercase tracking-wider font-semibold">
+                <div key={groupName} className="space-y-1">
+                  <div className="px-2.5 py-1 font-code-sm text-[11px] text-[var(--lp-muted)] font-semibold">
                     {groupName}
                   </div>
                   {groupItems.map(item => renderMenuItem(item.id, item.icon, item.label, item.subtext, item.badge))}
@@ -1223,109 +1243,111 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
       </aside>
 
       {/* RIGHT DETAIL PANE */}
-      <main className="flex-1 h-full overflow-y-auto bg-surface px-3 sm:px-space-md lg:px-gutter-lg py-space-md space-y-space-lg min-w-0 relative">
-        <div className="max-w-4xl mx-auto space-y-space-lg pb-16">
+      <main className="flex-1 h-full overflow-y-auto bg-[var(--lp-bg)] px-4 sm:px-6 lg:px-8 py-6 space-y-6 min-w-0 relative">
+        <div className="max-w-4xl mx-auto space-y-6 pb-16">
           {/* Top Save & Notification Banner */}
-          <div className="flex items-center justify-between gap-3 border-b border-surface-container-high pb-space-md flex-wrap">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--lp-line)] pb-4 flex-wrap">
             <div>
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold flex items-center gap-1">
+              <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30 font-code-sm text-[11px] font-semibold flex items-center gap-1">
                   <span className="material-symbols-outlined text-[13px]">sync</span>
-                  Live Synchronized
+                  <span>Live Synchronized</span>
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant font-code-sm text-[11px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-muted)] font-code-sm text-[11px]">
                   Supabase Profile Sync
                 </span>
                 {saveSuccess && (
-                  <span className="px-3 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-[11px] font-bold flex items-center gap-1 animate-pulse">
+                  <span className="px-3 py-0.5 rounded-full bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 font-code-sm text-[11px] font-semibold flex items-center gap-1">
                     <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                    {toastMessage || 'Saved!'}
+                    <span>{toastMessage || 'Saved!'}</span>
                   </span>
                 )}
               </div>
-              <h1 className="font-headline-lg text-headline-sm sm:text-headline-lg text-on-surface font-semibold capitalize">
+              <h1 className="font-headline-md text-xl sm:text-2xl text-[var(--lp-ink)] font-bold capitalize tracking-tight">
                 {allNavSections.find(s => s.id === activeSection)?.label || 'Settings'}
               </h1>
             </div>
 
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={handleResetDefaults}
-                className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors"
+                className="px-3.5 py-2 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] font-medium text-xs transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                 title="Reset all settings to system defaults"
               >
                 Reset Defaults
               </button>
               <button
+                type="button"
                 onClick={handleSaveAll}
-                className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md shadow-xs transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] font-semibold text-xs shadow-xs transition-colors duration-150 flex items-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                 title="Save profile and preferences to Supabase"
               >
                 <span className="material-symbols-outlined text-[16px]">save</span>
-                <span>Save Changes</span>
+                <span className="whitespace-nowrap">Save Changes</span>
               </button>
             </div>
           </div>
 
           {/* VIEW 1: CHATS & WALLPAPERS (IMMEDIATELY SYNCHRONIZED) */}
           {activeSection === 'chats-settings' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Chats & Background Customization</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Customize stream wallpapers, doodle intensity, typography scale, and keyboard shortcuts.</p>
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Chats &amp; Background Customization</h2>
+                <p className="font-body-sm text-xs text-[var(--lp-muted)]">Customize stream wallpapers, doodle intensity, typography scale, and keyboard shortcuts.</p>
               </div>
 
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 {/* 1. Wallpaper Presets Selection */}
-                <div className="space-y-2">
-                  <label className="font-headline-sm text-label-md text-on-surface font-semibold block">
+                <div className="space-y-2.5">
+                  <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">
                     Conversation Stream Wallpaper Style
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     {WALLPAPER_PRESETS.map((preset) => {
                       const isSelected = wallpaper === preset.id;
                       return (
-                        <div
+                        <button
                           key={preset.id}
+                          type="button"
                           data-wallpaper-preset={preset.id}
                           onClick={() => handleWallpaperSelect(preset.id)}
-                          className={`p-3 rounded-xl cursor-pointer border transition-all flex flex-col justify-between h-28 relative overflow-hidden ${
-                            isSelected
-                              ? 'border-2 border-primary bg-surface-container-low shadow-sm ring-2 ring-primary/20'
-                              : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                          }`}
+                          className={`p-3 rounded-xl cursor-pointer border transition-colors duration-150 flex flex-col justify-between h-28 relative overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+                            ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                            : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
+                            }`}
                         >
-                          <div className={`absolute inset-0 ${preset.previewClass} opacity-30 pointer-events-none`} />
-                          <div className="relative z-10 flex items-center justify-between">
-                            <span className="font-code-sm text-[10px] uppercase font-bold text-on-surface-variant">
+                          <div className={`absolute inset-0 ${preset.previewClass} opacity-25 pointer-events-none`} />
+                          <div className="relative z-10 flex items-center justify-between w-full">
+                            <span className="font-code-sm text-[11px] font-semibold text-[var(--lp-muted)] capitalize">
                               {preset.id}
                             </span>
                             {isSelected ? (
-                              <span className="w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center">
+                              <span className="w-4 h-4 rounded-full bg-[var(--lp-agent)] text-[var(--lp-on-agent)] flex items-center justify-center">
                                 <span className="material-symbols-outlined text-[11px]">check</span>
                               </span>
                             ) : (
-                              <span className="w-3.5 h-3.5 rounded-full border border-surface-container-high" />
+                              <span className="w-3.5 h-3.5 rounded-full border border-[var(--lp-line-2)]" />
                             )}
                           </div>
                           <div className="relative z-10 mt-auto">
-                            <p className="font-headline-sm text-xs font-semibold text-on-surface leading-tight">{preset.name}</p>
-                            <p className="font-body-sm text-[10px] text-on-surface-variant line-clamp-1 mt-0.5">{preset.desc}</p>
+                            <p className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)] leading-tight">{preset.name}</p>
+                            <p className="font-body-sm text-[11px] text-[var(--lp-muted)] line-clamp-1 mt-0.5">{preset.desc}</p>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
 
                 {/* 2. Vector Pattern Opacity Slider */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <label className="font-headline-sm text-label-md text-on-surface font-semibold">Wallpaper Pattern Opacity</label>
-                      <p className="font-body-sm text-[11px] text-on-surface-variant">Controls the subtle visual intensity of doodles and background grids in live chats.</p>
+                      <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Wallpaper Pattern Opacity</label>
+                      <p className="font-body-sm text-[11px] text-[var(--lp-muted)]">Controls the subtle visual intensity of doodles and background grids in live chats.</p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-md bg-primary-container text-on-primary-container font-code-sm text-[12px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 font-code-sm text-xs font-bold">
                       {Math.round(doodleOpacity * 100)}%
                     </span>
                   </div>
@@ -1336,25 +1358,25 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                     step="0.01"
                     value={doodleOpacity}
                     onChange={(e) => handleDoodleOpacityChange(parseFloat(e.target.value))}
-                    className="w-full accent-primary cursor-pointer"
+                    className="w-full accent-[var(--lp-agent)] cursor-pointer"
                   />
                   {/* Live Pattern Preview Box */}
-                  <div className="h-16 w-full rounded-xl border border-surface-container-high relative overflow-hidden flex items-center justify-center bg-surface">
-                    <div className={`absolute inset-0 ${WALLPAPER_PRESETS.find(p=>p.id===wallpaper)?.previewClass || 'chat-wallpaper-doodle'}`} style={{ opacity: doodleOpacity }} />
-                    <span className="relative z-10 font-label-md text-xs font-medium text-on-surface bg-surface-container-lowest/80 px-3 py-1 rounded-full shadow-xs backdrop-blur-xs">
+                  <div className="h-16 w-full rounded-xl border border-[var(--lp-line)] relative overflow-hidden flex items-center justify-center bg-[var(--lp-sunken)]">
+                    <div className={`absolute inset-0 ${WALLPAPER_PRESETS.find(p => p.id === wallpaper)?.previewClass || 'chat-wallpaper-doodle'}`} style={{ opacity: doodleOpacity }} />
+                    <span className="relative z-10 font-label-md text-xs font-medium text-[var(--lp-ink)] bg-[var(--lp-raised)] border border-[var(--lp-line)] px-3 py-1 rounded-full shadow-xs">
                       Live Stream Background Preview ({Math.round(doodleOpacity * 100)}%)
                     </span>
                   </div>
                 </div>
 
                 {/* 3. Font Scale Slider */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <label className="font-headline-sm text-label-md text-on-surface font-semibold">Message Typography Scale</label>
-                      <p className="font-body-sm text-[11px] text-on-surface-variant">Adjust font size of message bubbles across the conversation stream.</p>
+                      <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Message Typography Scale</label>
+                      <p className="font-body-sm text-[11px] text-[var(--lp-muted)]">Adjust font size of message bubbles across the conversation stream.</p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-md bg-secondary-container text-secondary font-code-sm text-[12px] font-bold">
+                    <span className="px-2.5 py-0.5 rounded-md bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 font-code-sm text-xs font-bold">
                       {fontScale}px
                     </span>
                   </div>
@@ -1365,60 +1387,64 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                     step="1"
                     value={fontScale}
                     onChange={(e) => handleFontScaleChange(parseInt(e.target.value))}
-                    className="w-full accent-secondary cursor-pointer"
+                    className="w-full accent-[var(--lp-agent)] cursor-pointer"
                   />
-                  <div 
-                    style={{ fontSize: `${fontScale}px` }} 
-                    className="p-3 rounded-xl bg-surface-container-low border border-surface-container text-on-surface transition-all leading-relaxed"
+                  <div
+                    style={{ fontSize: `${fontScale}px` }}
+                    className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] leading-relaxed flex items-center gap-2"
                   >
-                    💬 <strong>Preview ({fontScale}px):</strong> "The autonomous agent team verified the telemetry schema and executed deployment."
+                    <span className="material-symbols-outlined text-[17px] text-[var(--lp-agent)] flex-shrink-0">chat</span>
+                    <span><strong>Preview ({fontScale}px):</strong> “The autonomous agent team verified the telemetry schema and executed deployment.”</span>
                   </div>
                 </div>
 
                 {/* 4. Message Bubble Geometry */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div>
-                    <label className="font-headline-sm text-label-md text-on-surface font-semibold block">Message Bubble Geometry</label>
-                    <p className="font-body-sm text-[11px] text-on-surface-variant">Choose between rounded, sharp technical, or frosted glass chat bubbles.</p>
+                    <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">Message Bubble Geometry</label>
+                    <p className="font-body-sm text-[11px] text-[var(--lp-muted)]">Choose between rounded, sharp technical, or frosted glass chat bubbles.</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                     {BUBBLE_STYLES.map((style) => {
                       const isSelected = bubbleStyle === style.id;
                       return (
-                        <div
+                        <button
                           key={style.id}
+                          type="button"
                           onClick={() => handleBubbleStyleSelect(style.id)}
-                          className={`p-2.5 rounded-xl cursor-pointer border transition-all ${
-                            isSelected
-                              ? 'border-2 border-primary bg-surface-container-low shadow-xs ring-2 ring-primary/20'
-                              : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                          }`}
+                          className={`p-2.5 rounded-xl cursor-pointer border transition-colors duration-150 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+                            ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                            : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
+                            }`}
                         >
                           <div className="flex items-center justify-between mb-1">
-                            <span className="font-headline-sm text-xs font-semibold text-on-surface">{style.name}</span>
-                            {isSelected && <span className="material-symbols-outlined text-[14px] text-primary">check_circle</span>}
+                            <span className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)]">{style.name}</span>
+                            {isSelected && <span className="material-symbols-outlined text-[14px] text-[var(--lp-agent)]">check_circle</span>}
                           </div>
-                          <p className="font-body-sm text-[10px] text-on-surface-variant">{style.desc}</p>
-                        </div>
+                          <p className="font-body-sm text-[11px] text-[var(--lp-muted)]">{style.desc}</p>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
 
                 {/* 5. Enter Key To Send Toggle */}
-                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between gap-4">
+                <div className="pt-4 border-t border-[var(--lp-line)] flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Press Enter to Send Message</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">
-                      When enabled, pressing Enter dispatches the message and Shift + Enter inserts a newline. When disabled, pressing Ctrl/Cmd + Enter or clicking Send dispatches.
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Press Enter to Send Message</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)]">
+                      When enabled, pressing Enter dispatches the message and Shift + Enter inserts a newline.
                     </p>
                   </div>
-                  <div 
-                    onClick={() => toggleSwitch('enterToSend')} 
-                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.enterToSend ? 'bg-primary' : 'bg-surface-container-highest'}`}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={toggles.enterToSend}
+                    onClick={() => toggleSwitch('enterToSend')}
+                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.enterToSend ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
                   >
-                    <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.enterToSend ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </div>
+                    <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.enterToSend ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -1426,112 +1452,118 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 2: STORAGE & DATA (REAL USAGE, CACHE PURGE, BACKUP) */}
           {activeSection === 'storage-data' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Storage Usage & Data Management</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Inspect live client-side database consumption, manage offline queues, and export data backups.</p>
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Storage Usage &amp; Data Management</h2>
+                <p className="font-body-sm text-xs text-[var(--lp-muted)]">Inspect live client-side database consumption, manage offline queues, and export data backups.</p>
               </div>
 
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 {/* Real Storage Bar */}
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-headline-sm text-label-md text-on-surface font-semibold">
+                    <span className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">
                       Client-Side Storage Allocation
                     </span>
-                    <span className="font-code-sm text-xs font-bold text-primary">
-                      {storageStats.isLoading ? 'Calculating...' : `${storageStats.usedMB} MB used of ${storageStats.quotaMB} MB available`}
+                    <span className="font-code-sm text-xs font-bold text-[var(--lp-agent)]">
+                      {storageStats.isLoading ? 'Calculating…' : `${storageStats.usedMB} MB used of ${storageStats.quotaMB} MB available`}
                     </span>
                   </div>
 
-                  <div className="w-full h-3 rounded-full bg-surface-container-high overflow-hidden flex">
-                    <div 
-                      className="h-full bg-primary transition-all duration-500" 
-                      style={{ width: `${Math.max(4, Math.min(80, storageStats.percentUsed || 6))}%` }} 
-                      title="IndexedDB & Local State" 
+                  <div className="w-full h-3 rounded-full bg-[var(--lp-sunken)] border border-[var(--lp-line)] overflow-hidden flex">
+                    <div
+                      className="h-full bg-[var(--lp-agent)]"
+                      style={{ width: `${Math.max(4, Math.min(80, storageStats.percentUsed || 6))}%` }}
+                      title="IndexedDB & Local State"
                     />
-                    <div 
-                      className="h-full bg-secondary transition-all duration-500" 
-                      style={{ width: '4%' }} 
-                      title="Realtime Presence & Cache" 
+                    <div
+                      className="h-full bg-[var(--lp-ok)]"
+                      style={{ width: '4%' }}
+                      title="Realtime Presence & Cache"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-                    <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-left">
-                      <p className="font-code-sm text-[10px] text-on-surface-variant uppercase">Cached Messages</p>
-                      <p className="font-headline-sm text-body-md font-bold text-primary mt-0.5">{storageStats.messagesCount} msgs</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+                    <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-left">
+                      <p className="font-code-sm text-[11px] text-[var(--lp-muted)]">Cached Messages</p>
+                      <p className="font-headline-md text-sm font-bold text-[var(--lp-agent)] mt-0.5">{storageStats.messagesCount} msgs</p>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-left">
-                      <p className="font-code-sm text-[10px] text-on-surface-variant uppercase">Cached Squads</p>
-                      <p className="font-headline-sm text-body-md font-bold text-secondary mt-0.5">{storageStats.squadsCount} squads</p>
+                    <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-left">
+                      <p className="font-code-sm text-[11px] text-[var(--lp-muted)]">Cached Squads</p>
+                      <p className="font-headline-md text-sm font-bold text-[var(--lp-ok)] mt-0.5">{storageStats.squadsCount} squads</p>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-left">
-                      <p className="font-code-sm text-[10px] text-on-surface-variant uppercase">Offline Queue</p>
-                      <p className="font-headline-sm text-body-md font-bold text-tertiary mt-0.5">{storageStats.queueCount} items</p>
+                    <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-left">
+                      <p className="font-code-sm text-[11px] text-[var(--lp-muted)]">Offline Queue</p>
+                      <p className="font-headline-md text-sm font-bold text-[var(--lp-warn)] mt-0.5">{storageStats.queueCount} items</p>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container text-left">
-                      <p className="font-code-sm text-[10px] text-on-surface-variant uppercase">Local Preferences</p>
-                      <p className="font-headline-sm text-body-md font-bold text-on-surface mt-0.5">{storageStats.localStorageKB} KB</p>
+                    <div className="p-3 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-left">
+                      <p className="font-code-sm text-[11px] text-[var(--lp-muted)]">Local Preferences</p>
+                      <p className="font-headline-md text-sm font-bold text-[var(--lp-ink)] mt-0.5">{storageStats.localStorageKB} KB</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Storage Actions */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-3">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-3.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Clear Temporary Offline Cache</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Flushes completed offline mutation queues and temporary thumbnails without deleting chat history.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Clear Temporary Offline Cache</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Flushes completed offline mutation queues without deleting chat history.</p>
                     </div>
-                    <button 
+                    <button
+                      type="button"
                       onClick={handleClearTempCache}
-                      className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-sm flex items-center gap-1.5 self-start sm:self-auto transition-colors"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] text-xs font-medium flex items-center gap-1.5 self-start sm:self-auto transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                     >
-                      <span className="material-symbols-outlined text-[16px]">mop</span>
+                      <span className="material-symbols-outlined text-[15px]">mop</span>
                       <span>Clear Temp Cache</span>
                     </button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-surface-container-low">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--lp-line)]">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Purge Message Cache & Resync</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Clears IndexedDB message cache and pulls fresh timeline history from Supabase without logging out.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Purge Message Cache &amp; Resync</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Clears IndexedDB message cache and pulls fresh timeline history from Supabase.</p>
                     </div>
-                    <button 
+                    <button
+                      type="button"
                       onClick={handlePurgeMessageCache}
-                      className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-label-md text-label-sm flex items-center gap-1.5 self-start sm:self-auto transition-colors"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-agent)] text-xs font-medium flex items-center gap-1.5 self-start sm:self-auto transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                     >
-                      <span className="material-symbols-outlined text-[16px]">sync</span>
-                      <span>Purge & Resync</span>
+                      <span className="material-symbols-outlined text-[15px]">sync</span>
+                      <span>Purge &amp; Resync</span>
                     </button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-surface-container-low">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--lp-line)]">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Export Workspace Backup</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Downloads a full JSON snapshot of all squads, messages, and settings for backup.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Export Workspace Backup</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Downloads a full JSON snapshot of all squads, messages, and settings.</p>
                     </div>
-                    <button 
+                    <button
+                      type="button"
                       onClick={handleExportDataBackup}
-                      className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-sm flex items-center gap-1.5 self-start sm:self-auto shadow-xs hover:bg-primary/90 transition-colors"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                     >
-                      <span className="material-symbols-outlined text-[16px]">download</span>
+                      <span className="material-symbols-outlined text-[15px]">download</span>
                       <span>Export Backup</span>
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 pt-2 border-t border-surface-container-low">
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--lp-line)]">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Auto-Download Media Attachments</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Automatically pre-fetches diagrams, architecture PDFs, and avatar images.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Auto-Download Media Attachments</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Automatically pre-fetches diagrams, architecture PDFs, and avatar images.</p>
                     </div>
-                    <div 
-                      onClick={() => toggleSwitch('autoDownloadMedia')} 
-                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.autoDownloadMedia ? 'bg-primary' : 'bg-surface-container-highest'}`}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={toggles.autoDownloadMedia}
+                      onClick={() => toggleSwitch('autoDownloadMedia')}
+                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.autoDownloadMedia ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
                     >
-                      <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.autoDownloadMedia ? 'translate-x-5' : 'translate-x-0'}`} />
-                    </div>
+                      <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.autoDownloadMedia ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1540,60 +1572,66 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 3: NOTIFICATIONS & AUDIO (REAL CHIME SYNTHESIZER & PUSH API) */}
           {activeSection === 'notifications' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Notifications & Sound Preferences</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Manage desktop push alerts, real-time message chimes, and autonomous agent notification filters.</p>
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Notifications &amp; Sound Preferences</h2>
+                <p className="font-body-sm text-xs text-[var(--lp-muted)]">Manage desktop push alerts, real-time message chimes, and autonomous agent notification filters.</p>
               </div>
 
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 {/* 1. Desktop Notification Permission */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-space-sm border-b border-surface-container-low">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--lp-line)]">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Desktop Push Notifications</h3>
-                      <span className={`px-2 py-0.5 rounded-full font-code-sm text-[10px] font-bold ${
-                        notifPermission === 'granted' ? 'bg-emerald-500/10 text-emerald-600' : notifPermission === 'denied' ? 'bg-error/10 text-error' : 'bg-amber-500/10 text-amber-600'
-                      }`}>
-                        {notifPermission === 'granted' ? '● Allowed' : notifPermission === 'denied' ? '● Blocked' : '● Action Required'}
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Desktop Push Notifications</h3>
+                      <span className={`px-2 py-0.5 rounded-full font-code-sm text-[10px] font-semibold border ${notifPermission === 'granted'
+                        ? 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border-[var(--lp-ok)]/30'
+                        : notifPermission === 'denied'
+                          ? 'bg-[var(--lp-danger-soft)] text-[var(--lp-danger)] border-[var(--lp-danger)]/30'
+                          : 'bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] border-[var(--lp-warn)]/30'
+                        }`}>
+                        {notifPermission === 'granted' ? 'Allowed' : notifPermission === 'denied' ? 'Blocked' : 'Action Required'}
                       </span>
                     </div>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Receive native system alerts when mentioned or when human approval is requested.</p>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)] mt-0.5">Receive native system alerts when mentioned or when human approval is requested.</p>
                   </div>
                   <div className="flex items-center gap-2">
                     {notifPermission !== 'granted' ? (
-                      <button 
+                      <button
+                        type="button"
                         onClick={handleRequestNotifPermission}
-                        className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-sm flex items-center gap-1.5 shadow-xs hover:bg-primary/95 transition-colors"
+                        className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                       >
-                        <span className="material-symbols-outlined text-[16px]">notifications_active</span>
-                        <span>Enable Notifications</span>
+                        <span className="material-symbols-outlined text-[15px]">notifications_active</span>
+                        <span className="whitespace-nowrap">Enable Notifications</span>
                       </button>
                     ) : (
-                      <button 
+                      <button
+                        type="button"
                         onClick={handleSendTestNotification}
-                        className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-sm flex items-center gap-1.5 transition-colors"
+                        className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                       >
-                        <span className="material-symbols-outlined text-[16px]">send_to_mobile</span>
-                        <span>Send Test Alert</span>
+                        <span className="material-symbols-outlined text-[15px]">send_to_mobile</span>
+                        <span className="whitespace-nowrap">Send Test Alert</span>
                       </button>
                     )}
                   </div>
                 </div>
 
                 {/* 2. Web Audio Synthesizer Chime */}
-                <div className="space-y-3 pb-space-sm border-b border-surface-container-low">
+                <div className="space-y-3 pb-4 border-b border-[var(--lp-line)]">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">In-App Chime Sound</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Generates synthesized notification chimes on incoming squad messages using Web Audio API.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">In-App Chime Sound</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Generates synthesized notification chimes on incoming squad messages using Web Audio API.</p>
                     </div>
-                    <button 
+                    <button
+                      type="button"
                       onClick={handlePlayChimeTest}
-                      className="px-3.5 py-1.5 rounded-xl bg-primary-container text-on-primary-container font-label-md text-label-sm flex items-center gap-1.5 hover:bg-primary/20 transition-colors shadow-xs"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 hover:bg-[var(--lp-agent)] hover:text-[var(--lp-on-agent)] active:scale-95 motion-reduce:active:scale-100 text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 shadow-xs cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                     >
-                      <span className="material-symbols-outlined text-[16px]">volume_up</span>
-                      <span>Preview Sound</span>
+                      <span className="material-symbols-outlined text-[15px]">volume_up</span>
+                      <span className="whitespace-nowrap">Preview Sound</span>
                     </button>
                   </div>
 
@@ -1601,68 +1639,74 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                     {CHIME_SOUNDS.map((s) => {
                       const isSelected = chimeSound === s.id;
                       return (
-                        <div
+                        <button
                           key={s.id}
+                          type="button"
                           onClick={() => handleChimeSoundChange(s.id)}
-                          className={`p-2.5 rounded-xl cursor-pointer border transition-all flex items-center gap-2 ${
-                            isSelected
-                              ? 'border-2 border-primary bg-surface-container-low shadow-xs'
-                              : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                          }`}
+                          className={`p-2.5 rounded-xl cursor-pointer border transition-colors duration-150 flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+                            ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                            : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
+                            }`}
                         >
-                          <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-primary' : 'text-on-surface-variant'}`}>{s.icon}</span>
+                          <span className={`material-symbols-outlined text-[18px] ${isSelected ? 'text-[var(--lp-agent)]' : 'text-[var(--lp-muted)]'}`}>{s.icon}</span>
                           <div className="min-w-0">
-                            <p className="font-headline-sm text-xs font-semibold text-on-surface truncate">{s.name}</p>
-                            <p className="font-body-sm text-[10px] text-on-surface-variant truncate">{s.desc}</p>
+                            <p className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)] truncate">{s.name}</p>
+                            <p className="font-body-sm text-[11px] text-[var(--lp-muted)] truncate">{s.desc}</p>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
 
                   <div className="space-y-1 pt-1">
                     <div className="flex items-center justify-between text-xs font-code-sm">
-                      <span className="text-on-surface-variant">Sound Volume</span>
-                      <span className="font-bold text-primary">{soundVolume}%</span>
+                      <span className="text-[var(--lp-muted)]">Sound Volume</span>
+                      <span className="font-bold text-[var(--lp-agent)]">{soundVolume}%</span>
                     </div>
-                    <input 
+                    <input
                       type="range"
                       min="0"
                       max="100"
                       step="5"
                       value={soundVolume}
                       onChange={(e) => handleVolumeChange(parseInt(e.target.value))}
-                      className="w-full accent-primary cursor-pointer"
+                      className="w-full accent-[var(--lp-agent)] cursor-pointer"
                     />
                   </div>
                 </div>
 
                 {/* 3. Notification Filter Toggles */}
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Quiet AI Activity (Notification Filter)</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Suppresses background chatter and only sends alerts when explicit human approval is needed.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Quiet AI Activity (Notification Filter)</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Suppresses background chatter and only sends alerts when explicit human approval is needed.</p>
                     </div>
-                    <div 
-                      onClick={() => toggleSwitch('quietNotifications')} 
-                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.quietNotifications ? 'bg-primary' : 'bg-surface-container-highest'}`}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={toggles.quietNotifications}
+                      onClick={() => toggleSwitch('quietNotifications')}
+                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.quietNotifications ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
                     >
-                      <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.quietNotifications ? 'translate-x-5' : 'translate-x-0'}`} />
-                    </div>
+                      <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.quietNotifications ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 pt-2 border-t border-surface-container-low">
+                  <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--lp-line)]">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Sound Alerts on Incoming Messages</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Plays audio chime whenever team members or agents send messages in the active squad.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Sound Alerts on Incoming Messages</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Plays audio chime whenever team members or agents send messages in the active squad.</p>
                     </div>
-                    <div 
-                      onClick={() => toggleSwitch('soundAlerts')} 
-                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.soundAlerts ? 'bg-primary' : 'bg-surface-container-highest'}`}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={toggles.soundAlerts}
+                      onClick={() => toggleSwitch('soundAlerts')}
+                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.soundAlerts ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
                     >
-                      <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.soundAlerts ? 'translate-x-5' : 'translate-x-0'}`} />
-                    </div>
+                      <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.soundAlerts ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1671,80 +1715,90 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 4: MCP & TOOLS GATEWAYS (PERSISTENT & PINGABLE) */}
           {activeSection === 'mcp-tools' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Connected MCP Server Gateways</h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant">Manage Model Context Protocol tool endpoints available to autonomous squad agents.</p>
+                  <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Connected MCP Server Gateways</h2>
+                  <p className="font-body-sm text-xs text-[var(--lp-muted)]">Manage Model Context Protocol tool endpoints available to autonomous squad agents.</p>
                 </div>
                 <div className="flex items-center gap-2 self-start sm:self-auto">
                   <button
+                    type="button"
                     onClick={() => window.dispatchEvent(new CustomEvent('synapse:navigate', { detail: { view: 'integrations' } }))}
-                    className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                   >
-                    <span className="material-symbols-outlined text-[18px]">storefront</span>
-                    <span>Open MCP Marketplace</span>
+                    <span className="material-symbols-outlined text-[16px]">storefront</span>
+                    <span className="whitespace-nowrap">Open MCP Marketplace</span>
                   </button>
-                  <button 
-                    onClick={() => setShowAddMcpModal(true)} 
-                    className="px-3.5 py-1.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1.5 shadow-xs cursor-pointer"
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMcpModal(true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] text-xs font-medium flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                   >
-                    <span className="material-symbols-outlined text-[18px]">add</span>
-                    <span>Add MCP Server</span>
+                    <span className="material-symbols-outlined text-[16px]">add</span>
+                    <span className="whitespace-nowrap">Add MCP Server</span>
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {mcpServers.filter(Boolean).map((server) => {
                   const pingInfo = mcpPingStatus[server.id];
                   const isConnected = Boolean(server.active);
                   return (
-                    <div key={server.id} className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-xs shadow-xs transition-all">
+                    <div key={server.id} className="p-4 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line)] space-y-3 shadow-xs transition-colors duration-150 hover:border-[var(--lp-line-2)]">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
-                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${isConnected ? 'glass-icon-badge text-primary' : 'bg-surface-container text-on-surface-variant'}`}>
-                            <span className="material-symbols-outlined text-[20px]">{server.icon || 'extension'}</span>
+                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors duration-150 ${isConnected
+                            ? 'bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30'
+                            : 'bg-[var(--lp-sunken)] text-[var(--lp-muted)] border border-[var(--lp-line)]'
+                            }`}>
+                            <span className="material-symbols-outlined text-[19px]">{server.icon || 'extension'}</span>
                           </div>
                           <div>
-                            <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">{server.name}</h3>
-                            <span className={`font-code-sm text-[11px] font-medium flex items-center gap-1 ${isConnected ? 'text-emerald-600' : 'text-on-surface-variant'}`}>
-                              <span className={isConnected ? 'text-emerald-500' : 'text-stone-400'}>●</span> {isConnected ? (pingInfo || server.latency || 'Connected') : 'Not Connected'}
+                            <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">{server.name}</h3>
+                            <span className={`font-code-sm text-[11px] font-medium flex items-center gap-1.5 ${isConnected ? 'text-[var(--lp-ok)]' : 'text-[var(--lp-muted)]'}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-[var(--lp-ok)]' : 'bg-[var(--lp-muted)]/50'}`} />
+                              <span>{isConnected ? (pingInfo || server.latency || 'Connected') : 'Not Connected'}</span>
                             </span>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded bg-surface-container font-code-sm text-[10px] text-on-surface-variant uppercase font-bold">
+                        <span className="px-2 py-0.5 rounded bg-[var(--lp-sunken)] border border-[var(--lp-line)] font-code-sm text-[11px] text-[var(--lp-muted)] font-medium">
                           {server.badge}
                         </span>
                       </div>
 
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">{server.desc}</p>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">{server.desc}</p>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-surface-container-low">
+                      <div className="flex items-center justify-between pt-2.5 border-t border-[var(--lp-line)]">
                         <button
+                          type="button"
                           onClick={() => handlePingMcpServer(server.id)}
                           disabled={!isConnected || pingInfo === 'pinging'}
-                          className="font-code-sm text-[11px] text-primary hover:underline flex items-center gap-1 disabled:opacity-40"
+                          className="font-code-sm text-[11px] text-[var(--lp-agent)] hover:underline flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                           title="Ping server endpoint for latency check"
                         >
-                          <span className={`material-symbols-outlined text-[14px] ${pingInfo === 'pinging' ? 'animate-spin' : ''}`}>
+                          <span className={`material-symbols-outlined text-[14px] ${pingInfo === 'pinging' ? 'animate-spin motion-reduce:animate-none' : ''}`}>
                             {pingInfo === 'pinging' ? 'progress_activity' : 'bolt'}
                           </span>
-                          <span>{pingInfo === 'pinging' ? 'Testing...' : 'Ping Gateway'}</span>
+                          <span>{pingInfo === 'pinging' ? 'Testing…' : 'Ping Gateway'}</span>
                         </button>
 
                         <div className="flex items-center gap-1.5">
-                          <button 
+                          <button
+                            type="button"
                             onClick={() => handleToggleMcpServer(server.id)}
-                            className={`px-2.5 py-1 rounded-lg text-label-sm font-label-sm transition-colors ${
-                              isConnected ? 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20' : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
-                            }`}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer ${isConnected
+                              ? 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30 hover:bg-[var(--lp-ok)] hover:text-white'
+                              : 'bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] hover:bg-[var(--lp-raised-2)]'
+                              }`}
                           >
                             {isConnected ? 'Connected' : 'Connect'}
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteMcpServer(server.id)}
-                            className="w-7 h-7 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/20 flex items-center justify-center transition-colors"
+                            className="w-7 h-7 rounded-lg text-[var(--lp-muted)] hover:text-[var(--lp-danger)] hover:bg-[var(--lp-danger-soft)] flex items-center justify-center transition-colors duration-150 cursor-pointer"
                             title="Remove MCP Server"
                           >
                             <span className="material-symbols-outlined text-[16px]">delete</span>
@@ -1760,24 +1814,24 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 5: CALLS & HARDWARE (LIVE MEDIA DEVICES & MIC LEVEL) */}
           {activeSection === 'calls-settings' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Calls & Hardware Devices</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Inspect connected audio hardware, test microphone decibels, and toggle AI background noise filter.</p>
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Calls &amp; Hardware Devices</h2>
+                <p className="font-body-sm text-xs text-[var(--lp-muted)]">Inspect connected audio hardware, test microphone decibels, and toggle AI background noise filter.</p>
               </div>
 
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Microphone Input</label>
-                    <select 
+                    <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">Microphone Input</label>
+                    <select
                       value={selectedMic}
                       onChange={(e) => {
                         setSelectedMic(e.target.value);
                         authStore.updatePreferences({ audioInputDevice: e.target.value });
                         triggerToast('Microphone input device preference updated.');
                       }}
-                      className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
+                      className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                     >
                       <option value="default">Default System Microphone</option>
                       {audioInputDevices.map(d => (
@@ -1787,15 +1841,15 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                   </div>
 
                   <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Speakers / Audio Output</label>
-                    <select 
+                    <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">Speakers / Audio Output</label>
+                    <select
                       value={selectedSpeaker}
                       onChange={(e) => {
                         setSelectedSpeaker(e.target.value);
                         authStore.updatePreferences({ audioOutputDevice: e.target.value });
                         triggerToast('Audio output device preference updated.');
                       }}
-                      className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
+                      className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                     >
                       <option value="default">Default Audio Output</option>
                       {audioOutputDevices.map(d => (
@@ -1806,48 +1860,53 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                 </div>
 
                 {/* Mic Test Section */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-2">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Test Microphone Signal</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Simulates real-time microphone gain input level.</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Test Microphone Signal</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)]">Simulates real-time microphone gain input level.</p>
                     </div>
                     <button
+                      type="button"
                       onClick={handleTestMicrophone}
-                      className={`px-3.5 py-1.5 rounded-xl font-label-md text-label-sm flex items-center gap-1.5 transition-all ${
-                        isTestingMic ? 'bg-error text-white animate-pulse' : 'bg-surface-container hover:bg-surface-container-high text-on-surface'
-                      }`}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isTestingMic
+                        ? 'bg-[var(--lp-danger)] text-white motion-safe:animate-pulse'
+                        : 'bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] text-[var(--lp-ink)]'
+                        }`}
                     >
-                      <span className="material-symbols-outlined text-[16px]">mic</span>
+                      <span className="material-symbols-outlined text-[15px]">mic</span>
                       <span>{isTestingMic ? 'Stop Test' : 'Test Mic Level'}</span>
                     </button>
                   </div>
 
                   {isTestingMic && (
                     <div className="space-y-1 pt-1">
-                      <div className="w-full h-2.5 rounded-full bg-surface-container-high overflow-hidden">
-                        <div 
-                          className="h-full bg-emerald-500 transition-all duration-100" 
-                          style={{ width: `${micLevel}%` }} 
+                      <div className="w-full h-2.5 rounded-full bg-[var(--lp-sunken)] border border-[var(--lp-line)] overflow-hidden">
+                        <div
+                          className="h-full bg-[var(--lp-ok)]"
+                          style={{ width: `${micLevel}%` }}
                         />
                       </div>
-                      <p className="font-code-sm text-[10px] text-on-surface-variant">Signal strength: {micLevel}%</p>
+                      <p className="font-code-sm text-[11px] text-[var(--lp-muted)]">Signal strength: {micLevel}%</p>
                     </div>
                   )}
                 </div>
 
                 {/* AI Noise Suppression Toggle */}
-                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between gap-4">
+                <div className="pt-4 border-t border-[var(--lp-line)] flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">AI Noise Suppression & Echo Cancellation</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">Real-time deep learning neural filter for background acoustic noise.</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">AI Noise Suppression &amp; Echo Cancellation</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)]">Real-time deep learning neural filter for background acoustic noise.</p>
                   </div>
-                  <div 
-                    onClick={() => toggleSwitch('noiseSuppression')} 
-                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.noiseSuppression ? 'bg-primary' : 'bg-surface-container-highest'}`}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={toggles.noiseSuppression}
+                    onClick={() => toggleSwitch('noiseSuppression')}
+                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.noiseSuppression ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
                   >
-                    <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.noiseSuppression ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </div>
+                    <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.noiseSuppression ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -1855,11 +1914,13 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 6: AI & AGENTS */}
           {activeSection === 'ai-agents' && (
-            <div className="space-y-space-lg">
-              <section className="space-y-space-sm">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Participation Modes (Preference Only)</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">Select how AI agents will participate once agent orchestration is connected.</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-space-sm pt-1">
+            <div className="space-y-5">
+              <section className="space-y-3">
+                <div>
+                  <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">AI Participation Modes (Preference Only)</h2>
+                  <p className="font-body-sm text-xs text-[var(--lp-muted)]">Select how AI agents will participate once agent orchestration is connected.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 pt-1">
                   {[
                     { id: 'silent', icon: 'hearing', title: 'Silent', desc: 'AI observes context but does not respond', badge: 'Passive' },
                     { id: 'hint', icon: 'lightbulb', title: 'Hint', desc: 'Lightweight suggestions when prompted', badge: 'Opt-in' },
@@ -1869,63 +1930,75 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                   ].map((mode) => {
                     const isSelected = activeMode === mode.id;
                     return (
-                      <div
+                      <button
                         key={mode.id}
+                        type="button"
                         onClick={() => {
                           setActiveMode(mode.id);
                           authStore.updatePreferences({ activeMode: mode.id });
                           triggerToast(`AI Mode set to "${mode.title}"`);
                         }}
-                        className={`p-space-sm rounded-xl cursor-pointer transition-all flex flex-col justify-between ${
-                          isSelected ? 'border-2 border-primary bg-surface-container-lowest shadow-xs ring-2 ring-primary/20' : 'border border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                        }`}
+                        className={`p-3.5 rounded-xl cursor-pointer transition-colors duration-150 flex flex-col justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs' : 'border border-[var(--lp-line)] bg-[var(--lp-raised)] hover:bg-[var(--lp-raised-2)]'
+                          }`}
                       >
-                        <div className="space-y-1.5">
+                        <div className="space-y-2 w-full">
                           <div className="flex items-center justify-between">
-                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isSelected ? 'glass-icon-btn-active text-on-primary' : 'glass-icon-badge text-on-surface-variant'}`}>
-                              <span className="material-symbols-outlined text-[18px]">{mode.icon}</span>
+                            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isSelected ? 'bg-[var(--lp-agent)] text-[var(--lp-on-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-muted)]'}`}>
+                              <span className="material-symbols-outlined text-[17px]">{mode.icon}</span>
                             </div>
                             {isSelected ? (
-                              <span className="w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                                <span className="material-symbols-outlined text-on-primary text-[12px]">check</span>
+                              <span className="w-4 h-4 rounded-full bg-[var(--lp-agent)] flex items-center justify-center">
+                                <span className="material-symbols-outlined text-[var(--lp-on-agent)] text-[11px]">check</span>
                               </span>
                             ) : (
-                              <span className="w-3 h-3 rounded-full border border-outline-variant" />
+                              <span className="w-3.5 h-3.5 rounded-full border border-[var(--lp-line-2)]" />
                             )}
                           </div>
-                          <h3 className={`font-headline-sm text-body-sm font-semibold ${isSelected ? 'text-primary' : 'text-on-surface'}`}>{mode.title}</h3>
-                          <p className="font-body-sm text-[11px] text-on-surface-variant leading-snug">{mode.desc}</p>
+                          <h3 className={`font-headline-sm text-xs font-semibold ${isSelected ? 'text-[var(--lp-agent)]' : 'text-[var(--lp-ink)]'}`}>{mode.title}</h3>
+                          <p className="font-body-sm text-[11px] text-[var(--lp-muted)] leading-snug">{mode.desc}</p>
                         </div>
-                        <span className={`font-code-sm text-[9px] mt-2 self-start rounded px-1.5 py-0.5 font-semibold ${isSelected ? 'bg-primary-container text-on-primary' : 'bg-surface-container text-on-surface-variant'}`}>
+                        <span className={`font-code-sm text-[10px] mt-2.5 self-start rounded px-1.5 py-0.5 font-semibold ${isSelected ? 'bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30' : 'bg-[var(--lp-sunken)] text-[var(--lp-muted)] border border-[var(--lp-line)]'}`}>
                           {mode.badge}
                         </span>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
               </section>
 
-              <section className="space-y-space-sm">
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Global Guardrails</h2>
-                <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high divide-y divide-surface-container-low shadow-xs">
-                  <div className="p-space-md flex items-center justify-between gap-4">
+              <section className="space-y-3">
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Global Guardrails</h2>
+                <div className="bg-[var(--lp-raised)] rounded-2xl border border-[var(--lp-line)] divide-y divide-[var(--lp-line)] shadow-xs">
+                  <div className="p-4 flex items-center justify-between gap-4">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Allow AI agents to process messages</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (AI agent runtime is not connected yet).</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Allow AI agents to process messages</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)] mt-0.5">Preference saved to profile (AI agent runtime is not connected yet).</p>
                     </div>
-                    <div onClick={() => toggleSwitch('processMessages')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.processMessages ? 'bg-primary' : 'bg-surface-container-highest'}`}>
-                      <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.processMessages ? 'translate-x-5' : 'translate-x-0'}`} />
-                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={toggles.processMessages}
+                      onClick={() => toggleSwitch('processMessages')}
+                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.processMessages ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
+                    >
+                      <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.processMessages ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
                   </div>
 
-                  <div className="p-space-md flex items-center justify-between gap-4">
+                  <div className="p-4 flex items-center justify-between gap-4">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Require human approval before external MCP actions</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Preference saved to profile (MCP gateway is not connected yet).</p>
+                      <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Require human approval before external MCP actions</h3>
+                      <p className="font-body-sm text-xs text-[var(--lp-muted)] mt-0.5">Preference saved to profile (MCP gateway is not connected yet).</p>
                     </div>
-                    <div onClick={() => toggleSwitch('requireApproval')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.requireApproval ? 'bg-primary' : 'bg-surface-container-highest'}`}>
-                      <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.requireApproval ? 'translate-x-5' : 'translate-x-0'}`} />
-                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={toggles.requireApproval}
+                      onClick={() => toggleSwitch('requireApproval')}
+                      className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.requireApproval ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
+                    >
+                      <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.requireApproval ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </button>
                   </div>
                 </div>
               </section>
@@ -1934,80 +2007,100 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 7: AI PRIVACY & CONSENT */}
           {activeSection === 'ai-privacy' && (
-            <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">AI Enclave & Data Residency</h2>
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+            <div className="space-y-4">
+              <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">AI Enclave &amp; Data Residency</h2>
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Zero-Data-Retention Enclave Processing</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Stream context is decrypted solely in volatile RAM during execution and purged immediately post-deliberation.</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Zero-Data-Retention Enclave Processing</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)] mt-0.5">Stream context is decrypted solely in volatile RAM during execution and purged immediately post-deliberation.</p>
                   </div>
-                  <div onClick={() => toggleSwitch('e2eeEnclave')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.e2eeEnclave ? 'bg-primary' : 'bg-surface-container-highest'}`}>
-                    <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.e2eeEnclave ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={toggles.e2eeEnclave}
+                    onClick={() => toggleSwitch('e2eeEnclave')}
+                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.e2eeEnclave ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
+                  >
+                    <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.e2eeEnclave ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
                 </div>
 
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
-                  <label className="font-label-md text-label-md text-on-surface font-semibold block">Primary Storage & Data Residency Region</label>
-                  <select 
-                    value={dataResidency} 
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2">
+                  <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block">Primary Storage &amp; Data Residency Region</label>
+                  <select
+                    value={dataResidency}
                     onChange={(e) => {
                       setDataResidency(e.target.value);
                       authStore.updatePreferences({ dataResidency: e.target.value });
                       triggerToast('Data residency region saved.');
-                    }} 
-                    className="w-full sm:w-80 p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
+                    }}
+                    className="w-full sm:w-80 p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                   >
-                    <option value="in-mumbai">🇮🇳 India (Mumbai Central) - Active</option>
-                    <option value="eu-frankfurt">🇪🇺 EU (Frankfurt)</option>
-                    <option value="us-east">🇺🇸 US (N. Virginia)</option>
+                    <option value="in-mumbai">India (Mumbai Central) - Active</option>
+                    <option value="eu-frankfurt">EU (Frankfurt)</option>
+                    <option value="us-east">US (N. Virginia)</option>
                   </select>
                 </div>
               </div>
 
-              <button onClick={handleDownloadAuditReport} className="px-4 py-2 rounded-xl bg-secondary text-on-secondary font-label-md text-label-md flex items-center gap-1.5 shadow-xs cursor-pointer hover:bg-secondary/90 transition-colors">
-                <span className="material-symbols-outlined text-[18px]">download</span> Download Cryptographic Audit Report
+              <button
+                type="button"
+                onClick={handleDownloadAuditReport}
+                className="px-4 py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
+              >
+                <span className="material-symbols-outlined text-[16px]">download</span>
+                <span className="whitespace-nowrap">Download Cryptographic Audit Report</span>
               </button>
             </div>
           )}
 
           {/* VIEW 8: ACTIVITY LOGS */}
           {activeSection === 'activity-logs' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Agent Activity & Audit Traces</h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant">Live audit trail of workspace syncs, agent deliberations, and security verifications.</p>
+                  <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Agent Activity &amp; Audit Traces</h2>
+                  <p className="font-body-sm text-xs text-[var(--lp-muted)]">Live audit trail of workspace syncs, agent deliberations, and security verifications.</p>
                 </div>
-                <button onClick={handleExportAuditLogsCsv} className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1.5 transition-colors cursor-pointer">
-                  <span className="material-symbols-outlined text-[16px]">file_download</span>
+                <button
+                  type="button"
+                  onClick={handleExportAuditLogsCsv}
+                  className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
+                >
+                  <span className="material-symbols-outlined text-[15px]">file_download</span>
                   <span>Export CSV</span>
                 </button>
               </div>
 
-              <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high divide-y divide-surface-container-low shadow-xs overflow-hidden">
+              <div className="bg-[var(--lp-raised)] rounded-2xl border border-[var(--lp-line)] divide-y divide-[var(--lp-line)] shadow-xs overflow-hidden">
                 {activityLogs.map((log) => (
-                  <div key={log.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-surface-container-low/40 transition-colors">
+                  <div key={log.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[var(--lp-raised-2)] transition-colors duration-150">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                        log.type === 'system' ? 'bg-primary/10 text-primary' : log.type === 'security' ? 'bg-amber-500/10 text-amber-500' : log.type === 'agent' ? 'bg-purple-500/10 text-purple-400' : 'bg-emerald-500/10 text-emerald-500'
-                      }`}>
+                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${log.type === 'system'
+                        ? 'bg-[var(--lp-agent-soft)] text-[var(--lp-agent)]'
+                        : log.type === 'security'
+                          ? 'bg-[var(--lp-warn-soft)] text-[var(--lp-warn)]'
+                          : log.type === 'agent'
+                            ? 'bg-[var(--lp-agent-soft)] text-[var(--lp-agent)]'
+                            : 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)]'
+                        }`}>
                         <span className="material-symbols-outlined text-[18px]">
                           {log.type === 'system' ? 'sync' : log.type === 'security' ? 'verified_user' : log.type === 'agent' ? 'smart_toy' : 'database'}
                         </span>
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="font-headline-sm text-xs font-semibold text-on-surface truncate">{log.event}</p>
-                          <span className="px-1.5 py-0.2 rounded bg-surface-container font-code-sm text-[9px] text-on-surface-variant">
+                          <p className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)] truncate">{log.event}</p>
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--lp-sunken)] border border-[var(--lp-line)] font-code-sm text-[10px] text-[var(--lp-muted)]">
                             {log.actor}
                           </span>
                         </div>
-                        <p className="font-code-sm text-[10px] text-on-surface-variant mt-0.5">{log.time} · {log.type}</p>
+                        <p className="font-code-sm text-[11px] text-[var(--lp-muted)] mt-0.5">{log.time} · {log.type}</p>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[10px] font-bold flex-shrink-0">
-                      ● {log.status}
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30 font-code-sm text-[10px] font-semibold flex-shrink-0">
+                      {log.status}
                     </span>
                   </div>
                 ))}
@@ -2017,39 +2110,39 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 9: ACCOUNT & SECURITY */}
           {activeSection === 'account-security' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Account & Profile Settings</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Account &amp; Profile Settings</h2>
+                <p className="font-body-sm text-xs text-[var(--lp-muted)] mt-0.5">
                   Manage your public profile details, profile picture, and workspace credentials.
                 </p>
               </div>
 
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-space-md border-b border-surface-container-low">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--lp-line)]">
                   <div className="flex items-center gap-4">
                     <div className="relative">
                       {profileAvatarUrl ? (
                         <img
                           src={profileAvatarUrl}
                           alt={profileName}
-                          className="w-16 h-16 rounded-full object-cover border-2 border-primary shadow-sm"
+                          className="w-16 h-16 rounded-full object-cover border-2 border-[var(--lp-agent)] shadow-sm"
                         />
                       ) : (
-                        <div className="w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xl shadow-sm">
+                        <div className="w-16 h-16 rounded-full bg-[var(--lp-agent)] text-[var(--lp-on-agent)] flex items-center justify-center font-bold text-xl shadow-sm">
                           {currentUser.avatar || (profileName || currentUser.name || '?').slice(0, 2).toUpperCase()}
                         </div>
                       )}
                       {isUploadingAvatar && (
                         <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center text-white">
-                          <span className="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
+                          <span className="material-symbols-outlined text-[20px] animate-spin motion-reduce:animate-none">progress_activity</span>
                         </div>
                       )}
                     </div>
 
                     <div className="space-y-1">
-                      <h4 className="font-headline-sm text-label-md text-on-surface font-semibold">Profile Photo</h4>
-                      <p className="font-body-sm text-[11px] text-on-surface-variant">
+                      <h4 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Profile Photo</h4>
+                      <p className="font-body-sm text-[11px] text-[var(--lp-muted)]">
                         Stored in Supabase Storage. Supports JPG, PNG, WebP up to 5MB.
                       </p>
                     </div>
@@ -2067,17 +2160,17 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isUploadingAvatar}
-                      className="px-3.5 py-1.5 rounded-xl glass-icon-btn text-on-surface font-label-md text-label-sm flex items-center gap-1.5 transition-all hover:text-primary disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-ink)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 disabled:opacity-50 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                     >
-                      <span className="material-symbols-outlined text-[16px]">upload</span>
-                      <span>{isUploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                      <span className="material-symbols-outlined text-[15px]">upload</span>
+                      <span className="whitespace-nowrap">{isUploadingAvatar ? 'Uploading…' : 'Upload Photo'}</span>
                     </button>
                     {profileAvatarUrl && (
                       <button
                         type="button"
                         onClick={handleRemoveAvatar}
                         disabled={isUploadingAvatar}
-                        className="px-3 py-1.5 rounded-xl glass-icon-btn text-on-surface-variant font-label-md text-label-sm hover:text-error transition-all"
+                        className="px-3 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-muted)] hover:text-[var(--lp-danger)] text-xs font-medium transition-colors duration-150 cursor-pointer"
                       >
                         Remove
                       </button>
@@ -2086,104 +2179,104 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                 </div>
 
                 <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
-                        Full Name <span className="text-error">*</span>
+                      <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">
+                        Full Name <span className="text-[var(--lp-danger)]">*</span>
                       </label>
                       <input
                         value={profileName}
                         onChange={(e) => setProfileName(e.target.value)}
                         placeholder="Enter your full name"
-                        className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
+                        className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                         required
                       />
                     </div>
 
                     <div>
-                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
-                        Unique Username <span className="text-error">*</span>
+                      <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">
+                        Unique Username <span className="text-[var(--lp-danger)]">*</span>
                       </label>
-                      <div className="flex items-center rounded-xl bg-surface-container-low border border-surface-container-high overflow-hidden focus-within:border-primary">
-                        <span className="px-3 text-on-surface-variant font-code-sm text-xs font-semibold">@</span>
+                      <div className="flex items-center rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] overflow-hidden focus-within:border-[var(--lp-agent)]">
+                        <span className="px-3 text-[var(--lp-muted)] font-code-sm text-xs font-semibold">@</span>
                         <input
                           value={profileUsername}
                           onChange={(e) => setProfileUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                           placeholder="username"
-                          className="w-full py-2.5 pr-2.5 bg-transparent text-on-surface font-body-sm focus:outline-none"
+                          className="w-full py-2.5 pr-2.5 bg-transparent text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none"
                           required
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                      <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">
                         Role Title
                       </label>
                       <input
                         value={profileRole}
                         onChange={(e) => setProfileRole(e.target.value)}
                         placeholder="e.g. Senior Backend Engineer"
-                        className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary"
+                        className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                       />
                     </div>
 
                     <div>
-                      <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                      <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">
                         Email Address
                       </label>
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container border border-surface-container-high text-on-surface font-body-sm">
-                        <span className="truncate text-on-surface-variant">{currentUser.email || 'No email linked'}</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-muted)] text-xs font-body-sm">
+                        <span className="truncate">{currentUser.email || 'No email linked'}</span>
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">
+                    <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">
                       Bio / Professional Summary
                     </label>
                     <textarea
                       value={profileBio}
                       onChange={(e) => setProfileBio(e.target.value)}
-                      placeholder="Share your engineering focus, areas of expertise, or agent collaboration preferences..."
+                      placeholder="Share your engineering focus, areas of expertise, or agent collaboration preferences…"
                       rows={3}
-                      className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none focus:border-primary resize-none"
+                      className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)] resize-none"
                     />
                   </div>
 
                   {profileError && (
-                    <div className="p-3 rounded-xl bg-error-container/40 border border-error/30 text-error text-xs flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[18px]">error</span>
+                    <div className="p-3 rounded-xl bg-[var(--lp-danger-soft)] border border-[var(--lp-danger)]/30 text-[var(--lp-danger)] text-xs flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[16px]">error</span>
                       <span>{profileError}</span>
                     </div>
                   )}
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-container-low">
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--lp-line)]">
                     <button
                       type="submit"
                       disabled={isSavingProfile}
-                      className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs hover:bg-primary/95 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-5 py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold shadow-xs transition-colors duration-150 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                     >
                       {isSavingProfile ? (
                         <>
-                          <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>
-                          <span>Saving to Supabase...</span>
+                          <span className="material-symbols-outlined text-[15px] animate-spin motion-reduce:animate-none">progress_activity</span>
+                          <span className="whitespace-nowrap">Saving to Supabase…</span>
                         </>
                       ) : (
                         <>
-                          <span className="material-symbols-outlined text-[16px]">save</span>
-                          <span>Save Profile</span>
+                          <span className="material-symbols-outlined text-[15px]">save</span>
+                          <span className="whitespace-nowrap">Save Profile</span>
                         </>
                       )}
                     </button>
                   </div>
                 </form>
-                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between">
+                <div className="pt-4 border-t border-[var(--lp-line)] flex items-center justify-between">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Hardware Passkey Authentication</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">WebAuthn / passkey authentication is not configured yet.</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Hardware Passkey Authentication</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)]">WebAuthn / passkey authentication is not configured yet.</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-code-sm text-[11px] font-semibold">Not configured</span>
+                  <span className="px-2.5 py-1 rounded-full bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-muted)] font-code-sm text-[11px] font-semibold">Not configured</span>
                 </div>
               </div>
             </div>
@@ -2191,49 +2284,56 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 10: PRIVACY & DISAPPEARING MESSAGES */}
           {activeSection === 'privacy-messages' && (
-            <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Disappearing Messages & Key Fingerprints</h2>
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+            <div className="space-y-4">
+              <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Disappearing Messages &amp; Key Fingerprints</h2>
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 <div>
-                  <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Default Disappearing Messages Timer</label>
-                  <select 
-                    value={disappearingTimer} 
-                    onChange={(e) => { 
-                      setDisappearingTimer(e.target.value); 
+                  <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">Default Disappearing Messages Timer</label>
+                  <select
+                    value={disappearingTimer}
+                    onChange={(e) => {
+                      setDisappearingTimer(e.target.value);
                       authStore.updatePreferences({ disappearingTimer: e.target.value });
-                      triggerToast('Disappearing timer updated'); 
-                    }} 
-                    className="w-full sm:w-80 p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
+                      triggerToast('Disappearing timer updated');
+                    }}
+                    className="w-full sm:w-80 p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                   >
                     <option value="off">Off (Keep messages indefinitely)</option>
                     <option value="24h">24 Hours (Scheduled cleanup not connected)</option>
                     <option value="7d">7 Days (Scheduled cleanup not connected)</option>
                     <option value="90d">90 Days (Scheduled cleanup not connected)</option>
                   </select>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
+                  <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-1.5">
                     Note: Automatic message expiration job and end-to-end key verification are not connected yet.
                   </p>
                 </div>
 
-                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between gap-4">
+                <div className="pt-4 border-t border-[var(--lp-line)] flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Read Receipts & Typing Status</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">Show when you have read messages or are typing in squad channels.</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Read Receipts &amp; Typing Status</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)]">Show when you have read messages or are typing in squad channels.</p>
                   </div>
-                  <div onClick={() => toggleSwitch('readReceipts')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.readReceipts ? 'bg-primary' : 'bg-surface-container-highest'}`}>
-                    <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.readReceipts ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={toggles.readReceipts}
+                    onClick={() => toggleSwitch('readReceipts')}
+                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.readReceipts ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
+                  >
+                    <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.readReceipts ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
                 </div>
 
-                <div className="pt-space-xs border-t border-surface-container-low space-y-2">
+                <div className="pt-3 border-t border-[var(--lp-line)] space-y-2">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Device Cryptographic Fingerprint</h3>
-                      <p className="font-body-sm text-body-sm text-on-surface-variant">Public identity key fingerprint for verifying end-to-end encrypted message integrity.</p>
+                      <h3 className="font-[family-name:var(--lp-font-display)] text-xs text-[var(--lp-ink)] font-semibold">Device Cryptographic Fingerprint</h3>
+                      <p className="font-body-sm text-[11px] text-[var(--lp-muted)]">Public identity key fingerprint for verifying end-to-end encrypted message integrity.</p>
                     </div>
-                    <button 
+                    <button
+                      type="button"
                       onClick={handleCopyFingerprint}
-                      className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] text-[var(--lp-ink)] font-label-sm text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]">
                         {fingerprintCopied ? 'check' : 'content_copy'}
@@ -2241,7 +2341,7 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                       <span>{fingerprintCopied ? 'Copied!' : 'Copy Fingerprint'}</span>
                     </button>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-surface-container-low border border-surface-container font-code-sm text-xs text-primary break-all">
+                  <div className="p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] font-code-sm text-xs text-[var(--lp-agent)] break-all">
                     {deviceFingerprint}
                   </div>
                 </div>
@@ -2251,11 +2351,11 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 11: LINKED DEVICES */}
           {activeSection === 'linked-devices' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Current Session &amp; Linked Devices</h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant">Manage active desktop sessions and pair additional devices securely via QR code.</p>
+                  <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Current Session &amp; Linked Devices</h2>
+                  <p className="font-body-sm text-xs text-[var(--lp-muted)]">Manage active desktop sessions and pair additional devices securely via QR code.</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -2266,34 +2366,34 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                         triggerToast('All other device sessions terminated.');
                       }
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-error font-label-md text-label-sm flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] text-[var(--lp-muted)] hover:text-[var(--lp-danger)] text-xs font-medium flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap"
                   >
-                    <span className="material-symbols-outlined text-[16px]">logout</span>
+                    <span className="material-symbols-outlined text-[15px]">logout</span>
                     <span>Terminate Others</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowQrModal(true)}
                     title="Scan QR code to link another mobile or desktop client"
-                    className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1.5 shadow-xs hover:bg-primary/95 transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)]"
                   >
-                    <span className="material-symbols-outlined text-[18px]">qr_code_scanner</span>
-                    <span>Link New Device</span>
+                    <span className="material-symbols-outlined text-[16px]">qr_code_scanner</span>
+                    <span className="whitespace-nowrap">Link New Device</span>
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {activeSessions.filter(Boolean).map((session) => (
-                  <div key={session.id} className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high flex items-center justify-between gap-4 shadow-xs">
+                  <div key={session.id} className="p-4 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line)] flex items-center justify-between gap-4 shadow-xs">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl glass-icon-badge text-primary flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[22px]">{session.icon}</span>
+                      <div className="w-10 h-10 rounded-xl bg-[var(--lp-agent-soft)] border border-[var(--lp-agent)]/30 text-[var(--lp-agent)] flex items-center justify-center">
+                        <span className="material-symbols-outlined text-[20px]">{session.icon}</span>
                       </div>
                       <div>
-                        <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">{session.name}</h3>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant">{session.location}</p>
-                        <span className="font-code-sm text-[11px] text-emerald-500 font-medium">● {session.active}</span>
+                        <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">{session.name}</h3>
+                        <p className="font-body-sm text-xs text-[var(--lp-muted)]">{session.location}</p>
+                        <span className="font-code-sm text-[11px] text-[var(--lp-ok)] font-medium">{session.active}</span>
                       </div>
                     </div>
                   </div>
@@ -2304,21 +2404,21 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 12: APPEARANCE & UI THEME */}
           {activeSection === 'appearance' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Appearance & UI Theme</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Appearance &amp; UI Theme</h2>
+                <p className="font-body-sm text-xs text-[var(--lp-muted)]">
                   Choose your preferred color theme, primary accent highlight, message bubble geometry, and UI density.
                 </p>
               </div>
 
               {/* 1. Theme Presets Grid */}
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 <div>
-                  <label className="font-headline-sm text-label-md text-on-surface font-semibold block">
+                  <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">
                     Workspace Color Theme
                   </label>
-                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                  <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">
                     Controls global background canvas, sidebars, cards, and text contrast across all workspaces.
                   </p>
                 </div>
@@ -2327,60 +2427,58 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                   {THEME_PRESETS.map((preset) => {
                     const isSelected = theme === preset.id || (preset.id === 'midnight-slate' && theme === 'ivory-slate');
                     return (
-                      <div
+                      <button
                         key={preset.id}
+                        type="button"
                         data-theme-preset={preset.id}
                         onClick={() => handleThemeSelect(preset.id)}
-                        className={`p-3.5 rounded-xl cursor-pointer border transition-all flex flex-col justify-between relative overflow-hidden ${
-                          isSelected
-                            ? 'border-2 border-primary bg-surface-container-low shadow-sm ring-2 ring-primary/20'
-                            : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                        }`}
+                        className={`p-3.5 rounded-xl cursor-pointer border transition-colors duration-150 flex flex-col justify-between relative overflow-hidden text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+                          ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                          : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
+                          }`}
                       >
-                        {/* Theme Card Header */}
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between mb-2 w-full">
                           <div className="flex items-center gap-2">
-                            <span className="material-symbols-outlined text-[18px] text-on-surface-variant">
+                            <span className="material-symbols-outlined text-[17px] text-[var(--lp-muted)]">
                               {preset.icon}
                             </span>
-                            <span className="font-headline-sm text-xs font-semibold text-on-surface">
+                            <span className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)]">
                               {preset.name}
                             </span>
                           </div>
                           {isSelected ? (
-                            <span className="w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center flex-shrink-0">
+                            <span className="w-4 h-4 rounded-full bg-[var(--lp-agent)] text-[var(--lp-on-agent)] flex items-center justify-center flex-shrink-0">
                               <span className="material-symbols-outlined text-[11px]">check</span>
                             </span>
                           ) : (
-                            <span className="w-3.5 h-3.5 rounded-full border border-surface-container-high flex-shrink-0" />
+                            <span className="w-3.5 h-3.5 rounded-full border border-[var(--lp-line-2)] flex-shrink-0" />
                           )}
                         </div>
 
-                        {/* Theme Palette Mini Swatches */}
-                        <div className="p-2 rounded-lg bg-black/20 border border-white/5 flex items-center gap-1.5 my-2">
-                          <span className={`w-5 h-5 rounded ${preset.previewBg} border border-white/10`} title="Canvas Background" />
-                          <span className={`w-5 h-5 rounded ${preset.previewCard} border border-white/10`} title="Card Surface" />
-                          <span className={`w-5 h-5 rounded ${preset.previewAccent} border border-white/10`} title="Accent Color" />
-                          <span className="font-code-sm text-[10px] text-on-surface-variant ml-auto font-medium">
+                        <div className="p-2 rounded-lg bg-[var(--lp-bg)] border border-[var(--lp-line)] flex items-center gap-1.5 my-2 w-full">
+                          <span className={`w-5 h-5 rounded ${preset.previewBg} border border-[var(--lp-line-2)]`} title="Canvas Background" />
+                          <span className={`w-5 h-5 rounded ${preset.previewCard} border border-[var(--lp-line-2)]`} title="Card Surface" />
+                          <span className={`w-5 h-5 rounded ${preset.previewAccent} border border-[var(--lp-line-2)]`} title="Accent Color" />
+                          <span className="font-code-sm text-[10px] text-[var(--lp-muted)] ml-auto font-medium">
                             {preset.mode}
                           </span>
                         </div>
 
-                        <p className="font-body-sm text-[11px] text-on-surface-variant line-clamp-2 leading-relaxed">
+                        <p className="font-body-sm text-[11px] text-[var(--lp-muted)] line-clamp-2 leading-relaxed">
                           {preset.desc}
                         </p>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
 
                 {/* 2. Accent Color Palette */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div>
-                    <label className="font-headline-sm text-label-md text-on-surface font-semibold block">
+                    <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">
                       Accent Color Highlight
                     </label>
-                    <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                    <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">
                       Applied to active badges, buttons, links, and selected conversation indicators.
                     </p>
                   </div>
@@ -2389,43 +2487,43 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                     {ACCENT_PRESETS.map((accent) => {
                       const isSelected = accentColor === accent.id;
                       return (
-                        <div
+                        <button
                           key={accent.id}
+                          type="button"
                           onClick={() => handleAccentSelect(accent.id)}
-                          className={`p-2.5 rounded-xl cursor-pointer border flex items-center gap-2.5 transition-all ${
-                            isSelected
-                              ? 'border-2 border-primary bg-surface-container-low shadow-xs ring-2 ring-primary/20'
-                              : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                          }`}
+                          className={`p-2.5 rounded-xl cursor-pointer border flex items-center gap-2.5 transition-colors duration-150 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+                            ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                            : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
+                            }`}
                         >
                           <span
-                            className={`w-6 h-6 rounded-full border border-black/10 flex-shrink-0 shadow-xs flex items-center justify-center ${accent.bgClass}`}
+                            className={`w-6 h-6 rounded-full border border-[var(--lp-line-2)] flex-shrink-0 shadow-xs flex items-center justify-center ${accent.bgClass}`}
                           >
                             {isSelected && (
                               <span className="material-symbols-outlined text-[13px] text-white">check</span>
                             )}
                           </span>
                           <div className="min-w-0">
-                            <p className="font-headline-sm text-[11px] font-semibold text-on-surface truncate">
+                            <p className="font-headline-sm text-[11px] font-semibold text-[var(--lp-ink)] truncate">
                               {accent.name.split(' ')[0]}
                             </p>
-                            <p className="font-code-sm text-[9px] text-on-surface-variant truncate">
+                            <p className="font-code-sm text-[10px] text-[var(--lp-muted)] truncate">
                               {accent.hex}
                             </p>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* 3. Message Bubble Geometry */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
+                {/* 3. Chat Bubble Geometry */}
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div>
-                    <label className="font-headline-sm text-label-md text-on-surface font-semibold block">
+                    <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">
                       Chat Bubble Geometry
                     </label>
-                    <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                    <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">
                       Tailor the curvature and backdrop aesthetic of message bubbles in chat streams.
                     </p>
                   </div>
@@ -2434,46 +2532,47 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                     {BUBBLE_STYLES.map((style) => {
                       const isSelected = bubbleStyle === style.id;
                       return (
-                        <div
+                        <button
                           key={style.id}
+                          type="button"
                           onClick={() => handleBubbleStyleSelect(style.id)}
-                          className={`p-3 rounded-xl cursor-pointer border transition-all ${
+                          className={`p-3 rounded-xl cursor-pointer border transition-colors duration-150 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${
                             isSelected
-                              ? 'border-2 border-primary bg-surface-container-low shadow-xs ring-2 ring-primary/20'
-                              : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
+                              ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                              : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1.5">
-                            <span className="font-headline-sm text-xs font-semibold text-on-surface">
+                            <span className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)]">
                               {style.name}
                             </span>
                             {isSelected ? (
-                              <span className="w-3.5 h-3.5 rounded-full bg-primary text-on-primary flex items-center justify-center">
+                              <span className="w-3.5 h-3.5 rounded-full bg-[var(--lp-agent)] text-[var(--lp-on-agent)] flex items-center justify-center">
                                 <span className="material-symbols-outlined text-[10px]">check</span>
                               </span>
                             ) : (
-                              <span className="w-3 h-3 rounded-full border border-surface-container-high" />
+                              <span className="w-3 h-3 rounded-full border border-[var(--lp-line-2)]" />
                             )}
                           </div>
-                          <p className="font-body-sm text-[10px] text-on-surface-variant mb-2">
+                          <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mb-2">
                             {style.desc}
                           </p>
-                          <div className={`p-2 bg-surface-container text-on-surface text-[11px] ${style.className} border border-surface-container-high`}>
-                            "Sample bubble styling preview"
+                          <div className={`p-2 bg-[var(--lp-raised)] text-[var(--lp-ink)] text-[11px] ${style.className} border border-[var(--lp-line)]`}>
+                            “Sample bubble styling preview”
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
 
                 {/* 4. UI Spacing Density */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-space-xs">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
                   <div>
-                    <label className="font-headline-sm text-label-md text-on-surface font-semibold block">
+                    <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">
                       Interface Density
                     </label>
-                    <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                    <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">
                       Adjust compact vs relaxed layout spacing across sidebar items and conversation cards.
                     </p>
                   </div>
@@ -2482,92 +2581,79 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                     {DENSITY_PRESETS.map((d) => {
                       const isSelected = density === d.id;
                       return (
-                        <div
+                        <button
                           key={d.id}
+                          type="button"
                           onClick={() => handleDensitySelect(d.id)}
-                          className={`p-3 rounded-xl cursor-pointer border transition-all flex items-start gap-2.5 ${
-                            isSelected
-                              ? 'border-2 border-primary bg-surface-container-low shadow-xs ring-2 ring-primary/20'
-                              : 'border-surface-container-high bg-surface-container-lowest hover:bg-surface-container-low'
-                          }`}
+                          className={`p-3 rounded-xl cursor-pointer border transition-colors duration-150 flex items-start gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${isSelected
+                            ? 'border-2 border-[var(--lp-agent)] bg-[var(--lp-raised-2)] shadow-xs'
+                            : 'border-[var(--lp-line)] bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)]'
+                            }`}
                         >
-                          <div className={`w-4 h-4 mt-0.5 rounded-full flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-primary text-on-primary' : 'border border-surface-container-high'}`}>
+                          <div className={`w-4 h-4 mt-0.5 rounded-full flex items-center justify-center flex-shrink-0 ${isSelected ? 'bg-[var(--lp-agent)] text-[var(--lp-on-agent)]' : 'border border-[var(--lp-line-2)]'}`}>
                             {isSelected && <span className="material-symbols-outlined text-[10px]">check</span>}
                           </div>
                           <div>
-                            <p className="font-headline-sm text-xs font-semibold text-on-surface">{d.name}</p>
-                            <p className="font-body-sm text-[10px] text-on-surface-variant mt-0.5">{d.desc}</p>
+                            <p className="font-headline-sm text-xs font-semibold text-[var(--lp-ink)]">{d.name}</p>
+                            <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">{d.desc}</p>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
 
                 {/* 5. Live Interactive Appearance Preview Card */}
-                <div className="pt-space-xs border-t border-surface-container-low space-y-2">
-                  <div className="flex items-center justify-between">
+                <div className="pt-4 border-t border-[var(--lp-line)] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                      <label className="font-headline-sm text-label-md text-on-surface font-semibold block">
+                      <label className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold block">
                         Live Stream Appearance Preview
                       </label>
-                      <p className="font-body-sm text-[11px] text-on-surface-variant mt-0.5">
+                      <p className="font-body-sm text-[11px] text-[var(--lp-muted)] mt-0.5">
                         Interactive preview showing your selected theme, accent color, bubble geometry, and font size.
                       </p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-secondary font-code-sm text-[10px] font-bold">
-                      {THEME_PRESETS.find(t=>t.id===theme)?.name?.split(' ')[0] || 'Midnight'} · {accentColor} · {bubbleStyle}
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 font-code-sm text-[10px] font-semibold">
+                      {THEME_PRESETS.find(t => t.id === theme)?.name?.split(' ')[0] || 'Midnight'} · {accentColor} · {bubbleStyle}
                     </span>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-surface border border-surface-container-high relative overflow-hidden space-y-3 shadow-inner">
-                    <div className={`absolute inset-0 ${WALLPAPER_PRESETS.find(p=>p.id===wallpaper)?.previewClass || 'chat-wallpaper-doodle'}`} style={{ opacity: doodleOpacity }} />
+                  <div className="p-4 rounded-2xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] relative overflow-hidden space-y-3">
+                    <div className={`absolute inset-0 ${WALLPAPER_PRESETS.find(p => p.id === wallpaper)?.previewClass || 'chat-wallpaper-doodle'}`} style={{ opacity: doodleOpacity }} />
                     <div className="relative z-10 space-y-3" style={{ fontSize: `${fontScale}px` }}>
-                      {/* Incoming Agent Message */}
                       <div className="flex items-start gap-2.5 max-w-lg">
-                        <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-xs">
+                        <div className="w-8 h-8 rounded-lg bg-[var(--lp-agent-soft)] text-[var(--lp-agent)] border border-[var(--lp-agent)]/30 flex items-center justify-center font-bold text-xs flex-shrink-0">
                           TL
                         </div>
-                        <div className={`p-3 bg-surface-container-low border border-surface-container text-on-surface ${
-                          bubbleStyle === 'sharp' ? 'rounded-md' : bubbleStyle === 'glass' ? 'rounded-xl backdrop-blur-md' : 'rounded-2xl'
+                        <div className={`p-3 bg-[var(--lp-raised)] border border-[var(--lp-line)] text-[var(--lp-ink)] ${
+                          bubbleStyle === 'sharp' ? 'rounded-md' : 'rounded-2xl'
                         } shadow-xs space-y-1`}>
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-primary text-xs">Tech Lead Agent</span>
-                            <span className="px-1.5 py-0.2 rounded bg-secondary-container text-secondary font-code-sm text-[9px] font-bold">
-                              SPECIALIST
-                            </span>
-                            <span className="font-code-sm text-[10px] text-on-surface-variant ml-auto">12:42 PM</span>
+                            <span className="font-semibold text-[var(--lp-agent)] text-xs">Tech Lead Agent</span>
+                            <span className="font-code-sm text-[10px] text-[var(--lp-muted)] ml-auto">12:42 PM</span>
                           </div>
-                          <p className="font-body-sm leading-relaxed">
-                            Schema validation complete. All 25 test suites passed and backend contract verified.
+                          <p className="font-body-sm leading-relaxed text-[var(--lp-ink)]">
+                            Schema validation complete. All test suites passed and backend contract verified.
                           </p>
                         </div>
                       </div>
 
-                      {/* Outgoing User Message */}
                       <div className="flex items-start gap-2.5 max-w-lg ml-auto justify-end">
-                        <div className={`p-3 bg-primary text-on-primary ${
-                          bubbleStyle === 'sharp' ? 'rounded-md' : bubbleStyle === 'glass' ? 'rounded-xl backdrop-blur-md' : 'rounded-2xl'
+                        <div className={`p-3 bg-[var(--lp-agent)] text-[var(--lp-on-agent)] ${
+                          bubbleStyle === 'sharp' ? 'rounded-md' : 'rounded-2xl'
                         } shadow-xs space-y-1`}>
                           <div className="flex items-center gap-2 justify-end">
-                            <span className="font-semibold text-xs text-on-primary">You</span>
-                            <span className="font-code-sm text-[10px] text-on-primary/70">12:43 PM</span>
+                            <span className="font-semibold text-xs text-[var(--lp-on-agent)]">You</span>
+                            <span className="font-code-sm text-[10px] text-[var(--lp-on-agent)]/75">12:43 PM</span>
                           </div>
                           <p className="font-body-sm leading-relaxed">
                             Ready to ship! Triggering the live deployment pipeline now.
                           </p>
                         </div>
-                        <div className="w-8 h-8 rounded-full bg-secondary text-on-secondary flex items-center justify-center font-bold text-xs flex-shrink-0 shadow-xs">
+                        <div className="w-8 h-8 rounded-full bg-[var(--lp-raised)] border border-[var(--lp-line-2)] text-[var(--lp-ink)] flex items-center justify-center font-bold text-xs flex-shrink-0">
                           {currentUser.name ? currentUser.name.slice(0, 2).toUpperCase() : 'ME'}
                         </div>
-                      </div>
-
-                      {/* Mock Action Pill */}
-                      <div className="flex items-center justify-center pt-1">
-                        <button className="px-3.5 py-1.5 rounded-full bg-secondary text-on-secondary font-label-sm text-xs font-semibold shadow-xs flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[14px]">rocket_launch</span>
-                          <span>Deployment Pipeline Active</span>
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -2578,19 +2664,19 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 13: LANGUAGE & ACCESSIBILITY */}
           {activeSection === 'language' && (
-            <div className="space-y-space-md">
-              <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Language & Accessibility Options</h2>
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
+            <div className="space-y-4">
+              <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Language &amp; Accessibility Options</h2>
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
                 <div>
-                  <label className="font-label-md text-label-md text-on-surface font-semibold block mb-1">Display Language</label>
-                  <select 
-                    value={selectedLanguage} 
-                    onChange={(e) => { 
-                      setSelectedLanguage(e.target.value); 
+                  <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block mb-1.5">Display Language</label>
+                  <select
+                    value={selectedLanguage}
+                    onChange={(e) => {
+                      setSelectedLanguage(e.target.value);
                       authStore.updatePreferences({ selectedLanguage: e.target.value });
-                      triggerToast(`Language set to ${e.target.value}`); 
-                    }} 
-                    className="w-full sm:w-80 p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
+                      triggerToast(`Language set to ${e.target.value}`);
+                    }}
+                    className="w-full sm:w-80 p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
                   >
                     <option value="en">English (United States)</option>
                     <option value="hi">Hindi (हिंदी)</option>
@@ -2599,24 +2685,36 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
                   </select>
                 </div>
 
-                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between gap-4">
+                <div className="pt-4 border-t border-[var(--lp-line)] flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Reduced Motion Animations</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">Minimizes smooth transit micro-animations across navigation views.</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Reduced Motion Animations</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)]">Minimizes smooth transit micro-animations across navigation views.</p>
                   </div>
-                  <div onClick={() => toggleSwitch('reducedMotion')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.reducedMotion ? 'bg-primary' : 'bg-surface-container-highest'}`}>
-                    <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.reducedMotion ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={toggles.reducedMotion}
+                    onClick={() => toggleSwitch('reducedMotion')}
+                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.reducedMotion ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
+                  >
+                    <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.reducedMotion ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
                 </div>
 
-                <div className="pt-space-xs border-t border-surface-container-low flex items-center justify-between gap-4">
+                <div className="pt-4 border-t border-[var(--lp-line)] flex items-center justify-between gap-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">High Contrast Mode</h3>
-                    <p className="font-body-sm text-body-sm text-on-surface-variant">Enhances border visibility and text sharpness for high-visibility environments.</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">High Contrast Mode</h3>
+                    <p className="font-body-sm text-xs text-[var(--lp-muted)]">Enhances border visibility and text sharpness for high-visibility environments.</p>
                   </div>
-                  <div onClick={() => toggleSwitch('highContrast')} className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors flex-shrink-0 ${toggles.highContrast ? 'bg-primary' : 'bg-surface-container-highest'}`}>
-                    <span className={`block w-5 h-5 bg-on-primary rounded-full shadow-md transform transition-transform ${toggles.highContrast ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={toggles.highContrast}
+                    onClick={() => toggleSwitch('highContrast')}
+                    className={`w-11 h-6 rounded-full cursor-pointer relative flex items-center p-0.5 transition-colors duration-150 flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] ${toggles.highContrast ? 'bg-[var(--lp-agent)]' : 'bg-[var(--lp-sunken)] border border-[var(--lp-line-2)]'}`}
+                  >
+                    <span className={`block w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-150 motion-reduce:transition-none ${toggles.highContrast ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -2624,68 +2722,70 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
           {/* VIEW 14: HELP & SYSTEM HEALTH */}
           {activeSection === 'help-health' && (
-            <div className="space-y-space-md">
+            <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Help, Version & System Health Matrix</h2>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant">Real-time status diagnostics for backend, Supabase client, and IndexedDB cache.</p>
+                  <h2 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Help, Version &amp; System Health Matrix</h2>
+                  <p className="font-body-sm text-xs text-[var(--lp-muted)]">Real-time status diagnostics for backend, Supabase client, and IndexedDB cache.</p>
                 </div>
                 <button
+                  type="button"
                   onClick={handleRunHealthCheck}
                   disabled={diagnosticsRunning}
-                  className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-sm flex items-center gap-1.5 shadow-xs hover:bg-primary/95 transition-colors disabled:opacity-50 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors duration-150 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
-                  <span className={`material-symbols-outlined text-[16px] ${diagnosticsRunning ? 'animate-spin' : ''}`}>
+                  <span className={`material-symbols-outlined text-[15px] ${diagnosticsRunning ? 'animate-spin motion-reduce:animate-none' : ''}`}>
                     {diagnosticsRunning ? 'progress_activity' : 'speed'}
                   </span>
-                  <span>{diagnosticsRunning ? 'Running Tests...' : 'Run Diagnostics'}</span>
+                  <span>{diagnosticsRunning ? 'Running Tests…' : 'Run Diagnostics'}</span>
                 </button>
               </div>
 
-              <div className="p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container-high space-y-space-md shadow-xs">
-                <div className="flex items-center justify-between border-b border-surface-container-low pb-3">
+              <div className="p-5 rounded-2xl bg-[var(--lp-raised)] border border-[var(--lp-line-2)] space-y-5 shadow-xs">
+                <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-4">
                   <div>
-                    <h3 className="font-headline-sm text-label-md text-on-surface font-semibold">Synapse Engine Version</h3>
-                    <p className="font-code-sm text-[12px] text-on-surface-variant">v1.0.0-release · React 18 / Vite 6 / Tailwind CSS / IndexedDB</p>
+                    <h3 className="font-headline-sm text-xs text-[var(--lp-ink)] font-semibold">Synapse Engine Version</h3>
+                    <p className="font-code-sm text-xs text-[var(--lp-muted)]">v1.0.0-release (React 18 / Vite 6 / Tailwind CSS / IndexedDB)</p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 font-code-sm text-[11px] font-bold">
-                    ● System Operational
+                  <span className="px-2.5 py-1 rounded-full bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border border-[var(--lp-ok)]/30 font-code-sm text-[11px] font-semibold">
+                    System Operational
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-sm pt-1">
-                  <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">Supabase Realtime Chat</span>
-                    <p className="font-headline-sm text-headline-sm text-primary font-bold mt-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div className="p-3.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)]">
+                    <span className="font-code-sm text-[11px] text-[var(--lp-muted)]">Supabase Realtime Chat</span>
+                    <p className="font-headline-md text-sm text-[var(--lp-agent)] font-bold mt-1">
                       {currentUser?.id ? 'Connected & Live' : 'Configured'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">FastAPI Agent Backend</span>
-                    <p className="font-headline-sm text-headline-sm text-secondary font-bold mt-0.5">
+                  <div className="p-3.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)]">
+                    <span className="font-code-sm text-[11px] text-[var(--lp-muted)]">FastAPI Agent Backend</span>
+                    <p className="font-headline-md text-sm text-[var(--lp-ok)] font-bold mt-1">
                       {healthResults?.backendStatus || 'Port 8000 Active'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container-high">
-                    <span className="font-code-sm text-[11px] text-on-surface-variant">IndexedDB Client Cache</span>
-                    <p className="font-headline-sm text-headline-sm text-tertiary font-bold mt-0.5">
+                  <div className="p-3.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)]">
+                    <span className="font-code-sm text-[11px] text-[var(--lp-muted)]">IndexedDB Client Cache</span>
+                    <p className="font-headline-md text-sm text-[var(--lp-ink)] font-bold mt-1">
                       {storageStats.messagesCount} msgs · Healthy
                     </p>
                   </div>
                 </div>
 
                 {healthResults && (
-                  <div className="pt-2 border-t border-surface-container-low space-y-1">
+                  <div className="pt-2 border-t border-[var(--lp-line)] space-y-1">
                     <div className="flex items-center justify-between text-xs font-code-sm">
-                      <span className="text-on-surface-variant">Last Diagnostic Check: {healthResults.timestamp} ({healthResults.storageUsed})</span>
+                      <span className="text-[var(--lp-muted)]">Last Diagnostic Check: {healthResults.timestamp} ({healthResults.storageUsed})</span>
                       <button
+                        type="button"
                         onClick={() => {
                           if (navigator.clipboard) {
                             navigator.clipboard.writeText(JSON.stringify(healthResults, null, 2));
                             triggerToast('Diagnostics JSON copied to clipboard!');
                           }
                         }}
-                        className="text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-[var(--lp-agent)] hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <span className="material-symbols-outlined text-[13px]">content_copy</span>
                         <span>Copy Report</span>
@@ -2701,67 +2801,83 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
       {/* MODAL 1: ADD MCP SERVER (PERSISTENT) */}
       {showAddMcpModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-md space-y-space-md shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Add Custom MCP Server</h3>
-              <button onClick={() => setShowAddMcpModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
-                <span className="material-symbols-outlined">close</span>
+        <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <div className="bg-[var(--lp-raised)] rounded-2xl border border-[var(--lp-line-2)] p-6 w-full max-w-md space-y-4 shadow-lg">
+            <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-3">
+              <h3 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Add Custom MCP Server</h3>
+              <button
+                type="button"
+                onClick={() => setShowAddMcpModal(false)}
+                className="w-8 h-8 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] flex items-center justify-center text-[var(--lp-muted)] hover:text-[var(--lp-ink)] cursor-pointer transition-colors duration-150"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
             </div>
-            <div className="space-y-space-xs">
-              <label className="font-label-md text-label-md text-on-surface font-semibold block">Server Name</label>
-              <input 
-                value={newMcpName} 
-                onChange={(e) => setNewMcpName(e.target.value)} 
-                placeholder="e.g. Redis Cache Gateway" 
-                className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" 
+            <div className="space-y-1.5">
+              <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block">Server Name</label>
+              <input
+                value={newMcpName}
+                onChange={(e) => setNewMcpName(e.target.value)}
+                placeholder="e.g. Redis Cache Gateway"
+                className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
               />
             </div>
-            <div className="space-y-space-xs">
-              <label className="font-label-md text-label-md text-on-surface font-semibold block">Endpoint URL / Stdio Command</label>
-              <input 
-                value={newMcpUrl} 
-                onChange={(e) => setNewMcpUrl(e.target.value)} 
-                placeholder="https://mcp.internal.net/v1 or stdio:npx server" 
-                className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none" 
+            <div className="space-y-1.5">
+              <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block">Endpoint URL / Stdio Command</label>
+              <input
+                value={newMcpUrl}
+                onChange={(e) => setNewMcpUrl(e.target.value)}
+                placeholder="https://mcp.internal.net/v1 or stdio:npx server"
+                className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
               />
             </div>
-            <div className="space-y-space-xs">
-              <label className="font-label-md text-label-md text-on-surface font-semibold block">Permission Scope</label>
-              <select 
-                value={newMcpScope} 
+            <div className="space-y-1.5">
+              <label className="font-label-md text-xs text-[var(--lp-ink)] font-semibold block">Permission Scope</label>
+              <select
+                value={newMcpScope}
                 onChange={(e) => setNewMcpScope(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm focus:outline-none"
+                className="w-full p-2.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] text-[var(--lp-ink)] text-xs font-body-sm focus:outline-none focus:border-[var(--lp-agent)]"
               >
                 <option value="Read/Write">Read/Write</option>
                 <option value="Read-only">Read-only</option>
                 <option value="Full Access">Full Access</option>
               </select>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button onClick={() => setShowAddMcpModal(false)} className="px-3 py-1.5 rounded-xl bg-surface-container text-on-surface font-label-md text-label-md">Cancel</button>
-              <button onClick={() => {
-                if (newMcpName.trim()) {
-                  const newServer = {
-                    id: `mcp-${Date.now()}`,
-                    name: newMcpName.trim(),
-                    status: 'Connected',
-                    badge: newMcpScope,
-                    desc: newMcpUrl.trim() || 'Custom MCP stdio endpoint',
-                    icon: 'hub',
-                    active: true,
-                    latency: '15ms'
-                  };
-                  const updated = [...mcpServers, newServer];
-                  setMcpServers(updated);
-                  authStore.updatePreferences({ mcpServers: updated });
-                  setNewMcpName('');
-                  setNewMcpUrl('');
-                  setShowAddMcpModal(false);
-                  triggerToast(`Custom MCP server "${newServer.name}" added and synchronized!`);
-                }
-              }} className="px-4 py-1.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs">Add Endpoint</button>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--lp-line)]">
+              <button
+                type="button"
+                onClick={() => setShowAddMcpModal(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] text-[var(--lp-ink)] text-xs font-medium cursor-pointer transition-colors duration-150"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (newMcpName.trim()) {
+                    const newServer = {
+                      id: `mcp-${Date.now()}`,
+                      name: newMcpName.trim(),
+                      status: 'Connected',
+                      badge: newMcpScope,
+                      desc: newMcpUrl.trim() || 'Custom MCP stdio endpoint',
+                      icon: 'hub',
+                      active: true,
+                      latency: '15ms'
+                    };
+                    const updated = [...mcpServers, newServer];
+                    setMcpServers(updated);
+                    authStore.updatePreferences({ mcpServers: updated });
+                    setNewMcpName('');
+                    setNewMcpUrl('');
+                    setShowAddMcpModal(false);
+                    triggerToast(`Custom MCP server "${newServer.name}" added and synchronized!`);
+                  }
+                }}
+                className="px-4 py-1.5 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold shadow-xs cursor-pointer transition-colors duration-150"
+              >
+                Add Endpoint
+              </button>
             </div>
           </div>
         </div>
@@ -2769,22 +2885,32 @@ export default function SettingsWorkspace({ initialSection = 'appearance' } = {}
 
       {/* MODAL 2: PAIR DEVICE QR MODAL */}
       {showQrModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-surface-container-lowest rounded-2xl border border-surface-container-high p-space-md w-full max-w-sm text-center space-y-space-md shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold">Link New Device</h3>
-              <button onClick={() => setShowQrModal(false)} className="w-8 h-8 rounded-full glass-icon-btn flex items-center justify-center text-on-surface-variant hover:text-on-surface">
-                <span className="material-symbols-outlined">close</span>
+        <div className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+          <div className="bg-[var(--lp-raised)] rounded-2xl border border-[var(--lp-line-2)] p-6 w-full max-w-sm text-center space-y-4 shadow-lg">
+            <div className="flex items-center justify-between border-b border-[var(--lp-line)] pb-3">
+              <h3 className="font-headline-md text-base text-[var(--lp-ink)] font-semibold">Link New Device</h3>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="w-8 h-8 rounded-xl bg-[var(--lp-sunken)] border border-[var(--lp-line)] hover:bg-[var(--lp-raised-2)] flex items-center justify-center text-[var(--lp-muted)] hover:text-[var(--lp-ink)] cursor-pointer transition-colors duration-150"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
               </button>
             </div>
-            <div className="p-4 bg-white rounded-xl inline-block shadow-inner mx-auto border border-surface-container-high">
-              <svg width="140" height="140" viewBox="0 0 100 100" className="mx-auto">
+            <div className="p-4 bg-white rounded-xl inline-block shadow-inner mx-auto border border-[var(--lp-line)]">
+              <svg aria-hidden="true" width="140" height="140" viewBox="0 0 100 100" className="mx-auto">
                 <rect width="100" height="100" fill="white" />
                 <path d="M10 10h30v30h-30zM15 15v20h20v-20zM60 10h30v30h-30zM65 15v20h20v-20zM10 60h30v30h-30zM15 65v20h20v-20zM45 10h10v10h-10zM45 30h10v10h-10zM45 50h20v10h-20zM70 50h20v20h-20zM50 70h20v20h-20z" fill="#152434" />
               </svg>
             </div>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">Open Synapse mobile or desktop client and scan this QR code to authenticate instantly.</p>
-            <button onClick={() => setShowQrModal(false)} className="w-full py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md shadow-xs">Done</button>
+            <p className="font-body-sm text-xs text-[var(--lp-muted)]">Open Synapse mobile or desktop client and scan this QR code to authenticate instantly.</p>
+            <button
+              type="button"
+              onClick={() => setShowQrModal(false)}
+              className="w-full py-2 rounded-xl bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold shadow-xs cursor-pointer transition-colors duration-150"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}

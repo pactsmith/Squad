@@ -8,6 +8,76 @@ const BOT_TONES = {
   amber:   { body: 'var(--lp-warn)',    hi: 'var(--lp-sky-cta-bg)',   eye: 'var(--lp-on-agent)', acc: 'antenna'    },
 };
 
+/* Shared module-level pointer tracker: one listener + IntersectionObserver for all visible bots */
+const visibleBots = new Set();
+const botEntryMap = new WeakMap();
+let sharedObserver = null;
+let pointerX = 0;
+let pointerY = 0;
+let rafId = null;
+let isListening = false;
+
+function updateVisibleBots() {
+  rafId = null;
+  const measurements = [];
+  for (const entry of visibleBots) {
+    measurements.push({ entry, rect: entry.botEl.getBoundingClientRect() });
+  }
+  for (const { entry, rect } of measurements) {
+    const dx = pointerX - (rect.left + rect.width / 2);
+    const dy = pointerY - (rect.top + rect.height / 2);
+    const dist = Math.hypot(dx, dy) || 1;
+    const clampX = Math.max(-1.4, Math.min(1.4, (dx / Math.max(dist, 120)) * 1.4));
+    const clampY = Math.max(-1.0, Math.min(1.0, (dy / Math.max(dist, 120)) * 1.1));
+    const lean = Math.max(-3.5, Math.min(3.5, (dx / 240) * 3.5));
+    entry.botEl.style.transform = `rotate(${lean.toFixed(2)}deg)`;
+    entry.pupilEl.style.transform = `translate3d(${clampX.toFixed(2)}px, ${clampY.toFixed(2)}px, 0)`;
+  }
+}
+
+function onSharedPointerMove(e) {
+  pointerX = e.clientX;
+  pointerY = e.clientY;
+  if (rafId === null) {
+    rafId = window.requestAnimationFrame(updateVisibleBots);
+  }
+}
+
+function syncPointerListener() {
+  if (visibleBots.size > 0 && !isListening) {
+    window.addEventListener('pointermove', onSharedPointerMove, { passive: true });
+    isListening = true;
+  } else if (visibleBots.size === 0 && isListening) {
+    window.removeEventListener('pointermove', onSharedPointerMove);
+    isListening = false;
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+}
+
+function getSharedObserver() {
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const ioEntry of entries) {
+          const bot = botEntryMap.get(ioEntry.target);
+          if (!bot) continue;
+          if (ioEntry.isIntersecting) {
+            visibleBots.add(bot);
+          } else {
+            visibleBots.delete(bot);
+          }
+        }
+        syncPointerListener();
+      },
+      { rootMargin: '50px' },
+    );
+  }
+  return sharedObserver;
+}
+
 export default function SquadBot({
   variant = 'cobalt',
   size = 44,
@@ -21,55 +91,33 @@ export default function SquadBot({
   const [isHopping, setIsHopping] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [showNote, setShowNote] = useState(false);
-  const [gaze, setGaze] = useState({ x: 0, y: 0, lean: 0 });
   const botRef = useRef(null);
+  const pupilRef = useRef(null);
   const timerRef = useRef(null);
 
   useEffect(() => () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
   }, []);
 
-  /* Cursor-tracking: eyes & subtle lean follow pointer across the viewport */
+  /* Register with shared pointer tracker while visible and motion is allowed */
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return undefined;
     }
+    const botEl = botRef.current;
+    const pupilEl = pupilRef.current;
+    if (!botEl || !pupilEl) return undefined;
 
-    let rafId = null;
-    let latestX = 0;
-    let latestY = 0;
+    const entry = { botEl, pupilEl };
+    botEntryMap.set(botEl, entry);
+    getSharedObserver().observe(botEl);
 
-    const updateGaze = () => {
-      rafId = null;
-      const el = botRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = latestX - cx;
-      const dy = latestY - cy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const nx = (dx / Math.max(dist, 120)) * 1.4;
-      const ny = (dy / Math.max(dist, 120)) * 1.1;
-      const clampX = Math.max(-1.4, Math.min(1.4, nx));
-      const clampY = Math.max(-1.0, Math.min(1.0, ny));
-      const lean = Math.max(-3.5, Math.min(3.5, (dx / 240) * 3.5));
-      setGaze({ x: clampX, y: clampY, lean });
-    };
-
-    const onPointerMove = (e) => {
-      latestX = e.clientX;
-      latestY = e.clientY;
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(updateGaze);
-      }
-    };
-
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
     return () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      sharedObserver?.unobserve(botEl);
+      botEntryMap.delete(botEl);
+      visibleBots.delete(entry);
+      syncPointerListener();
     };
   }, []);
 
@@ -99,7 +147,6 @@ export default function SquadBot({
       style={{
         width: `${size}px`,
         height: `${size}px`,
-        transform: `rotate(${gaze.lean.toFixed(2)}deg)`,
       }}
       aria-hidden="true"
     >
@@ -137,10 +184,7 @@ export default function SquadBot({
         <rect x="4" y="3" width="6" height="1" fill={tone.hi} fillOpacity="0.35" />
 
         {/* Cursor-Tracking Pixel Eyes */}
-        <g
-          className="lp-bot-pupil"
-          style={{ transform: `translate3d(${gaze.x.toFixed(2)}px, ${gaze.y.toFixed(2)}px, 0)` }}
-        >
+        <g ref={pupilRef} className="lp-bot-pupil">
           {expressive ? (
             <g fill={tone.eye}>
               <rect x="4" y="8" width="1" height="1" />

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import SquadBot from './SquadBot';
 
 const TYPEWRITER_HINTS = [
@@ -25,6 +25,19 @@ export default function ConnectorExplorer({
   const [hintIdx, setHintIdx] = useState(0);
   const [typedLen, setTypedLen] = useState(0);
   const [hoveredNodeId, setHoveredNodeId] = useState(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const sectionRef = useRef(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { rootMargin: '50px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const prefersReduced =
@@ -35,20 +48,28 @@ export default function ConnectorExplorer({
       setTypedLen(currentHint.length);
       return undefined;
     }
+    if (!isVisible) return undefined;
 
+    let pauseTimer = null;
     const timer = window.setInterval(() => {
       setTypedLen((prev) => {
         if (prev < currentHint.length) return prev + 1;
-        window.setTimeout(() => {
-          setHintIdx((h) => (h + 1) % TYPEWRITER_HINTS.length);
-          setTypedLen(0);
-        }, 900);
+        if (pauseTimer === null) {
+          pauseTimer = window.setTimeout(() => {
+            pauseTimer = null;
+            setHintIdx((h) => (h + 1) % TYPEWRITER_HINTS.length);
+            setTypedLen(0);
+          }, 900);
+        }
         return prev;
       });
     }, 55);
 
-    return () => window.clearInterval(timer);
-  }, [hintIdx]);
+    return () => {
+      window.clearInterval(timer);
+      if (pauseTimer !== null) window.clearTimeout(pauseTimer);
+    };
+  }, [hintIdx, isVisible]);
 
   const currentHint = TYPEWRITER_HINTS[hintIdx] || TYPEWRITER_HINTS[0];
   const animatedPlaceholder = currentHint.slice(0, typedLen);
@@ -67,6 +88,7 @@ export default function ConnectorExplorer({
 
   return (
     <section
+      ref={sectionRef}
       id="connectors"
       className="relative overflow-hidden border-t border-[color:var(--lp-sky-nav-line)] py-20"
       aria-labelledby="connectors-heading"
@@ -106,13 +128,13 @@ export default function ConnectorExplorer({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={animatedPlaceholder || 'Search connectors...'}
-              className="min-h-[42px] w-full rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-btn-bg)] px-4 py-2 text-sm text-[color:var(--lp-sky-hero-ink)] placeholder:text-[color:var(--lp-sky-hero-lead)] backdrop-blur-md transition-colors duration-150 focus:border-[color:var(--lp-sky-hero-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)]"
+              className="min-h-[42px] w-full rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-nav-bg)] px-4 py-2 text-sm text-[color:var(--lp-sky-hero-ink)] placeholder:text-[color:var(--lp-sky-hero-lead)] transition-colors duration-150 focus:border-[color:var(--lp-sky-hero-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)]"
             />
           </div>
         </div>
 
         {/* Interactive SVG Constellation MCP Graph */}
-        <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-btn-bg)] p-6 backdrop-blur-md">
+        <div className="mt-8 flex flex-col items-center justify-center rounded-2xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-nav-bg)] p-6">
           <div className="relative w-full max-w-[420px]">
             <svg viewBox="0 0 400 210" className="h-auto w-full" aria-hidden="true">
               {CONSTELLATION_NODES.map((node) => {

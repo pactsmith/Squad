@@ -43,7 +43,7 @@
   --lp-sky-4: rgb(54, 82, 134);
   --lp-sky-hero-ink: #ffffff;
   --lp-sky-hero-lead: rgba(255, 255, 255, 0.90);
-  --lp-sky-nav-bg: rgba(14, 28, 64, 0.78);
+  --lp-sky-nav-bg: rgba(14, 28, 64, 0.92);
   --lp-sky-nav-line: rgba(255, 255, 255, 0.18);
   --lp-sky-btn-bg: rgba(255, 255, 255, 0.14);
   --lp-sky-btn-hover: rgba(255, 255, 255, 0.24);
@@ -76,6 +76,62 @@
   --lp-font-display: "Funnel Display", "Geist", sans-serif;
   --lp-font-sans: "Inter", "Geist", system-ui, sans-serif;
   --lp-font-mono: "JetBrains Mono", monospace;
+}
+
+/* ==========================================================================
+   MATTE OBSIDIAN & PLATINUM APP SHELL THEME (Zero Blue)
+   Scoped to .app-obsidian so LandingPage.jsx keeps :root sky tokens intact.
+   ========================================================================== */
+
+.app-obsidian {
+  color-scheme: dark;
+  --lp-bg: #080807;
+  --lp-raised: #131312;
+  --lp-raised-2: #1c1c1a;
+  --lp-sunken: #0e0e0d;
+  --lp-side: #050504;
+  --lp-line: rgba(255, 255, 255, 0.08);
+  --lp-line-2: rgba(255, 255, 255, 0.16);
+  --lp-line-strong: rgba(255, 255, 255, 0.28);
+  --lp-ink: #f6f6f4;
+  --lp-ink-2: #d6d6d2;
+  --lp-muted: #9e9e98;
+  --lp-faint: #70706b;
+  --lp-agent: #f6f6f4;
+  --lp-agent-2: #ffffff;
+  --lp-agent-soft: rgba(255, 255, 255, 0.10);
+  --lp-on-agent: #0a0a09;
+  --lp-ok: #34d399;
+  --lp-ok-soft: rgba(52, 211, 153, 0.14);
+  --lp-warn: #fbbf24;
+  --lp-warn-soft: rgba(251, 191, 36, 0.14);
+  --lp-danger: #f87171;
+  --lp-danger-soft: rgba(248, 113, 113, 0.14);
+  --lp-info: #d6d6d2;
+  --lp-sky-0: #050504;
+  --lp-sky-1: #0b0b0a;
+  --lp-sky-dots: rgba(255, 255, 255, 0.16);
+  --lp-sky-aura-glow: rgba(255, 255, 255, 0.10);
+  --lp-shadow-card: 0 10px 28px -4px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.10);
+  --rv-top: #222220;
+  --rv-mid: #191917;
+  --rv-foot: #111110;
+  --rv-glint: rgba(255, 255, 255, 0.09);
+  --rv-hi: rgba(255, 255, 255, 0.14);
+  --rv-rim: rgba(255, 255, 255, 0.10);
+  --color-surface: #080807;
+  --color-surface-container: #131312;
+  --color-surface-container-low: #0e0e0d;
+  --color-surface-container-lowest: #111110;
+  --color-surface-container-high: #1c1c1a;
+  --color-surface-container-highest: #262624;
+  --color-primary: #f6f6f4;
+  --color-on-primary: #0a0a09;
+  --color-primary-container: rgba(255, 255, 255, 0.10);
+  --color-on-primary-container: #f6f6f4;
+  --color-secondary: #d6d6d2;
+  --color-on-surface: #f6f6f4;
+  --color-on-surface-variant: #9e9e98;
 }
 
 /* ==========================================================================
@@ -306,6 +362,7 @@ html[data-density="spacious"] {
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  contain: strict;
   image-rendering: pixelated;
   background-color: var(--lp-sky-1);
   background-image:
@@ -328,8 +385,6 @@ html[data-density="spacious"] {
   position: absolute;
   border-radius: 0;
   background-color: var(--lp-sky-hero-ink);
-  opacity: var(--lp-star-opacity, 0);
-  transition: opacity var(--lp-dur-md) var(--lp-ease-out);
 }
 
 /* Vivid agentes.chat sky canvas (Hero & Closing CTA) */
@@ -373,15 +428,10 @@ html[data-density="spacious"] {
   box-shadow: var(--lp-shadow-sky-card);
 }
 
-/* Smooth non-all theme color transitions */
-.lp-theme-root,
-.lp-theme-root section,
-.lp-theme-root header,
-.lp-theme-root footer {
-  transition:
-    background-color 200ms ease,
-    border-color 200ms ease,
-    color 200ms ease;
+/* Skip paint/animation work on offscreen below-the-fold landing sections */
+.lp-theme-root main > section:not(:first-child) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
 }
 
 /* Sky-tint hero and governance surface */
@@ -689,8 +739,7 @@ html[data-density="spacious"] {
 }
 
 .lp-celestial {
-  filter: drop-shadow(0 0 22px var(--lp-sky-aura-glow));
-  transition: transform 240ms var(--lp-ease-out);
+  will-change: transform, opacity;
 }
 
 .lp-pixel-cloud {
@@ -702,9 +751,7 @@ html[data-density="spacious"] {
   position: relative;
   transition:
     background-color 220ms var(--lp-ease-out),
-    border-color 220ms var(--lp-ease-out),
-    box-shadow 220ms var(--lp-ease-out),
-    border-radius 220ms var(--lp-ease-out);
+    border-color 220ms var(--lp-ease-out);
 }
 
 /* Exact agentes.chat pixel-stepped hover loading line on navbar links */
@@ -816,11 +863,7 @@ html[data-density="spacious"] {
   .lp-pt-peek,
   .lp-bot-pupil,
   .lp-bot-lean,
-  .lp-nav-link::after,
-  .lp-theme-root,
-  .lp-theme-root section,
-  .lp-theme-root header,
-  .lp-theme-root footer {
+  .lp-nav-link::after {
     transition: none;
   }
   .lp-card-lift:hover,
@@ -837,30 +880,18 @@ html[data-density="spacious"] {
   html, body {
     margin: 0;
     padding: 0;
-    background-color: #0f172a;
+    background-color: var(--lp-bg, #0a0a09);
     background-image:
-      radial-gradient(circle, rgba(255, 255, 255, 0.16) 1.2px, transparent 1.2px),
-      radial-gradient(circle at 88% 35%, rgba(71, 85, 118, 0.24) 0%, transparent 48%),
-      linear-gradient(155deg, #0f172a 0%, #17254a 55%, #111a33 100%);
-    background-size: 32px 32px, 100% 100%, 100% 100%;
-    background-attachment: fixed;
-    color: #f5ebe0;
+      radial-gradient(circle, rgba(255, 255, 255, 0.08) 1.2px, transparent 1.2px),
+      radial-gradient(circle at 88% 35%, rgba(61, 139, 255, 0.08) 0%, transparent 48%),
+      linear-gradient(155deg, #0a0a09 0%, #141413 55%, #0f1013 100%);
+    background-size: 28px 28px, 100% 100%, 100% 100%;
+    color: var(--lp-ink, #f6f6f4);
     overflow-x: clip;
   }
   body {
     overscroll-behavior: none;
     position: relative;
-  }
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1440' height='900' viewBox='0 0 1440 900' fill='none'%3E%3Crect x='316' y='54' width='5' height='5' fill='%23ffffff' fill-opacity='0.9'/%3E%3Crect x='778' y='288' width='5' height='5' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='634' y='648' width='4' height='4' fill='%23ffffff' fill-opacity='0.8'/%3E%3Crect x='1124' y='162' width='5' height='5' fill='%23ffffff' fill-opacity='0.85'/%3E%3Crect x='1238' y='522' width='4' height='4' fill='%23ffffff' fill-opacity='0.75'/%3E%3Crect x='230' y='558' width='3' height='3' fill='%23ffffff' fill-opacity='0.75'/%3E%3Cg opacity='0.34'%3E%3Crect x='418' y='126' width='40' height='10' fill='%2394a3b8'/%3E%3Crect x='404' y='136' width='72' height='10' fill='%2394a3b8'/%3E%3Crect x='388' y='146' width='112' height='18' fill='%2394a3b8'/%3E%3Crect x='392' y='164' width='104' height='5' fill='%2364748b'/%3E%3C/g%3E%3Cg opacity='0.24'%3E%3Crect x='1004' y='576' width='36' height='8' fill='%2394a3b8'/%3E%3Crect x='992' y='584' width='64' height='8' fill='%2394a3b8'/%3E%3Crect x='980' y='592' width='96' height='14' fill='%2394a3b8'/%3E%3Crect x='984' y='606' width='88' height='4' fill='%2364748b'/%3E%3C/g%3E%3Cg opacity='0.18'%3E%3Crect x='1180' y='220' width='32' height='8' fill='%2394a3b8'/%3E%3Crect x='1168' y='228' width='58' height='8' fill='%2394a3b8'/%3E%3Crect x='1156' y='236' width='86' height='12' fill='%2394a3b8'/%3E%3C/g%3E%3C/svg%3E");
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
   }
   #root {
     position: relative;
@@ -868,8 +899,12 @@ html[data-density="spacious"] {
   }
 
   :focus-visible {
-    outline: 2px solid rgba(253, 230, 210, 0.45);
+    outline: 2px solid var(--lp-agent, #3d8bff);
     outline-offset: 2px;
+  }
+
+  button {
+    white-space: nowrap;
   }
 
   button:focus-visible,
@@ -877,7 +912,7 @@ html[data-density="spacious"] {
   textarea:focus-visible,
   select:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid rgba(253, 230, 210, 0.45);
+    outline: 2px solid var(--lp-agent, #3d8bff);
     outline-offset: 2px;
   }
 }
@@ -1010,65 +1045,51 @@ html[data-density="spacious"] {
   border-color: rgba(253, 230, 210, 0.7) !important;
 }
 
-/* Transparent canvas & layered glass surface utilities matching reference */
+/* Dark charcoal & layered surface utilities matching reference */
 @layer utilities {
   .bg-surface {
-    background-color: transparent;
+    background-color: var(--lp-bg, #0a0a09);
   }
   .bg-surface-container-lowest {
-    background: linear-gradient(145deg, rgba(160, 178, 215, 0.13) 0%, rgba(24, 34, 64, 0.44) 100%);
+    background: var(--lp-sunken, #181817);
     backdrop-filter: blur(22px) saturate(135%);
     -webkit-backdrop-filter: blur(22px) saturate(135%);
   }
   .bg-surface-container-low {
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: var(--lp-sunken, #181817);
   }
   .bg-surface-container {
-    background-color: rgba(255, 255, 255, 0.09);
+    background-color: var(--lp-raised, #141413);
   }
   .bg-surface-container-high {
-    background-color: rgba(255, 255, 255, 0.13);
+    background-color: var(--lp-raised-2, #1f1f1d);
   }
   .bg-surface-container-highest {
-    background-color: rgba(255, 255, 255, 0.17);
+    background-color: #292927;
   }
   .border-surface-container,
   .border-surface-container-low,
   .border-surface-container-high,
   .border-surface-container-highest {
-    border-color: rgba(255, 255, 255, 0.16);
+    border-color: var(--lp-line, rgba(255, 255, 255, 0.09));
   }
 }
 
-/* Reference-Matched Frosted Glassmorphism & Tonal Nesting */
+/* Reference-Matched 3D Bevel & Tonal Nesting */
 .plum-pod {
-  background: linear-gradient(
-    145deg,
-    rgba(165, 182, 218, 0.15) 0%,
-    rgba(30, 42, 76, 0.36) 55%,
-    rgba(46, 36, 74, 0.34) 100%
-  );
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
-    inset 0 0 32px 0 rgba(255, 255, 255, 0.04),
-    0 20px 48px -12px rgba(4, 9, 22, 0.55);
+  background-color: var(--rv-top, #2c2c2a);
+  background-image:
+    radial-gradient(120% 70% at 30% 0%, var(--rv-glint, rgba(255, 255, 255, 0.08)) 0%, transparent 60%),
+    linear-gradient(180deg, var(--rv-top, #2c2c2a) 0%, var(--rv-mid, #222221) 58%, var(--rv-foot, #161615) 100%);
+  border: 1px solid var(--rv-rim, rgba(255, 255, 255, 0.10));
+  box-shadow: var(--rv-shadow);
 }
 
 .plum-pod-subtle {
-  background: linear-gradient(
-    155deg,
-    rgba(148, 165, 205, 0.12) 0%,
-    rgba(24, 34, 62, 0.34) 100%
-  );
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
-    0 12px 32px -8px rgba(4, 9, 22, 0.45);
+  background-color: var(--lp-raised, #141413);
+  background-image: linear-gradient(180deg, var(--lp-raised, #141413) 0%, var(--lp-sunken, #181817) 100%);
+  border: 1px solid var(--lp-line, rgba(255, 255, 255, 0.09));
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
 }
 
 .glass-icon-btn {
@@ -1253,6 +1274,126 @@ html[data-density="spacious"] {
     0 10px 28px -2px rgba(220, 38, 38, 0.65),
     inset 0 1px 2px 0 rgba(255, 255, 255, 0.7);
   transform: translateY(-1.5px) scale(1.05);
+}
+
+.app-obsidian .glass-icon-btn {
+  background: linear-gradient(180deg, var(--lp-raised-2) 0%, var(--lp-raised) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink-2);
+  box-shadow:
+    0 4px 16px 0 rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 0 var(--rv-glint);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.app-obsidian .glass-icon-btn:hover {
+  background: linear-gradient(180deg, #262624 0%, var(--lp-raised-2) 100%);
+  border-color: var(--lp-line-2);
+  color: var(--lp-ink);
+  box-shadow:
+    0 8px 22px 0 rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 0 var(--rv-hi);
+  transform: translateY(-1px);
+}
+
+.app-obsidian .glass-icon-btn-active {
+  background: var(--lp-agent);
+  border: 1px solid var(--lp-agent-2);
+  box-shadow:
+    0 6px 20px -2px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.65);
+  color: var(--lp-on-agent);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.app-obsidian .glass-icon-btn-active:hover {
+  background: var(--lp-agent-2);
+  color: var(--lp-on-agent);
+  box-shadow:
+    0 8px 24px -2px rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  transform: translateY(-1px);
+}
+
+.app-obsidian .glass-icon-badge {
+  background: linear-gradient(180deg, var(--lp-raised) 0%, var(--lp-sunken) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--lp-line);
+  color: var(--lp-ink-2);
+  box-shadow:
+    0 4px 12px 0 rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 0 var(--rv-glint);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.app-obsidian .glass-icon-badge:hover {
+  background: linear-gradient(180deg, var(--lp-raised-2) 0%, var(--lp-raised) 100%);
+  border-color: var(--lp-line-2);
+  transform: translateY(-1px);
+}
+
+.app-obsidian .glass-card {
+  background: linear-gradient(180deg, var(--lp-raised) 0%, var(--lp-sunken) 100%);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--lp-line);
+  box-shadow:
+    inset 0 1px 0 0 var(--rv-glint),
+    0 14px 34px -8px rgba(0, 0, 0, 0.65);
+}
+
+@keyframes app-pixel-twinkle {
+  0%, 100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.app-obsidian-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(
+    ellipse 88% 82% at 50% 42%,
+    #000000 35%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 88% 82% at 50% 42%,
+    #000000 35%,
+    transparent 100%
+  );
+}
+
+.app-pixel-star {
+  shape-rendering: crispEdges;
+  animation: app-pixel-twinkle 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-pixel-star {
+    animation: none;
+  }
 }
 
 

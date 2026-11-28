@@ -60,10 +60,10 @@ export default function AgentMessageBubble({
           className="pt-3 pr-2.5 cursor-pointer flex-shrink-0"
         >
           <div
-            className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
+            className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors duration-150 ${
               isSelected
-                ? 'bg-primary border-primary text-on-primary shadow-2xs'
-                : 'border-surface-container-highest bg-surface-container-low text-transparent'
+                ? 'bg-[var(--lp-agent)] border-[var(--lp-agent)] text-[var(--lp-on-agent)] shadow-xs'
+                : 'border-[var(--lp-line-2)] bg-[var(--lp-sunken)] text-transparent'
             }`}
           >
             <span className="material-symbols-outlined text-[15px]">check</span>
@@ -77,64 +77,68 @@ export default function AgentMessageBubble({
           e.stopPropagation();
           onOpenContextMenu?.(msg, { x: e.clientX, y: e.clientY });
         }}
-        className="max-w-xl sm:max-w-2xl bg-white/[0.08] backdrop-blur-xl rounded-2xl rounded-tl-xs p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_28px_-8px_rgba(4,9,22,0.4)] border border-white/[0.18] relative group transition-all"
+        className="max-w-xl sm:max-w-2xl bg-[var(--lp-raised)] rounded-2xl rounded-tl-xs p-4 border border-[var(--lp-agent-soft)] relative group transition-colors duration-150 shadow-sm"
         style={{
           borderLeftWidth: '3px',
-          borderLeftColor: identity.accentColor
+          borderLeftColor: identity.accentColor || 'var(--lp-agent)'
         }}
       >
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             const rect = e.currentTarget.getBoundingClientRect();
             onOpenContextMenu?.(msg, { x: rect.right - 180, y: rect.bottom + 4 });
           }}
-          className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-surface-container/90 hover:bg-surface-container-highest text-on-surface-variant hover:text-on-surface flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity cursor-pointer shadow-xs z-10"
+          className="absolute top-2.5 right-2.5 w-6 h-6 rounded-full bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--lp-muted)] hover:text-[var(--lp-ink)] flex items-center justify-center opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150 cursor-pointer shadow-xs z-10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)]"
           title="Message options"
+          aria-label="Message options"
         >
           <span className="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
         </button>
 
         <div className="flex items-center justify-between gap-3 mb-1.5 pr-6">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
+            {/* Agent Squircle Avatar */}
             <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs"
+              className="w-7 h-7 flex items-center justify-center flex-shrink-0 shadow-xs"
               style={{
-                backgroundColor: identity.avatarBg,
-                color: identity.avatarText
+                borderRadius: 'var(--lp-agent-radius, 30% 30% 30% 9%)',
+                backgroundColor: identity.avatarBg || 'var(--lp-agent-soft)',
+                color: identity.avatarText || 'var(--lp-agent)'
               }}
             >
-              <span className="material-symbols-outlined text-[17px]">
-                {identity.icon}
+              <span className="material-symbols-outlined text-[16px]">
+                {identity.icon || 'smart_toy'}
               </span>
             </div>
             <span
-              className="font-headline-sm text-label-md font-semibold truncate"
-              style={{ color: identity.nameColor }}
+              className="font-headline-sm text-xs font-semibold truncate"
+              style={{ color: identity.nameColor || 'var(--lp-ink)' }}
             >
               {displayName}
             </span>
             {msg.role && (
-              <span className="text-on-surface-variant font-normal text-body-sm hidden sm:inline truncate">
+              <span className="text-[var(--lp-muted)] font-normal text-xs hidden sm:inline truncate">
                 ({msg.role})
               </span>
             )}
             <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 flex-shrink-0"
+              className="px-2 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-1 flex-shrink-0"
               style={{
-                backgroundColor: identity.badgeBg,
-                color: identity.badgeText,
-                border: `1px solid ${identity.badgeBorder}`
+                backgroundColor: identity.badgeBg || 'var(--lp-agent-soft)',
+                color: identity.badgeText || 'var(--lp-agent)',
+                border: `1px solid ${identity.badgeBorder || 'var(--lp-line-2)'}`
               }}
             >
               <span
                 className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: identity.dotColor }}
+                style={{ backgroundColor: identity.dotColor || 'var(--lp-agent)' }}
               />
-              <span>Agent</span>
+              <span>AI</span>
             </span>
             {agentTypeLabel && (
-              <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-code-sm text-on-surface-variant border border-surface-container-high flex-shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--lp-sunken)] text-[10px] font-mono text-[var(--lp-muted)] border border-[var(--lp-line)] flex-shrink-0">
                 {agentTypeLabel}
               </span>
             )}
@@ -142,23 +146,23 @@ export default function AgentMessageBubble({
 
           <div className="flex items-center gap-1 flex-shrink-0">
             {msg.isPinned && (
-              <span className="material-symbols-outlined text-[14px] text-primary" title="Pinned message">
+              <span className="material-symbols-outlined text-[14px] text-[var(--lp-agent)]" title="Pinned message">
                 push_pin
               </span>
             )}
             {msg.isStarred && (
-              <span className="material-symbols-outlined text-[14px] text-amber-400" title="Starred message">
+              <span className="material-symbols-outlined text-[14px] text-[var(--lp-warn)]" title="Starred message">
                 star
               </span>
             )}
-            <span className="font-code-sm text-code-sm text-on-surface-variant">
+            <span className="font-mono text-[11px] text-[var(--lp-muted)]">
               {msg.time}
             </span>
           </div>
         </div>
 
         {msg.forwarded && (
-          <div className="flex items-center gap-1 text-[11px] italic text-on-surface-variant/80 mb-1.5 font-body-sm">
+          <div className="flex items-center gap-1 text-[11px] italic text-[var(--lp-muted)] mb-1.5 font-body-sm">
             <span className="material-symbols-outlined text-[13px]">forward</span>
             <span>Forwarded</span>
           </div>
@@ -170,72 +174,74 @@ export default function AgentMessageBubble({
               e.stopPropagation();
               onJumpToReply?.(msg.replyTo.id);
             }}
-            className="mb-2 p-2 rounded-xl bg-surface-container-low/80 border-l-3 border-l-primary/80 border border-surface-container/60 cursor-pointer hover:bg-surface-container transition-colors text-xs"
+            className="mb-2 p-2 rounded-xl bg-[var(--lp-sunken)] border-l-2 border-l-[var(--lp-agent)] border border-[var(--lp-line)] cursor-pointer hover:bg-[var(--lp-raised-2)] transition-colors duration-150 text-xs"
           >
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mb-0.5">
+            <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--lp-agent)] mb-0.5">
               <span className="material-symbols-outlined text-[13px]">reply</span>
               <span>{msg.replyTo.sender}</span>
             </div>
-            <p className="text-on-surface-variant truncate italic text-[11.5px]">
+            <p className="text-[var(--lp-muted)] truncate italic text-[11px]">
               {msg.replyTo.text}
             </p>
           </div>
         )}
 
-        <p className="font-body-md text-body-md text-on-surface leading-relaxed whitespace-pre-line">
+        <p className="font-body-md text-xs sm:text-sm text-[var(--lp-ink)] leading-relaxed whitespace-pre-line">
           {msg.text}
         </p>
 
         {/* SENSITIVE MCP ACTION CONFIRMATION CARD */}
         {msg.pendingAction && (
-          <div className="mt-3 p-4 rounded-2xl border border-secondary/40 space-y-3" style={{ background: 'linear-gradient(180deg, rgba(224, 169, 109, 0.12) 0%, rgba(55, 42, 57, 0.85) 100%)' }}>
+          <div className="mt-3 p-3.5 rounded-xl border border-[var(--lp-warn)]/30 bg-[var(--lp-sunken)] space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/20 border border-secondary/40 text-secondary font-semibold text-[11px]">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] font-semibold text-[11px]">
                 <span className="material-symbols-outlined text-[15px]">gavel</span>
                 <span>Needs your sign-off · {msg.pendingAction.provider?.toUpperCase()}</span>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-code-sm uppercase font-bold bg-secondary/20 text-secondary border border-secondary/30">
-                {msg.pendingAction.risk_level || 'Medium'} Risk
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] border border-[var(--lp-warn)]/30">
+                {msg.pendingAction.risk_level || 'Medium'} risk
               </span>
             </div>
 
-            <div className="font-body-sm text-xs text-on-surface space-y-1.5">
-              <div className="font-semibold text-primary">
-                Target Tool: <code className="font-code-sm">{msg.pendingAction.tool_name}</code>
+            <div className="font-body-sm text-xs text-[var(--lp-ink)] space-y-1.5">
+              <div className="font-semibold text-[var(--lp-agent)]">
+                Target Tool: <code className="font-mono text-xs">{msg.pendingAction.tool_name}</code>
               </div>
               {msg.pendingAction.arguments && (
-                <div className="p-2.5 rounded-xl bg-black/25 border border-white/[0.06] font-code-sm text-[11px] text-on-surface-variant max-h-24 overflow-y-auto">
+                <div className="p-2.5 rounded-xl bg-[var(--lp-bg)] border border-[var(--lp-line)] font-mono text-[11px] text-[var(--lp-muted)] max-h-24 overflow-y-auto">
                   {Object.entries(msg.pendingAction.arguments).map(([k, v]) => (
-                    <div key={k}><strong className="text-on-surface">{k}:</strong> {String(v)}</div>
+                    <div key={k}><strong className="text-[var(--lp-ink)]">{k}:</strong> {String(v)}</div>
                   ))}
                 </div>
               )}
             </div>
 
             {msg.pendingAction.status === 'executed' ? (
-              <div className="flex items-center gap-1.5 text-xs text-status-active font-semibold pt-1">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--lp-ok)] font-semibold pt-1">
                 <span className="material-symbols-outlined text-[16px]">check_circle</span>
                 <span>Action Approved &amp; Executed</span>
               </div>
             ) : msg.pendingAction.status === 'rejected' ? (
-              <div className="flex items-center gap-1.5 text-xs text-error font-semibold pt-1">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--lp-danger)] font-semibold pt-1">
                 <span className="material-symbols-outlined text-[16px]">cancel</span>
                 <span>Action Cancelled by User</span>
               </div>
             ) : (
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--lp-line)]">
                 <button
+                  type="button"
                   onClick={() => onRejectAction?.(msg)}
-                  className="px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.1] text-on-surface font-label-sm text-xs cursor-pointer transition-all"
+                  className="px-3.5 py-1.5 rounded-lg bg-[var(--lp-sunken)] hover:bg-[var(--lp-raised-2)] active:scale-95 motion-reduce:active:scale-100 border border-[var(--lp-line-2)] text-[var(--lp-ink)] text-xs font-medium cursor-pointer transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Reject
+                  <span className="whitespace-nowrap">Reject</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => onApproveAction?.(msg)}
-                  className="px-4 py-1.5 rounded-full bg-secondary hover:bg-secondary-fixed-dim text-on-secondary font-label-sm text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer transition-all"
+                  className="px-4 py-1.5 rounded-lg bg-[var(--lp-agent)] hover:bg-[var(--lp-agent-2)] active:scale-95 motion-reduce:active:scale-100 text-[var(--lp-on-agent)] text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors duration-150 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lp-agent)] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <span className="material-symbols-outlined text-[15px]">check</span>
-                  <span>Approve &amp; Execute</span>
+                  <span className="whitespace-nowrap">Approve</span>
                 </button>
               </div>
             )}
@@ -243,16 +249,16 @@ export default function AgentMessageBubble({
         )}
 
         {msg.toolUsed && (
-          <div className="pt-2 mt-2 border-t border-surface-container/60 flex items-center justify-between text-body-sm">
-            <span className="inline-flex items-center gap-1 font-code-sm text-[10px] text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded border border-surface-container">
-              <span className="material-symbols-outlined text-[12px] text-primary">extension</span>
-              <span>Used MCP Tool: <strong>{msg.toolUsed}</strong></span>
+          <div className="pt-2 mt-2 border-t border-[var(--lp-line)] flex items-center justify-between text-xs">
+            <span className="inline-flex items-center gap-1 text-[10px] text-[var(--lp-muted)] bg-[var(--lp-sunken)] px-2 py-0.5 rounded border border-[var(--lp-line)]">
+              <span className="material-symbols-outlined text-[12px] text-[var(--lp-agent)]">extension</span>
+              <span>Used MCP Tool: <strong className="text-[var(--lp-ink)] font-mono">{msg.toolUsed}</strong></span>
             </span>
           </div>
         )}
 
         {onFeedback && (
-          <div className="pt-2 mt-2 border-t border-surface-container/50 flex items-center justify-between gap-2">
+          <div className="pt-2 mt-2 border-t border-[var(--lp-line)] flex items-center justify-between gap-2">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -263,10 +269,10 @@ export default function AgentMessageBubble({
                 }}
                 aria-label="Helpful agent reply"
                 title="Helpful"
-                className={`px-2 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-colors border ${
+                className={`px-2 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-colors duration-150 border active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)] ${
                   feedbackRating === 'up'
-                    ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30 font-semibold'
-                    : 'bg-surface-container-low text-on-surface-variant border-surface-container hover:bg-surface-container'
+                    ? 'bg-[var(--lp-ok-soft)] text-[var(--lp-ok)] border-[var(--lp-ok)]/40 font-semibold'
+                    : 'bg-[var(--lp-sunken)] text-[var(--lp-muted)] border-[var(--lp-line)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised-2)]'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 <span className="material-symbols-outlined text-[14px]">thumb_up</span>
@@ -280,10 +286,10 @@ export default function AgentMessageBubble({
                 }}
                 aria-label="Unhelpful agent reply"
                 title="Not helpful"
-                className={`px-2 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-colors border ${
+                className={`px-2 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-colors duration-150 border active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)] ${
                   feedbackRating === 'down'
-                    ? 'bg-rose-500/15 text-rose-700 border-rose-500/30 font-semibold'
-                    : 'bg-surface-container-low text-on-surface-variant border-surface-container hover:bg-surface-container'
+                    ? 'bg-[var(--lp-danger)]/15 text-[var(--lp-danger)] border-[var(--lp-danger)]/40 font-semibold'
+                    : 'bg-[var(--lp-sunken)] text-[var(--lp-muted)] border-[var(--lp-line)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised-2)]'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 <span className="material-symbols-outlined text-[14px]">thumb_down</span>
@@ -297,22 +303,22 @@ export default function AgentMessageBubble({
                 }}
                 aria-label="Dismiss agent reply"
                 title="Dismiss"
-                className={`px-2 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-colors border ${
+                className={`px-2 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-colors duration-150 border active:scale-95 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--lp-agent)] ${
                   feedbackRating === 'dismiss'
-                    ? 'bg-amber-500/15 text-amber-800 border-amber-500/30 font-semibold'
-                    : 'bg-surface-container-low text-on-surface-variant border-surface-container hover:bg-surface-container'
+                    ? 'bg-[var(--lp-warn-soft)] text-[var(--lp-warn)] border-[var(--lp-warn)]/40 font-semibold'
+                    : 'bg-[var(--lp-sunken)] text-[var(--lp-muted)] border-[var(--lp-line)] hover:text-[var(--lp-ink)] hover:bg-[var(--lp-raised-2)]'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 <span className="material-symbols-outlined text-[14px]">close</span>
-                <span>Dismiss</span>
+                <span className="whitespace-nowrap">Dismiss</span>
               </button>
             </div>
             {feedbackUnavailable ? (
-              <span className="font-code-sm text-[10px] text-on-surface-variant">
+              <span className="text-[10px] text-[var(--lp-muted)]">
                 Feedback table not deployed
               </span>
             ) : feedbackError ? (
-              <span className="font-code-sm text-[10px] text-error truncate max-w-[200px]">
+              <span className="text-[10px] text-[var(--lp-danger)] truncate max-w-[200px]">
                 {feedbackError}
               </span>
             ) : null}

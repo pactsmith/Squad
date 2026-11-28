@@ -144,7 +144,7 @@ export default function ClosingCrew({
             <button
               type="button"
               onClick={onSignIn}
-              className="lp-btn-lift inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-btn-bg)] px-6 py-3 text-[15px] font-medium text-[color:var(--lp-sky-hero-ink)] backdrop-blur-md transition-colors duration-150 hover:bg-[color:var(--lp-sky-btn-hover)] active:bg-[color:var(--lp-sky-btn-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2 sm:w-auto"
+              className="lp-btn-lift inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-nav-bg)] px-6 py-3 text-[15px] font-medium text-[color:var(--lp-sky-hero-ink)] transition-colors duration-150 hover:bg-[color:var(--lp-sky-btn-hover)] active:bg-[color:var(--lp-sky-btn-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2 sm:w-auto"
             >
               Sign in
             </button>

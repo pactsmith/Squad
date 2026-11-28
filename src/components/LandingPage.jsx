@@ -301,7 +301,7 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
     wordCount: 0,
   });
 
-  const rootRef = useRef(null);
+  const navReadRef = useRef(null);
   const previewSectionRef = useRef(null);
 
   /* One ref per reveal section — Rules of Hooks: cannot call in a loop */
@@ -332,19 +332,54 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
   const streamedDemoText = demoWords.slice(0, demoState.wordCount).join(' ');
 
   useEffect(() => {
-    const onScroll = () => {
-      setIsScrolled(window.scrollY > 40);
-      const el = rootRef.current;
-      if (el) {
-        const maxScroll =
-          document.documentElement.scrollHeight - window.innerHeight;
-        const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
-        el.style.setProperty('--lp-read', ratio.toFixed(3));
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    let rafId = null;
+
+    const update = () => {
+      rafId = null;
+      const y = window.scrollY;
+      setIsScrolled(y > 40);
+      if (!prefersReduced && navReadRef.current) {
+        const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0;
+        navReadRef.current.style.setProperty('--lp-read', ratio.toFixed(3));
       }
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+
+    const scheduleUpdate = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(update);
+      }
+    };
+
+    const updateMetrics = () => {
+      maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      scheduleUpdate();
+    };
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(updateMetrics)
+        : null;
+    ro?.observe(document.documentElement);
+
+    update();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', updateMetrics, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', updateMetrics);
+      ro?.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   /* Reset active demo stream when switching channels or workspace tabs */
@@ -424,30 +459,25 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
 
   return (
     <div
-      ref={rootRef}
       className="lp-theme-root relative min-h-screen text-lp-ink font-sans antialiased selection:bg-lp-agent-soft selection:text-lp-ink"
     >
-      <SkyBackdrop rootRef={rootRef} />
-      {/* Sticky Top Navbar — morphs into floating frosted glass pill on scroll */}
+      <SkyBackdrop />
+      {/* Sticky Top Navbar — morphs into floating pill on scroll */}
       <header className="sticky top-0 z-40 px-0 pt-0 sm:px-4 sm:pt-3">
         <div
-          className={`lp-nav-shell mx-auto flex items-center justify-between border px-4 py-2.5 backdrop-blur-md sm:px-6 ${
+          className={`lp-nav-shell mx-auto flex items-center justify-between border px-4 py-2.5 sm:px-6 ${
             isScrolled
               ? 'is-scrolled max-w-[920px] rounded-2xl border-[color:var(--lp-sky-nav-line)] bg-[color:var(--lp-sky-nav-bg)] shadow-lg'
               : 'max-w-[1180px] rounded-none border-x-0 border-t-0 border-b-[color:var(--lp-sky-nav-line)] bg-transparent sm:rounded-2xl sm:border-transparent'
           }`}
         >
-          <span className="lp-nav-read" aria-hidden="true" />
+          <span ref={navReadRef} className="lp-nav-read" aria-hidden="true" />
           <a
             href="#top"
-            className="flex items-center gap-2.5 rounded-lg py-1 text-[color:var(--lp-sky-hero-ink)] transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
+            aria-label="Squad home"
+            className="flex items-center rounded-lg py-1 text-[color:var(--lp-sky-hero-ink)] transition-opacity duration-150 hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--lp-sky-hero-ink)] focus-visible:ring-offset-2"
           >
-            <img
-              src="/logo.svg"
-              alt="Squad logo"
-              className="h-8 w-8 object-contain"
-            />
-            <span className="font-display text-xl font-medium tracking-tight text-[color:var(--lp-sky-hero-ink)]">
+            <span className="font-display text-[22px] font-semibold leading-none tracking-[-0.03em] text-[color:var(--lp-sky-hero-ink)]">
               Squad
             </span>
           </a>
@@ -588,7 +618,7 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
               <div
                 role="tablist"
                 aria-label="Workspace views"
-                className="inline-flex flex-wrap gap-1 rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-btn-bg)] p-1 backdrop-blur-md"
+                className="inline-flex flex-wrap gap-1 rounded-xl border border-[color:var(--lp-sky-btn-line)] bg-[color:var(--lp-sky-nav-bg)] p-1"
               >
                 {WORKSPACE_TABS.map((tab) => {
                   const selected = activeTab === tab.id;
@@ -1023,13 +1053,8 @@ export default function LandingPage({ onGetStarted, onSignIn }) {
       {/* Footer */}
       <footer className="relative z-10 border-t border-[color:var(--lp-line)] bg-lp-bg py-10">
         <div className="mx-auto flex max-w-[1180px] flex-col items-start justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/logo.svg"
-              alt="Squad logo"
-              className="h-6 w-6 object-contain"
-            />
-            <span className="font-display text-base font-medium text-lp-ink">
+          <div className="flex items-center">
+            <span className="font-display text-lg font-semibold leading-none tracking-[-0.03em] text-lp-ink">
               Squad
             </span>
           </div>
