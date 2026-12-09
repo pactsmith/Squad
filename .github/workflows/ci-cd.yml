@@ -1,0 +1,131 @@
+name: Squad Frontend CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+      - "cleanup/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  validate-and-test:
+    name: Validate Manifest & Run Test Suites
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Squad frontend repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Validate JSON config & test coverage wiring
+        run: |
+          node -e "
+            const fs = require('fs');
+
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            // jsconfig.json allows JSONC block/line comments
+            const jsconfigRaw = fs.readFileSync('jsconfig.json', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            JSON.parse(jsconfigRaw);
+
+            const testFiles = fs.readdirSync('tests').filter(f => f.endsWith('.test.js'));
+            const testScript = pkg.scripts?.test || '';
+            const missing = testFiles.filter(f => !testScript.includes(f));
+            if (missing.length > 0) {
+              console.error('Test files not wired into package.json scripts.test:', missing);
+              process.exit(1);
+            }
+            console.log('Verified all', testFiles.length, 'test suites are wired into npm test.');
+          "
+
+      - name: Run frontend unit & component tests (node:test + Vite SSR)
+        run: npm test
+
+  build-and-smoke-preview:
+    name: Production Build & Preview Smoke Check
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Squad frontend repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Build production SPA bundle
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY || 'ci-placeholder-anon-key' }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'http://localhost:8000/api/v1' }}
+        run: npm run build
+
+      - name: Verify production bundle artifacts
+        run: |
+          test -f dist/index.html
+          ls -lh dist/assets/
+
+      - name: Smoke test built bundle with Vite preview server
+        run: |
+          npx vite preview --host 127.0.0.1 --port 3000 &
+          PREVIEW_PID=$!
+          trap "kill $PREVIEW_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              echo "Vite preview server responded HTTP 200 on attempt $i"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Vite preview server failed to respond within 20s"
+          exit 1
+
+      - name: Upload production build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: squad-frontend-dist
+          path: dist/
+          retention-days: 7
+
+  deploy-production:
+    name: Deploy Frontend to Render
+    needs: build-and-smoke-preview
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Trigger Render production deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::notice::RENDER_DEPLOY_HOOK_URL secret is not configured; skipping automated Render deployment."
+            echo "Configure secret RENDER_DEPLOY_HOOK_URL (for squad-m6pi.onrender.com) in GitHub repository settings to enable CD." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Successfully triggered Render frontend deployment hook." >> "$GITHUB_STEP_SUMMARY"
